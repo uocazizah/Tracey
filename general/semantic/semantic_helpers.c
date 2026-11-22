@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 
 char *tracey_strdup_local(const char *s)
 {
@@ -13,6 +14,8 @@ char *tracey_strdup_local(const char *s)
     if (s == NULL)
         s = "";
     len = strlen(s);
+    if (len > SIZE_MAX - 1)
+        return NULL;
     copy = (char *)malloc(len + 1);
     if (copy == NULL)
         return NULL;
