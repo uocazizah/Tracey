@@ -734,19 +734,22 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                         cg_emit(ctx, "ldr x0, [sp]");
                         cg_emit(ctx, "add sp, sp, #16");
                         cg_emitf(ctx, "mov x2, #%zu", sz);
-                        cg_emit(ctx, "cbz x2, .Lcopydone");
                         {
-                            char *lbl = cg_new_label(ctx, ".Lcopyloop");
-                            cg_emitf(ctx, "%s:", lbl);
+                            char *loop = cg_new_label(ctx, ".Lcopyloop");
+                            char *done = cg_new_label(ctx, ".Lcopydone");
+
+                            cg_emitf(ctx, "cbz x2, %s", done);
+                            cg_emitf(ctx, "%s:", loop);
                             cg_emit(ctx, "ldrb w3, [x0]");
                             cg_emit(ctx, "strb w3, [x1]");
                             cg_emit(ctx, "add x0, x0, #1");
                             cg_emit(ctx, "add x1, x1, #1");
                             cg_emit(ctx, "sub x2, x2, #1");
-                            cg_emitf(ctx, "cbnz x2, %s", lbl);
-                            free(lbl);
+                            cg_emitf(ctx, "cbnz x2, %s", loop);
+                            cg_emitf(ctx, "%s:", done);
+                            free(loop);
+                            free(done);
                         }
-                        cg_emit(ctx, ".Lcopydone:");
                         return;
                     }
 

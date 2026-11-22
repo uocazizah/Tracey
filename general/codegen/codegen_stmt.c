@@ -1,6 +1,32 @@
 #include "codegen_internal.h"
 
 
+/*
+ * cg_emit_member_store - store the value in x0 into a struct member.
+ *
+ * base is the frame-relative offset of the struct and off is the byte offset
+ * of the member inside it. The store width must match the member type: a
+ * 64-bit store for a 4-byte member would overwrite the following member and
+ * any frame slot adjacent to the struct (for example the hidden __ret pointer
+ * used by struct-returning functions).
+ */
+static void cg_emit_member_store(struct tracey_codegen_ctx *ctx, int base,
+                                 size_t off, enum tracey_type_kind type)
+{
+    int address = base + (int)off;
+
+    if (type == TRACEY_TYPE_CHAR || type == TRACEY_TYPE_BOOL)
+        cg_emitf(ctx, "strb w0, [x29, #%d]", address);
+    else if (type == TRACEY_TYPE_SHORT || type == TRACEY_TYPE_UNSIGNED_SHORT)
+        cg_emitf(ctx, "strh w0, [x29, #%d]", address);
+    else if (type == TRACEY_TYPE_INT || type == TRACEY_TYPE_UNSIGNED_INT ||
+             type == TRACEY_TYPE_FLOAT)
+        cg_emitf(ctx, "str w0, [x29, #%d]", address);
+    else
+        cg_emitf(ctx, "str x0, [x29, #%d]", address);
+}
+
+
 void cg_gen_stmt(struct tracey_codegen_ctx *ctx, const struct tracey_stmt *s,
                         const char *fn_name)
 {
@@ -33,11 +59,15 @@ void cg_gen_stmt(struct tracey_codegen_ctx *ctx, const struct tracey_stmt *s,
                     for (i = 0; i < il->count; i++)
                     {
                         size_t off = 0;
+                        enum tracey_type_kind mt = TRACEY_TYPE_INT;
 
                         if (i < ctx->program->structs[sid].member_count)
+                        {
                             off = ctx->program->structs[sid].members[i].offset;
+                            mt = ctx->program->structs[sid].members[i].type;
+                        }
                         cg_gen_expr(ctx, il->items[i]);
-                        cg_emitf(ctx, "str x0, [x29, #%d]", base + (int)off);
+                        cg_emit_member_store(ctx, base, off, mt);
                     }
                 }
             }
@@ -65,19 +95,22 @@ void cg_gen_stmt(struct tracey_codegen_ctx *ctx, const struct tracey_stmt *s,
                     cg_emit(ctx, "ldr x0, [sp]");
                     cg_emit(ctx, "add sp, sp, #16");
                     cg_emitf(ctx, "mov x2, #%zu", sz);
-                    cg_emit(ctx, "cbz x2, .Lcopydonev");
                     {
-                        char *lbl = cg_new_label(ctx, ".Lcopyloopv");
-                        cg_emitf(ctx, "%s:", lbl);
+                        char *loop = cg_new_label(ctx, ".Lcopyloopv");
+                        char *done = cg_new_label(ctx, ".Lcopydonev");
+
+                        cg_emitf(ctx, "cbz x2, %s", done);
+                        cg_emitf(ctx, "%s:", loop);
                         cg_emit(ctx, "ldrb w3, [x0]");
                         cg_emit(ctx, "strb w3, [x1]");
                         cg_emit(ctx, "add x0, x0, #1");
                         cg_emit(ctx, "add x1, x1, #1");
                         cg_emit(ctx, "sub x2, x2, #1");
-                        cg_emitf(ctx, "cbnz x2, %s", lbl);
-                        free(lbl);
+                        cg_emitf(ctx, "cbnz x2, %s", loop);
+                        cg_emitf(ctx, "%s:", done);
+                        free(loop);
+                        free(done);
                     }
-                    cg_emit(ctx, ".Lcopydonev:");
                 }
                 else
                 {
@@ -431,19 +464,22 @@ void cg_gen_stmt(struct tracey_codegen_ctx *ctx, const struct tracey_stmt *s,
                     cg_emit(ctx, "ldr x0, [sp]");
                     cg_emit(ctx, "add sp, sp, #16");
                     cg_emitf(ctx, "mov x2, #%zu", _sz);
-                    cg_emit(ctx, "cbz x2, .Lretcopydone");
                     {
-                        char *lbl = cg_new_label(ctx, ".Lretcopyloop");
-                        cg_emitf(ctx, "%s:", lbl);
+                        char *loop = cg_new_label(ctx, ".Lretcopyloop");
+                        char *done = cg_new_label(ctx, ".Lretcopydone");
+
+                        cg_emitf(ctx, "cbz x2, %s", done);
+                        cg_emitf(ctx, "%s:", loop);
                         cg_emit(ctx, "ldrb w3, [x0]");
                         cg_emit(ctx, "strb w3, [x1]");
                         cg_emit(ctx, "add x0, x0, #1");
                         cg_emit(ctx, "add x1, x1, #1");
                         cg_emit(ctx, "sub x2, x2, #1");
-                        cg_emitf(ctx, "cbnz x2, %s", lbl);
-                        free(lbl);
+                        cg_emitf(ctx, "cbnz x2, %s", loop);
+                        cg_emitf(ctx, "%s:", done);
+                        free(loop);
+                        free(done);
                     }
-                    cg_emit(ctx, ".Lretcopydone:");
                 }
             }
             cg_emitf(ctx, "b %s_ret", fn_name);
