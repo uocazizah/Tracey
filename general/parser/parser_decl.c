@@ -44,14 +44,49 @@ bool tracey_parse_function(struct tracey_parser *parser, struct tracey_program *
     enum tracey_type_kind rt = tracey_parse_type_ex(parser, &return_sid, &return_fn_sig);
     struct tracey_function_decl *fn;
     struct tracey_token name_tok;
+    bool is_func_ptr_return = false;
 
-    if (!tracey_parser_check(parser, TRACEY_TOKEN_IDENTIFIER))
+    /*
+     * Function pointer return type declarator:
+     *   int (*name(params))(ptr_params)
+     *
+     * After parsing the base type (e.g. 'int'), if we see '(' followed by '*',
+     * the declarator is a function returning a pointer to a function.
+     *   int             - base type (return type of the pointed-to function)
+     *   (*get_op(...))  - get_op is a function returning a pointer
+     *   (int, int)      - parameter list of the pointed-to function
+     *
+     * get_op's own parameters are parsed inside '(*get_op(...))';
+     * the pointed-to function's parameters follow after the closing ')'.
+     */
+    if (tracey_parser_check(parser, TRACEY_TOKEN_LPAREN))
     {
-        tracey_parser_error(parser, "Expected function name", &parser->current);
-        return false;
+        struct tracey_token pk = tracey_lexer_peek(parser->lexer);
+        if (pk.type == TRACEY_TOKEN_STAR)
+        {
+            tracey_parser_advance(parser); /* '(' */
+            tracey_parser_advance(parser); /* '*' */
+            if (!tracey_parser_check(parser, TRACEY_TOKEN_IDENTIFIER))
+            {
+                tracey_parser_error(parser, "Expected function name", &parser->current);
+                return false;
+            }
+            name_tok = parser->current;
+            tracey_parser_advance(parser);
+            is_func_ptr_return = true;
+        }
     }
-    name_tok = parser->current;
-    tracey_parser_advance(parser);
+
+    if (!is_func_ptr_return)
+    {
+        if (!tracey_parser_check(parser, TRACEY_TOKEN_IDENTIFIER))
+        {
+            tracey_parser_error(parser, "Expected function name", &parser->current);
+            return false;
+        }
+        name_tok = parser->current;
+        tracey_parser_advance(parser);
+    }
     if (!tracey_parser_expect(parser, TRACEY_TOKEN_LPAREN, "expected '('"))
         return false;
 
@@ -178,6 +213,84 @@ bool tracey_parse_function(struct tracey_parser *parser, struct tracey_program *
     }
     if (!tracey_parser_expect(parser, TRACEY_TOKEN_RPAREN, "expected ')'"))
     { tracey_function_decl_destroy(fn); return false; }
+
+    /*
+     * For function pointer return types like 'int (*get_op(int))(int, int)',
+     * consume the ')' that closes '(*get_op(int))' before parsing the
+     * pointed-to function's parameter list.
+     */
+    if (is_func_ptr_return)
+    {
+        if (!tracey_parser_expect(parser, TRACEY_TOKEN_RPAREN, "expected ')'"))
+        {
+            tracey_function_decl_destroy(fn);
+            return false;
+        }
+    }
+
+    /*
+     * Function pointer return type: parse the pointed-to function's
+     * parameter list, e.g. the '(int, int)' in 'int (*get_op(int))(int, int)'.
+     */
+    if (is_func_ptr_return)
+    {
+        if (!tracey_parser_expect(parser, TRACEY_TOKEN_LPAREN, "expected '('"))
+        {
+            tracey_function_decl_destroy(fn);
+            return false;
+        }
+
+        return_fn_sig = (struct tracey_func_sig *)calloc(1, sizeof(*return_fn_sig));
+        if (return_fn_sig == NULL)
+        {
+            tracey_function_decl_destroy(fn);
+            return false;
+        }
+        return_fn_sig->return_type = rt;
+        fn->return_fn_sig = return_fn_sig;
+
+        if (!tracey_parser_check(parser, TRACEY_TOKEN_RPAREN))
+        {
+            for (;;)
+            {
+                enum tracey_type_kind ppt;
+                int ppsid = -1;
+                enum tracey_type_kind *np;
+
+                if (tracey_parser_check(parser, TRACEY_TOKEN_DOT))
+                {
+                    tracey_parser_match(parser, TRACEY_TOKEN_DOT);
+                    tracey_parser_match(parser, TRACEY_TOKEN_DOT);
+                    tracey_parser_match(parser, TRACEY_TOKEN_DOT);
+                    break;
+                }
+                ppt = tracey_parse_type_ex(parser, &ppsid, NULL);
+                if (tracey_parser_check(parser, TRACEY_TOKEN_IDENTIFIER))
+                    tracey_parser_advance(parser);
+                np = (enum tracey_type_kind *)realloc(return_fn_sig->param_types,
+                    (return_fn_sig->param_count + 1) * sizeof(*np));
+                if (np == NULL)
+                {
+                    tracey_func_sig_free(return_fn_sig);
+                    tracey_function_decl_destroy(fn);
+                    return false;
+                }
+                return_fn_sig->param_types = np;
+                return_fn_sig->param_types[return_fn_sig->param_count++] = ppt;
+                if (!tracey_parser_match(parser, TRACEY_TOKEN_COMMA))
+                    break;
+            }
+        }
+        if (!tracey_parser_expect(parser, TRACEY_TOKEN_RPAREN, "expected ')'"))
+        {
+            tracey_func_sig_free(return_fn_sig);
+            tracey_function_decl_destroy(fn);
+            return false;
+        }
+        rt = TRACEY_TYPE_FUNC_PTR;
+        fn->return_type = rt;
+        fn->return_fn_sig = return_fn_sig;
+    }
 
     if (tracey_parser_check(parser, TRACEY_TOKEN_SEMICOLON))
     {
