@@ -32,8 +32,9 @@ void tracey_macro_table_free(struct tracey_macro_table *table)
 
 int tracey_macro_find(const struct tracey_macro_table *table, const char *name)
 {
-    size_t i;
-    for (i = 0; i < table->count; i++)
+    if (table->items == NULL)
+        return -1;
+    for (size_t i = 0; i < table->count; i++)
     {
         if (strcmp(table->items[i].name, name) == 0)
             return (int)i;
@@ -123,7 +124,7 @@ void tracey_if_stack_free(struct tracey_if_stack *stack)
 
 bool tracey_if_stack_active(const struct tracey_if_stack *stack)
 {
-    if (stack->count == 0)
+    if (stack->count == 0 || stack->items == NULL)
         return true;
     return stack->items[stack->count - 1].active;
 }
@@ -179,8 +180,9 @@ void tracey_visited_free(struct tracey_visited_set *set)
 
 bool tracey_visited_contains(const struct tracey_visited_set *set, const char *path)
 {
-    size_t i;
-    for (i = 0; i < set->count; i++)
+    if (set->items == NULL)
+        return false;
+    for (size_t i = 0; i < set->count; i++)
     {
         if (strcmp(set->items[i], path) == 0)
             return true;
