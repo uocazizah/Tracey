@@ -1,5 +1,7 @@
 #include "preprocessor_internal.h"
 
+#include <stdint.h>
+
 /* ------------------------------------------------------------------ */
 /* Macro expansion                                                    */
 /* ------------------------------------------------------------------ */
@@ -163,9 +165,20 @@ char *tracey_instantiate_function_macro(struct tracey_macro *macro,
             /* Join extra arguments with commas. */
             size_t total = 0;
             size_t j;
+            bool total_overflow = false;
             for (j = variadic_index; j < argc; j++)
-                total += strlen(args[j]) + 2;
-            char *joined = (char *)malloc(total + 1);
+            {
+                size_t add = strlen(args[j]) + 2;
+                if (total > SIZE_MAX - add)
+                {
+                    total_overflow = true;
+                    break;
+                }
+                total += add;
+            }
+            char *joined = NULL;
+            if (!total_overflow)
+                joined = (char *)malloc(total + 1);
             size_t pos = 0;
             if (joined != NULL)
             {
