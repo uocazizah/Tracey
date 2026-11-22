@@ -141,6 +141,11 @@ bool link_write_output(const char *output, struct link_buffer *text,
         link_diagnostic("out of memory\n");
         goto done;
     }
+    if (output_symbol_count > SIZE_MAX - 1)
+    {
+        link_diagnostic("out of memory\n");
+        goto done;
+    }
     symbol_table = (struct tracey_elf_sym *)calloc(output_symbol_count + 1,
                                                    sizeof(*symbol_table));
     if (symbol_table == NULL)
