@@ -119,6 +119,8 @@ struct tracey_asm_result tracey_assemble_aarch64(const char *source, size_t sour
      * newline does not produce an extra empty line, and an empty buffer
      * produces no lines at all.
      */
+    if (source_len > SIZE_MAX - 1)
+        goto oom;
     src = malloc(source_len + 1);
     if (src == NULL)
         goto oom;
@@ -381,6 +383,8 @@ struct tracey_asm_result tracey_assemble_aarch64(const char *source, size_t sour
      */
     if (labels.len > 0)
     {
+        if (labels.len > SIZE_MAX / sizeof *sorted_labels)
+            goto oom;
         sorted_labels = malloc(labels.len * sizeof *sorted_labels);
         if (sorted_labels == NULL)
             goto oom;
@@ -537,6 +541,8 @@ struct tracey_asm_result tracey_assemble_aarch64(const char *source, size_t sour
         }
         if (func_count > 0)
         {
+            if (func_count > SIZE_MAX / sizeof *funcs)
+                goto oom;
             funcs = malloc(func_count * sizeof *funcs);
             if (funcs == NULL)
                 goto oom;
@@ -750,6 +756,8 @@ bool tracey_write_elf_object(const char *path, const struct tracey_asm_result *r
         ok = false;
         goto cleanup;
     }
+    if (r->symbol_count > SIZE_MAX - r->reloc_count - 1u)
+        goto cleanup;
     syms = calloc(r->symbol_count + r->reloc_count + 1u, sizeof(*syms));
     relas = calloc(r->reloc_count > 0 ? r->reloc_count : 1u, sizeof(*relas));
     if (syms == NULL || relas == NULL)
