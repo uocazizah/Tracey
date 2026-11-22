@@ -47,6 +47,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+
 /*
  * link_diagnostic - report a linker failure on stderr.
  *
@@ -308,6 +309,8 @@ uint32_t load_u32(const unsigned char *p)
 char *link_strdup(const char *text)
 {
     size_t length = strlen(text);
+    if (length > SIZE_MAX - 1)
+        return NULL;
     char *copy = (char *)malloc(length + 1);
 
     if (copy == NULL)
