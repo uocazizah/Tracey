@@ -1,5 +1,7 @@
 #include "codegen_internal.h"
 
+#include <limits.h>
+
 
 void sb_init(struct tracey_string_builder *sb)
 {
@@ -52,6 +54,8 @@ void sb_append(struct tracey_string_builder *sb, const char *s)
 char *cg_strdup(const char *s)
 {
     size_t n = strlen(s ? s : "");
+    if (n > SIZE_MAX - 1)
+        return NULL;
     char *p = (char *)malloc(n + 1);
 
     if (p == NULL)
