@@ -262,33 +262,46 @@ struct tracey_stmt *tracey_parse_var_decl_as_stmt(struct tracey_parser *parser)
             fn_sig->return_type = t;
             if (!tracey_parser_check(parser, TRACEY_TOKEN_RPAREN))
             {
-                for (;;)
+                /* Special case: (void) means zero parameters. */
+                if (tracey_parser_check(parser, TRACEY_TOKEN_KEYWORD_VOID))
                 {
-                    enum tracey_type_kind pt;
-                    int psid = -1;
-                    enum tracey_type_kind *np;
-
-                    if (tracey_parser_check(parser, TRACEY_TOKEN_DOT))
-                    {
-                        tracey_parser_match(parser, TRACEY_TOKEN_DOT);
-                        tracey_parser_match(parser, TRACEY_TOKEN_DOT);
-                        tracey_parser_match(parser, TRACEY_TOKEN_DOT);
-                        break;
-                    }
-                    pt = tracey_parse_type_ex(parser, &psid, NULL);
-                    if (tracey_parser_check(parser, TRACEY_TOKEN_IDENTIFIER))
-                        tracey_parser_advance(parser);
-                    np = (enum tracey_type_kind *)realloc(fn_sig->param_types,
-                                                           (fn_sig->param_count + 1) * sizeof(*np));
-                    if (np == NULL)
+                    tracey_parser_advance(parser);
+                    if (!tracey_parser_expect(parser, TRACEY_TOKEN_RPAREN, "expected ')' after 'void'"))
                     {
                         tracey_func_sig_free(fn_sig);
                         return NULL;
                     }
-                    fn_sig->param_types = np;
-                    fn_sig->param_types[fn_sig->param_count++] = pt;
-                    if (!tracey_parser_match(parser, TRACEY_TOKEN_COMMA))
-                        break;
+                }
+                else
+                {
+                    for (;;)
+                    {
+                        enum tracey_type_kind pt;
+                        int psid = -1;
+                        enum tracey_type_kind *np;
+
+                        if (tracey_parser_check(parser, TRACEY_TOKEN_DOT))
+                        {
+                            tracey_parser_match(parser, TRACEY_TOKEN_DOT);
+                            tracey_parser_match(parser, TRACEY_TOKEN_DOT);
+                            tracey_parser_match(parser, TRACEY_TOKEN_DOT);
+                            break;
+                        }
+                        pt = tracey_parse_type_ex(parser, &psid, NULL);
+                        if (tracey_parser_check(parser, TRACEY_TOKEN_IDENTIFIER))
+                            tracey_parser_advance(parser);
+                        np = (enum tracey_type_kind *)realloc(fn_sig->param_types,
+                                                                (fn_sig->param_count + 1) * sizeof(*np));
+                        if (np == NULL)
+                        {
+                            tracey_func_sig_free(fn_sig);
+                            return NULL;
+                        }
+                        fn_sig->param_types = np;
+                        fn_sig->param_types[fn_sig->param_count++] = pt;
+                        if (!tracey_parser_match(parser, TRACEY_TOKEN_COMMA))
+                            break;
+                    }
                 }
             }
             if (!tracey_parser_expect(parser, TRACEY_TOKEN_RPAREN, "expected ')'"))
