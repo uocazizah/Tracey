@@ -33,8 +33,8 @@ enum tracey_type_kind tracey_parse_type(struct tracey_parser *parser)
  * out_struct_id is set to -1 for every non-struct type. An unknown struct
  * tag is reported as an error and yields -1 as well.
  *
- * Pointers to struct types are not supported yet; a '*' after a struct tag
- * is reported as an error.
+ * Pointers to struct types are supported: a '*' after a struct tag yields
+ * TRACEY_TYPE_STRUCT_PTR and stores the struct index in out_struct_id.
  */
 
 enum tracey_type_kind tracey_parse_type_ex(struct tracey_parser *parser,
