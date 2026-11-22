@@ -1,0 +1,29 @@
+// case_60.trc: preprocessor #if expression evaluation
+// expect_exit: 42
+#define A 3
+#define B 4
+
+#if A * B == 12 && (A < B) && !defined(MISSING)
+#define FIRST 1
+#else
+#define FIRST 0
+#endif
+
+#if A == B
+#define SECOND 1
+#elif A + 1 <= B && (B - A) == 1
+#define SECOND 10
+#else
+#define SECOND 100
+#endif
+
+#if (1 << 3) == 8 && (20 / 4) == 5 && (7 % 4) == 3 && 'A' == 65 && 0x10 == 16
+#define THIRD 31
+#else
+#define THIRD 0
+#endif
+
+int main()
+{
+    return FIRST + SECOND + THIRD;
+}
