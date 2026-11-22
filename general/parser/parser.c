@@ -1,8 +1,12 @@
 #include "tracey/parser.h"
 #include "parser_internal.h"
 
+#include <stdint.h>
+
 char *tracey_strdup_n(const char *s, size_t n)
 {
+    if (n > SIZE_MAX - 1)
+        return NULL;
     char *out = (char *)malloc(n + 1);
     if (out == NULL)
         return NULL;
