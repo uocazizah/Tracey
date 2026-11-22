@@ -35,10 +35,14 @@ bool tracey_buf_reserve(struct tracey_buf *b, size_t extra)
     if (b->cap - b->len >= extra)
         return true;
 
+    if (extra > SIZE_MAX - b->len)
+        return false;
     needed = b->len + extra;
     new_cap = b->cap ? b->cap * 2 : 32;
-    while (new_cap < needed)
-        new_cap *= 2;
+    if (new_cap < needed)
+        new_cap = needed;
+    if (new_cap > SIZE_MAX / 2)
+        new_cap = SIZE_MAX;
 
     new_data = (uint8_t *)realloc(b->data, new_cap);
     if (!new_data)
