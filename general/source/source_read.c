@@ -93,6 +93,12 @@ enum tracey_source_error tracey_source_read(const char *path, struct tracey_sour
      */
     fd = -1;
 
+    if (size > SIZE_MAX - 1)
+    {
+        fclose(fp);
+        return TRACEY_SOURCE_NO_MEMORY;
+    }
+
     content = (char *)malloc(size + 1);
     if (content == NULL)
     {
@@ -188,6 +194,12 @@ enum tracey_source_error tracey_source_read(const char *path, struct tracey_sour
     }
 
     size = (size_t)file_size;
+    if (size > SIZE_MAX - 1)
+    {
+        fclose(fp);
+        return TRACEY_SOURCE_NO_MEMORY;
+    }
+
     content = (char *)malloc(size + 1);
     if (content == NULL)
     {
