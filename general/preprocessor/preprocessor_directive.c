@@ -1,5 +1,7 @@
 #include "preprocessor_internal.h"
 
+#include <limits.h>
+
 /* ------------------------------------------------------------------ */
 /* Directive evaluation                                               */
 /* ------------------------------------------------------------------ */
@@ -472,39 +474,560 @@ char *tracey_replace_defined(const char *text, struct tracey_macro_table *table)
     return out;
 }
 
+/*
+ * Preprocessor conditional expression evaluator.
+ *
+ * The C preprocessor evaluates #if and #elif conditions as constant integer
+ * expressions after macro expansion. The evaluator below implements the
+ * operator set defined by the C standard:
+ *
+ *   unary:          ! ~ + -
+ *   multiplicative: * / %
+ *   additive:       + -
+ *   shifts:         << >>
+ *   relational:     < <= > >=
+ *   equality:       == !=
+ *   bitwise:        & ^ |
+ *   logical:        && ||
+ *   parentheses
+ *
+ * Unary operators bind tighter than any binary operator and all binary
+ * operators associate to the left. The parser is a straightforward recursive
+ * descent implementation; every level consumes as many operators of its own
+ * precedence as it can, then returns to the next looser level.
+ *
+ * Remaining identifiers (macros that were not expanded, and the special
+ * preprocessor keyword defined if it survived replacement) evaluate to zero,
+ * matching the C rule that an undefined identifier in a conditional
+ * expression is replaced with 0.
+ *
+ * All arithmetic is performed with wrapping 64-bit two's complement
+ * semantics. Signed overflow, division by zero, and invalid shift counts are
+ * undefined behavior in C, so each of those operations is guarded explicitly.
+ * The guards return deterministic values because an invalid conditional must
+ * not corrupt the preprocessor state or trap the compiler.
+ */
+
+struct tracey_cond_parser
+{
+    const char *text;
+    size_t pos;
+};
+
+/* Skip whitespace and comments between tokens. */
+static void cond_skip_ws(struct tracey_cond_parser *p)
+{
+    for (;;)
+    {
+        char c = p->text[p->pos];
+
+        if (c != '\0' && tracey_is_space(c))
+        {
+            p->pos++;
+            continue;
+        }
+        if (c == '/' && p->text[p->pos + 1] == '/')
+        {
+            p->pos += 2;
+            while (p->text[p->pos] != '\0' && p->text[p->pos] != '\n')
+                p->pos++;
+            continue;
+        }
+        if (c == '/' && p->text[p->pos + 1] == '*')
+        {
+            p->pos += 2;
+            while (p->text[p->pos] != '\0' &&
+                   !(p->text[p->pos] == '*' && p->text[p->pos + 1] == '/'))
+                p->pos++;
+            if (p->text[p->pos] != '\0')
+                p->pos += 2;
+            continue;
+        }
+        break;
+    }
+}
+
+static long long cond_parse_or(struct tracey_cond_parser *p);
+
+/*
+ * Convert an escape sequence following a backslash in a character literal
+ * to its byte value. p->pos points at the character after the backslash.
+ */
+static long long cond_parse_escape(struct tracey_cond_parser *p)
+{
+    char c = p->text[p->pos];
+
+    if (c == '\0')
+        return 0;
+    p->pos++;
+    switch (c)
+    {
+        case 'n': return '\n';
+        case 't': return '\t';
+        case 'r': return '\r';
+        case '0': return 0;
+        case 'a': return '\a';
+        case 'b': return '\b';
+        case 'f': return '\f';
+        case 'v': return '\v';
+        case '\\': return '\\';
+        case '\'': return '\'';
+        case '"': return '"';
+        case 'x':
+        {
+            long long value = 0;
+            int digits = 0;
+
+            while (digits < 2)
+            {
+                char h = p->text[p->pos];
+                int d;
+
+                if (h >= '0' && h <= '9')
+                    d = h - '0';
+                else if (h >= 'a' && h <= 'f')
+                    d = h - 'a' + 10;
+                else if (h >= 'A' && h <= 'F')
+                    d = h - 'A' + 10;
+                else
+                    break;
+                value = value * 16 + d;
+                p->pos++;
+                digits++;
+            }
+            return value;
+        }
+        default:
+            /* Unknown escapes yield the escaped character itself. */
+            return (unsigned char)c;
+    }
+}
+
+/*
+ * Parse a character constant. Only the first character contributes to the
+ * value; multi-character constants are implementation-defined in C and are
+ * not used by Tracey sources. The closing quote is always consumed when
+ * present so that a malformed literal cannot leave the parser stuck.
+ */
+static long long cond_parse_char(struct tracey_cond_parser *p)
+{
+    long long value = 0;
+
+    p->pos++; /* opening quote */
+    if (p->text[p->pos] == '\\')
+    {
+        p->pos++;
+        value = cond_parse_escape(p);
+    }
+    else if (p->text[p->pos] != '\0' && p->text[p->pos] != '\'')
+    {
+        value = (unsigned char)p->text[p->pos];
+        p->pos++;
+    }
+    while (p->text[p->pos] != '\0' && p->text[p->pos] != '\'')
+        p->pos++;
+    if (p->text[p->pos] == '\'')
+        p->pos++;
+    return value;
+}
+
+/*
+ * Parse an integer constant. strtoull(base 0) handles decimal, octal and
+ * hexadecimal notation, including the 0x prefix. Type suffixes such as U and
+ * L are consumed but do not affect the value.
+ */
+static long long cond_parse_number(struct tracey_cond_parser *p)
+{
+    const char *start = p->text + p->pos;
+    char *end = NULL;
+    unsigned long long value;
+
+    value = strtoull(start, &end, 0);
+    if (end == start)
+    {
+        /*
+         * Not a number the C library recognises (for example a malformed
+         * octal literal). Consume one character so the caller makes
+         * progress instead of looping forever.
+         */
+        p->pos++;
+        return 0;
+    }
+    p->pos = (size_t)(end - p->text);
+    while (p->text[p->pos] == 'u' || p->text[p->pos] == 'U' ||
+           p->text[p->pos] == 'l' || p->text[p->pos] == 'L')
+        p->pos++;
+    return (long long)value;
+}
+
+/*
+ * Wrap signed arithmetic through unsigned arithmetic to avoid the undefined
+ * behavior of signed overflow. The result is the two's complement bit pattern
+ * reinterpreted as a signed value, matching common preprocessor behavior.
+ */
+static long long cond_add(long long a, long long b)
+{
+    return (long long)((unsigned long long)a + (unsigned long long)b);
+}
+
+static long long cond_sub(long long a, long long b)
+{
+    return (long long)((unsigned long long)a - (unsigned long long)b);
+}
+
+static long long cond_mul(long long a, long long b)
+{
+    return (long long)((unsigned long long)a * (unsigned long long)b);
+}
+
+static long long cond_neg(long long a)
+{
+    return (long long)(0ULL - (unsigned long long)a);
+}
+
+static long long cond_div(long long a, long long b)
+{
+    /* Division by zero and LLONG_MIN / -1 are undefined in C. */
+    if (b == 0)
+        return 0;
+    if (a == LLONG_MIN && b == -1)
+        return 0;
+    return a / b;
+}
+
+static long long cond_mod(long long a, long long b)
+{
+    if (b == 0)
+        return 0;
+    if (a == LLONG_MIN && b == -1)
+        return 0;
+    return a % b;
+}
+
+static long long cond_shl(long long a, long long b)
+{
+    if (b < 0 || b >= 64)
+        return 0;
+    return (long long)((unsigned long long)a << (unsigned int)b);
+}
+
+static long long cond_shr(long long a, long long b)
+{
+    if (b < 0)
+        return 0;
+    if (b >= 64)
+        return a < 0 ? -1 : 0;
+    return a >> (unsigned int)b;
+}
+
+/* Parse a primary expression, including unary operators and parentheses. */
+static long long cond_parse_primary(struct tracey_cond_parser *p)
+{
+    char c;
+
+    cond_skip_ws(p);
+    c = p->text[p->pos];
+
+    if (c == '(')
+    {
+        long long value;
+
+        p->pos++;
+        value = cond_parse_or(p);
+        cond_skip_ws(p);
+        if (p->text[p->pos] == ')')
+            p->pos++;
+        return value;
+    }
+    if (c == '!')
+    {
+        p->pos++;
+        return cond_parse_primary(p) == 0;
+    }
+    if (c == '~')
+    {
+        p->pos++;
+        return ~cond_parse_primary(p);
+    }
+    if (c == '-')
+    {
+        p->pos++;
+        return cond_neg(cond_parse_primary(p));
+    }
+    if (c == '+')
+    {
+        p->pos++;
+        return cond_parse_primary(p);
+    }
+    if (c == '\'')
+        return cond_parse_char(p);
+    if (c >= '0' && c <= '9')
+        return cond_parse_number(p);
+    if (tracey_is_id_start(c))
+    {
+        /* Undefined identifiers evaluate to zero. */
+        while (tracey_is_id_cont(p->text[p->pos]))
+            p->pos++;
+        return 0;
+    }
+    if (c != '\0')
+        p->pos++;
+    return 0;
+}
+
+static long long cond_parse_mul(struct tracey_cond_parser *p)
+{
+    long long value = cond_parse_primary(p);
+
+    for (;;)
+    {
+        char c;
+
+        cond_skip_ws(p);
+        c = p->text[p->pos];
+        if (c == '*')
+        {
+            p->pos++;
+            value = cond_mul(value, cond_parse_primary(p));
+        }
+        else if (c == '/')
+        {
+            p->pos++;
+            value = cond_div(value, cond_parse_primary(p));
+        }
+        else if (c == '%')
+        {
+            p->pos++;
+            value = cond_mod(value, cond_parse_primary(p));
+        }
+        else
+            break;
+    }
+    return value;
+}
+
+static long long cond_parse_add(struct tracey_cond_parser *p)
+{
+    long long value = cond_parse_mul(p);
+
+    for (;;)
+    {
+        char c;
+
+        cond_skip_ws(p);
+        c = p->text[p->pos];
+        if (c == '+')
+        {
+            p->pos++;
+            value = cond_add(value, cond_parse_mul(p));
+        }
+        else if (c == '-')
+        {
+            p->pos++;
+            value = cond_sub(value, cond_parse_mul(p));
+        }
+        else
+            break;
+    }
+    return value;
+}
+
+static long long cond_parse_shift(struct tracey_cond_parser *p)
+{
+    long long value = cond_parse_add(p);
+
+    for (;;)
+    {
+        char c;
+
+        cond_skip_ws(p);
+        c = p->text[p->pos];
+        if (c == '<' && p->text[p->pos + 1] == '<')
+        {
+            p->pos += 2;
+            value = cond_shl(value, cond_parse_add(p));
+        }
+        else if (c == '>' && p->text[p->pos + 1] == '>')
+        {
+            p->pos += 2;
+            value = cond_shr(value, cond_parse_add(p));
+        }
+        else
+            break;
+    }
+    return value;
+}
+
+static long long cond_parse_relational(struct tracey_cond_parser *p)
+{
+    long long value = cond_parse_shift(p);
+
+    for (;;)
+    {
+        char c;
+
+        cond_skip_ws(p);
+        c = p->text[p->pos];
+        if (c == '<' && p->text[p->pos + 1] == '=')
+        {
+            p->pos += 2;
+            value = value <= cond_parse_shift(p);
+        }
+        else if (c == '>' && p->text[p->pos + 1] == '=')
+        {
+            p->pos += 2;
+            value = value >= cond_parse_shift(p);
+        }
+        else if (c == '<' && p->text[p->pos + 1] != '<')
+        {
+            p->pos++;
+            value = value < cond_parse_shift(p);
+        }
+        else if (c == '>' && p->text[p->pos + 1] != '>')
+        {
+            p->pos++;
+            value = value > cond_parse_shift(p);
+        }
+        else
+            break;
+    }
+    return value;
+}
+
+static long long cond_parse_equality(struct tracey_cond_parser *p)
+{
+    long long value = cond_parse_relational(p);
+
+    for (;;)
+    {
+        char c;
+
+        cond_skip_ws(p);
+        c = p->text[p->pos];
+        if (c == '=' && p->text[p->pos + 1] == '=')
+        {
+            p->pos += 2;
+            value = value == cond_parse_relational(p);
+        }
+        else if (c == '!' && p->text[p->pos + 1] == '=')
+        {
+            p->pos += 2;
+            value = value != cond_parse_relational(p);
+        }
+        else
+            break;
+    }
+    return value;
+}
+
+static long long cond_parse_bit_and(struct tracey_cond_parser *p)
+{
+    long long value = cond_parse_equality(p);
+
+    for (;;)
+    {
+        cond_skip_ws(p);
+        if (p->text[p->pos] == '&' && p->text[p->pos + 1] != '&')
+        {
+            p->pos++;
+            value &= cond_parse_equality(p);
+        }
+        else
+            break;
+    }
+    return value;
+}
+
+static long long cond_parse_bit_xor(struct tracey_cond_parser *p)
+{
+    long long value = cond_parse_bit_and(p);
+
+    for (;;)
+    {
+        cond_skip_ws(p);
+        if (p->text[p->pos] == '^')
+        {
+            p->pos++;
+            value ^= cond_parse_bit_and(p);
+        }
+        else
+            break;
+    }
+    return value;
+}
+
+static long long cond_parse_bit_or(struct tracey_cond_parser *p)
+{
+    long long value = cond_parse_bit_xor(p);
+
+    for (;;)
+    {
+        cond_skip_ws(p);
+        if (p->text[p->pos] == '|' && p->text[p->pos + 1] != '|')
+        {
+            p->pos++;
+            value |= cond_parse_bit_xor(p);
+        }
+        else
+            break;
+    }
+    return value;
+}
+
+static long long cond_parse_and(struct tracey_cond_parser *p)
+{
+    long long value = cond_parse_bit_or(p);
+
+    for (;;)
+    {
+        cond_skip_ws(p);
+        if (p->text[p->pos] == '&' && p->text[p->pos + 1] == '&')
+        {
+            p->pos += 2;
+            value = (value != 0) && (cond_parse_bit_or(p) != 0);
+        }
+        else
+            break;
+    }
+    return value;
+}
+
+static long long cond_parse_or(struct tracey_cond_parser *p)
+{
+    long long value = cond_parse_and(p);
+
+    for (;;)
+    {
+        cond_skip_ws(p);
+        if (p->text[p->pos] == '|' && p->text[p->pos + 1] == '|')
+        {
+            p->pos += 2;
+            value = (value != 0) || (cond_parse_and(p) != 0);
+        }
+        else
+            break;
+    }
+    return value;
+}
+
+/*
+ * tracey_eval_simple_cond - evaluate a preprocessor conditional expression.
+ *
+ * s points at a NUL-terminated expression that has already had defined()
+ * operators and macros expanded. The function returns true when the
+ * expression evaluates to a non-zero value.
+ *
+ * The parser never reports errors: malformed input yields zero. This matches
+ * the preprocessor's best-effort behavior and guarantees that a malformed
+ * condition does not abort compilation.
+ */
 bool tracey_eval_simple_cond(const char *s)
 {
-    size_t i = 0;
-    size_t len = strlen(s);
-    bool negate = false;
-    bool neg = false;
-    long val = 0;
+    struct tracey_cond_parser parser;
 
-    while (i < len && tracey_is_space(s[i]))
-        i++;
-    if (i < len && s[i] == '!')
-    {
-        negate = true;
-        i++;
-        while (i < len && tracey_is_space(s[i]))
-            i++;
-    }
-    if (i < len && s[i] == '-')
-    {
-        neg = true;
-        i++;
-    }
-    while (i < len && s[i] >= '0' && s[i] <= '9')
-    {
-        val = val * 10 + (s[i] - '0');
-        i++;
-    }
-    if (neg)
-        val = -val;
-    bool res = (val != 0);
-    if (negate)
-        res = !res;
-    return res;
+    parser.text = s ? s : "";
+    parser.pos = 0;
+    return cond_parse_or(&parser) != 0;
 }
 
 bool tracey_handle_if(const char *line, size_t line_len,
@@ -524,7 +1047,7 @@ bool tracey_handle_if(const char *line, size_t line_len,
         i++;
 
     /* Expand defined() operators and macros in the condition, then
-     * evaluate the resulting (minimal) integer expression. */
+     * evaluate the resulting integer expression. */
     char *cond_raw = tracey_strdup_range(line + i, line_len - i);
     char *cond_defined = tracey_replace_defined(cond_raw ? cond_raw : "", table);
     free(cond_raw);
