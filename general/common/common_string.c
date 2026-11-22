@@ -22,9 +22,13 @@ static bool tracey_string_grow(struct tracey_string *s, size_t needed)
     if (s->cap >= needed)
         return true;
 
+    if (needed > SIZE_MAX / 2)
+        return false;
     new_cap = s->cap ? s->cap * 2 : 32;
-    while (new_cap < needed)
-        new_cap *= 2;
+    if (new_cap < needed)
+        new_cap = needed;
+    if (new_cap > SIZE_MAX / 2)
+        new_cap = SIZE_MAX / 2;
 
     new_data = (char *)realloc(s->data, new_cap);
     if (!new_data)
