@@ -136,6 +136,8 @@ size_t asm_slice_rfind_char(struct asm_slice s, char c)
  */
 char *asm_slice_dup(struct asm_slice s)
 {
+    if (s.n > SIZE_MAX - 1)
+        return NULL;
     char *copy = malloc(s.n + 1);
 
     if (copy == NULL)
