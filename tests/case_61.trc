@@ -1,0 +1,13 @@
+// case_61: narrowing diagnostics (float->int, long->int)
+// expect_exit: 0
+
+int main()
+{
+    int i = 0;
+    double d = 3.5;
+    long l = 1000000000000;
+
+    i = d;
+    i = l;
+    return 0;
+}
