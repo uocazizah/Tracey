@@ -1,9 +1,10 @@
 Tracey Compiler - Remaining Implementation Plan (reference for other agents)
 =========================================================================
 
-This file records the phases not yet implemented after the completed work
-(phases 1-5 and 9). See /home/aufa/.opencode/plan/tracey-core-codegen-completion.md
-for the full plan. Current state: build green, 51/51 tests pass.
+This file records completed phases after the initial work (phases 1-5 and 9).
+See /home/aufa/.opencode/plan/tracey-core-codegen-completion.md for the full plan.
+Current state: build green, all phases 6-12 implemented, 61/61 e2e tests pass,
+all unit tests pass.
 
 Phase 6: Calls with more than 8 arguments
 -----------------------------------------
