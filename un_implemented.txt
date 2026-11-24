@@ -7,7 +7,6 @@ against include/tracey/*.h and general/{lexer,parser,semantic,codegen,preprocess
 
 1. Lexer
 -------
-- Integer suffixes (u, l, ul, ll) are not implemented.
 - Character literals wider than one byte / multi-char constants.
 - Compound assignment for bitwise ops is lexed/parsed but codegen uses
   load-modify-store for all compound assignments.
@@ -66,9 +65,6 @@ against include/tracey/*.h and general/{lexer,parser,semantic,codegen,preprocess
 - No generic / _Generic selection.
 - No const / volatile / restrict qualifiers on types.
 - No strict aliasing rules.
-- Implicit narrowing diagnostics: float-to-int and long-to-int conversions
-  in assignments and initializers now emit a warning by default; -Werror
-  promotes them to errors. Other narrowing conversions remain undiagnosed.
 
 7. Preprocessor
 --------------
@@ -79,19 +75,12 @@ against include/tracey/*.h and general/{lexer,parser,semantic,codegen,preprocess
 - #ifndef GCC / #defined cross-compiler macro semantics are partially
   implemented (#defined NAME defines NAME=1 only if a host builtin such
   as __GNUC__ is present) but need full host-compiler integration.
-- #undef, #error and #warning directives are implemented.
-- Macro token-pasting (##) and stringification (#) are implemented.
-- Function-like macros support multiple parameters, variadic parameters
-  (... / __VA_ARGS__), token pasting and stringification.
 
 8. Code Generation (AArch64 Linux)
 ---------------------------------
 - Target is AArch64 only; no x86_64, RISC-V, or other backends.
 - No optimization passes (no dead-code elimination, no constant folding
   at codegen time, no register allocation beyond stack temporaries).
-- Calls with more than 8 arguments are supported via the AArch64 stack-argument ABI (x0..x7 plus stack slots).
-- Shift instructions use the immediate form (`lsl/lsr/asr #n`) when the shift
-  amount is a compile-time constant, and the register form otherwise.
 - No stack canaries, no ASLR/Pie considerations, no unwind tables
   (.cfi_*) emitted.
 - No support for tail calls.
