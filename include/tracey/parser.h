@@ -5,6 +5,7 @@
 #include <stddef.h>
 
 #include "tracey/ast.h"
+#include "tracey/diagnostics.h"
 #include "tracey/lexer.h"
 
 #ifdef __cplusplus
@@ -22,6 +23,7 @@ struct tracey_parser
 {
     struct tracey_lexer *lexer;
     bool had_error;
+    struct tracey_diag_ctx diag;
     struct tracey_parse_error *errors;
     size_t error_count;
     size_t error_cap;

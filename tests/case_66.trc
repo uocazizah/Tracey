@@ -1,0 +1,13 @@
+// case_66: --color=always forces ANSI color codes in diagnostics
+// compile_flags: --color=always
+// expect_exit: 0
+// expect_stderr: [1;33m
+
+int main()
+{
+    int i = 0;
+    double d = 3.5;
+
+    i = d;
+    return 0;
+}

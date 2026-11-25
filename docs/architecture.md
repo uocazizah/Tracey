@@ -46,8 +46,21 @@ regular-file checks, size limits).
 ### argument
 Located in `general/argument/` and `include/tracey/argument.h`.
 Command-line parser. Supports `--help`, `--version`, `--verbose`,
-`--warnings-as-errors`, `--debug-info`, `-O0..-O3`, `-o`, `-I`, `-D`,
-`-S`/`--assembly`.
+`-Werror`, `-Werror=<flag>`, `-Wno=<flag>`, `-Wall`/`-Wextra`/`-Wpedantic`,
+`-Wtips`, `--color[=always|never]`, `--no-color`, `--debug-info`,
+`-O0..-O3`, `-o`, `-I`, `-D`, `-S`/`--assembly`.
+
+### diagnostics
+Located in `general/diagnostics/` and `include/tracey/diagnostics.h`.
+Unified diagnostic engine used by the lexer, parser, and semantic stages.
+Diagnostics carry a severity (error, warning, note, tip), a source location,
+an optional controlling `-W` flag, attached notes, and an optional fix-it
+tip. Output is GCC-style (`path:line:col: severity: message [-Wflag]`) with
+a source snippet and a caret under the offending columns. Warnings are
+filterable with `-Wno=<flag>` and promotable with `-Werror` or
+`-Werror=<flag>`; tips are only emitted when `-Wtips` is given. ANSI color
+is enabled automatically when stderr is a TTY and can be forced on or off
+with `--color=always` / `--color=never`.
 
 ### preprocessor
 Located in `general/preprocessor/` and `include/tracey/preprocessor.h`.

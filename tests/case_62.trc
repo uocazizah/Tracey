@@ -1,0 +1,13 @@
+// case_62: -Wno=narrowing suppresses the narrowing warning
+// compile_flags: -Wno=narrowing
+// expect_exit: 0
+// expect_stderr: <empty>
+
+int main()
+{
+    int i = 0;
+    double d = 3.5;
+
+    i = d;
+    return 0;
+}

@@ -22,8 +22,15 @@ struct tracey_compile_options
     enum tracey_target_arch arch;
     bool verbose;
     bool werror;
+    bool tips;
+    bool color;
     const char *const *include_paths;
     size_t include_path_count;
+
+    const char *const *disabled_flags;
+    size_t disabled_flag_count;
+    const char *const *error_flags;
+    size_t error_flag_count;
 };
 
 /*

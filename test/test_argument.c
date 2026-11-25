@@ -159,6 +159,10 @@ TEST_CASE(argument_initialized_state_is_empty)
     CHECK(args.include_paths == NULL);
     CHECK(args.defines == NULL);
     CHECK(args.output == NULL);
+    CHECK(args.disabled_flags == NULL);
+    CHECK(args.error_flags == NULL);
+    CHECK_EQ(args.disabled_flag_count, 0U);
+    CHECK_EQ(args.error_flag_count, 0U);
     CHECK_EQ(args.optimization, TRACEY_OPT_NONE);
     CHECK_FALSE(args.help);
     CHECK_FALSE(args.version);
@@ -166,7 +170,60 @@ TEST_CASE(argument_initialized_state_is_empty)
     CHECK_FALSE(args.werror);
     CHECK_FALSE(args.debug_info);
     CHECK_FALSE(args.assembly);
+    CHECK(args.color_auto);
 
+    tracey_args_free(&args);
+}
+
+TEST_CASE(argument_parses_warning_control_flags)
+{
+    char *argv[] = {"tracey", "-Wno=narrowing", "-Werror=sign-compare",
+                    "-Wall", "-Wextra", "-Wpedantic", "-Wtips", "src.trc"};
+    int argc = (int)(sizeof(argv) / sizeof(argv[0]));
+    struct tracey_args args;
+
+    CHECK_EQ(tracey_args_parse(argc, argv, NULL, &args), TRACEY_ARGS_OK);
+    CHECK_EQ(args.disabled_flag_count, 1U);
+    CHECK_STR_EQ(args.disabled_flags[0], "narrowing");
+    CHECK_EQ(args.error_flag_count, 1U);
+    CHECK_STR_EQ(args.error_flags[0], "sign-compare");
+    CHECK(args.tips);
+    CHECK_EQ(args.input_count, 1U);
+    CHECK_STR_EQ(args.inputs[0], "src.trc");
+
+    tracey_args_free(&args);
+}
+
+TEST_CASE(argument_parses_color_modes)
+{
+    char *argv_always[] = {"tracey", "--color=always"};
+    char *argv_never[] = {"tracey", "--color=never"};
+    char *argv_bare[] = {"tracey", "--color"};
+    char *argv_none[] = {"tracey", "--no-color"};
+    char *argv_reject[] = {"tracey", "--color=sometimes"};
+    struct tracey_args args;
+
+    CHECK_EQ(tracey_args_parse(2, argv_always, NULL, &args), TRACEY_ARGS_OK);
+    CHECK(args.color);
+    CHECK_FALSE(args.color_auto);
+    tracey_args_free(&args);
+
+    CHECK_EQ(tracey_args_parse(2, argv_never, NULL, &args), TRACEY_ARGS_OK);
+    CHECK_FALSE(args.color);
+    CHECK_FALSE(args.color_auto);
+    tracey_args_free(&args);
+
+    CHECK_EQ(tracey_args_parse(2, argv_bare, NULL, &args), TRACEY_ARGS_OK);
+    CHECK(args.color);
+    CHECK_FALSE(args.color_auto);
+    tracey_args_free(&args);
+
+    CHECK_EQ(tracey_args_parse(2, argv_none, NULL, &args), TRACEY_ARGS_OK);
+    CHECK_FALSE(args.color);
+    CHECK_FALSE(args.color_auto);
+    tracey_args_free(&args);
+
+    CHECK_EQ(tracey_args_parse(2, argv_reject, NULL, &args), TRACEY_ARGS_INVALID);
     tracey_args_free(&args);
 }
 
@@ -189,5 +246,7 @@ TEST_MAIN_BEGIN("argument")
     TEST_RUN(argument_accepts_unknown_option_when_configured);
     TEST_RUN(argument_enforces_max_args);
     TEST_RUN(argument_initialized_state_is_empty);
+    TEST_RUN(argument_parses_warning_control_flags);
+    TEST_RUN(argument_parses_color_modes);
     TEST_RUN(argument_error_strings_are_stable);
 TEST_MAIN_END

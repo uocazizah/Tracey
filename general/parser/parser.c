@@ -112,6 +112,7 @@ void tracey_parser_init(struct tracey_parser *parser, struct tracey_lexer *lexer
         return;
     memset(parser, 0, sizeof(*parser));
     parser->lexer = lexer;
+    tracey_diag_init(&parser->diag);
     if (lexer != NULL)
         tracey_parser_advance(parser);
 }
@@ -119,33 +120,40 @@ void tracey_parser_init(struct tracey_parser *parser, struct tracey_lexer *lexer
 
 void tracey_parser_error(struct tracey_parser *parser, const char *msg, const struct tracey_token *tok)
 {
-    struct tracey_parse_error *new_errors;
-    char *copy;
-
     if (parser == NULL)
         return;
 
+    tracey_diag_emit(&parser->diag, TRACEY_DIAG_ERROR, NULL,
+                     tok ? tok->line : 1, tok ? tok->column : 1,
+                     tok ? tok->line : 1, tok ? tok->column : 1,
+                     msg ? msg : "parse error");
     parser->had_error = true;
 
-    if (parser->error_count == parser->error_cap)
+    /* Keep legacy error array for compatibility. */
     {
-        size_t new_cap = parser->error_cap ? parser->error_cap * 2 : 8;
-        new_errors = (struct tracey_parse_error *)realloc(parser->errors,
-                                                          new_cap * sizeof(*new_errors));
-        if (new_errors == NULL)
+        struct tracey_parse_error *new_errors;
+        char *copy;
+
+        if (parser->error_count == parser->error_cap)
+        {
+            size_t new_cap = parser->error_cap ? parser->error_cap * 2 : 8;
+            new_errors = (struct tracey_parse_error *)realloc(parser->errors,
+                                                              new_cap * sizeof(*new_errors));
+            if (new_errors == NULL)
+                return;
+            parser->errors = new_errors;
+            parser->error_cap = new_cap;
+        }
+
+        copy = strdup(msg ? msg : "parse error");
+        if (copy == NULL)
             return;
-        parser->errors = new_errors;
-        parser->error_cap = new_cap;
+
+        parser->errors[parser->error_count].message = copy;
+        parser->errors[parser->error_count].line = tok ? tok->line : 1;
+        parser->errors[parser->error_count].column = tok ? tok->column : 1;
+        parser->error_count++;
     }
-
-    copy = strdup(msg ? msg : "parse error");
-    if (copy == NULL)
-        return;
-
-    parser->errors[parser->error_count].message = copy;
-    parser->errors[parser->error_count].line = tok ? tok->line : 1;
-    parser->errors[parser->error_count].column = tok ? tok->column : 1;
-    parser->error_count++;
 }
 
 
@@ -154,6 +162,7 @@ void tracey_parser_free(struct tracey_parser *parser)
     size_t i;
     if (parser == NULL)
         return;
+    tracey_diag_free(&parser->diag);
     for (i = 0; i < parser->error_count; i++)
         free(parser->errors[i].message);
     free(parser->errors);

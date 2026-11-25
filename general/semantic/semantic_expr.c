@@ -219,7 +219,10 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                                 !tracey_semantic_is_narrowing_conversion(sym.type, rt))
                                 tracey_semantic_error(sa, "Type mismatch in assignment", e->loc);
                             else if (tracey_semantic_is_narrowing_conversion(sym.type, rt))
-                                tracey_semantic_warning(sa, "Narrowing conversion in assignment", e->loc);
+                                {
+                                tracey_semantic_warning(sa, "Narrowing conversion in assignment", e->loc, "narrowing");
+                                tracey_semantic_tip(sa, "use an explicit cast to silence this warning");
+                                }
                             return sym.type;
                         }
                     }
@@ -241,7 +244,10 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                         if (rt != elem && !tracey_semantic_is_narrowing_conversion(elem, rt))
                             tracey_semantic_error(sa, "Type mismatch in assignment", e->loc);
                         else if (tracey_semantic_is_narrowing_conversion(elem, rt))
-                            tracey_semantic_warning(sa, "Narrowing conversion in assignment", e->loc);
+                            {
+                            tracey_semantic_warning(sa, "Narrowing conversion in assignment", e->loc, "narrowing");
+                            tracey_semantic_tip(sa, "use an explicit cast to silence this warning");
+                            }
                     }
                     return elem;
                 }
@@ -259,7 +265,10 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                         if (rt != elem && !tracey_semantic_is_narrowing_conversion(elem, rt))
                             tracey_semantic_error(sa, "Type mismatch in assignment", lhs->loc);
                         else if (tracey_semantic_is_narrowing_conversion(elem, rt))
-                            tracey_semantic_warning(sa, "Narrowing conversion in assignment", lhs->loc);
+                            {
+                            tracey_semantic_warning(sa, "Narrowing conversion in assignment", lhs->loc, "narrowing");
+                            tracey_semantic_tip(sa, "use an explicit cast to silence this warning");
+                            }
                     }
                     return elem;
                 }
@@ -271,7 +280,10 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                         !tracey_semantic_is_narrowing_conversion(lhs_t, rt))
                         tracey_semantic_error(sa, "Type mismatch in assignment", e->loc);
                     else if (tracey_semantic_is_narrowing_conversion(lhs_t, rt))
-                        tracey_semantic_warning(sa, "Narrowing conversion in assignment", e->loc);
+                        {
+                        tracey_semantic_warning(sa, "Narrowing conversion in assignment", e->loc, "narrowing");
+                        tracey_semantic_tip(sa, "use an explicit cast to silence this warning");
+                        }
                     return lhs_t;
                 }
                 tracey_semantic_error(sa, "Invalid assignment target", e->loc);
@@ -313,7 +325,10 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                                     !tracey_semantic_is_narrowing_conversion(sym.type, rt2))
                                     tracey_semantic_error(sa, "Type mismatch in assignment", e->loc);
                                 else if (tracey_semantic_is_narrowing_conversion(sym.type, rt2))
-                                    tracey_semantic_warning(sa, "Narrowing conversion in assignment", e->loc);
+                                    {
+                                    tracey_semantic_warning(sa, "Narrowing conversion in assignment", e->loc, "narrowing");
+                                    tracey_semantic_tip(sa, "use an explicit cast to silence this warning");
+                                    }
                                 return sym.type;
                             }
                         }
@@ -342,7 +357,10 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                                     !tracey_semantic_is_narrowing_conversion(elem, rt2))
                                     tracey_semantic_error(sa, "Type mismatch in assignment", e->loc);
                                 else if (tracey_semantic_is_narrowing_conversion(elem, rt2))
-                                    tracey_semantic_warning(sa, "Narrowing conversion in assignment", e->loc);
+                                    {
+                                    tracey_semantic_warning(sa, "Narrowing conversion in assignment", e->loc, "narrowing");
+                                    tracey_semantic_tip(sa, "use an explicit cast to silence this warning");
+                                    }
                             }
                             return elem;
                         }
@@ -358,7 +376,10 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                                     !tracey_semantic_is_narrowing_conversion(elem, rt2))
                                     tracey_semantic_error(sa, "Type mismatch in assignment", e->loc);
                                 else if (tracey_semantic_is_narrowing_conversion(elem, rt2))
-                                    tracey_semantic_warning(sa, "Narrowing conversion in assignment", e->loc);
+                                    {
+                                    tracey_semantic_warning(sa, "Narrowing conversion in assignment", e->loc, "narrowing");
+                                    tracey_semantic_tip(sa, "use an explicit cast to silence this warning");
+                                    }
                             }
                             return elem;
                         }
@@ -370,7 +391,10 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                                 !tracey_semantic_is_narrowing_conversion(lhs_t, rt))
                                 tracey_semantic_error(sa, "Type mismatch in assignment", e->loc);
                             else if (tracey_semantic_is_narrowing_conversion(lhs_t, rt))
-                                tracey_semantic_warning(sa, "Narrowing conversion in assignment", e->loc);
+                                {
+                                tracey_semantic_warning(sa, "Narrowing conversion in assignment", e->loc, "narrowing");
+                                tracey_semantic_tip(sa, "use an explicit cast to silence this warning");
+                                }
                             return lhs_t;
                         }
                         tracey_semantic_error(sa, "Invalid assignment target", e->loc);

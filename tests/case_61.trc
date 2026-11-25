@@ -1,5 +1,6 @@
 // case_61: narrowing diagnostics (float->int, long->int)
 // expect_exit: 0
+// expect_stderr: warning Narrowing conversion in assignment [-Wnarrowing]
 
 int main()
 {

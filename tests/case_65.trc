@@ -1,0 +1,13 @@
+// case_65: -Wtips enables fix-it tips alongside warnings
+// compile_flags: -Wtips
+// expect_exit: 0
+// expect_stderr: tip: use an explicit cast to silence this warning
+
+int main()
+{
+    int i = 0;
+    double d = 3.5;
+
+    i = d;
+    return 0;
+}

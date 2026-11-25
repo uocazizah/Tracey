@@ -42,6 +42,7 @@ struct tracey_pipeline_file_ctx
     struct tracey_preprocessor_config pre_config;
     struct tracey_preprocess_result pre;
     struct tracey_lexer lexer;
+    struct tracey_diag_ctx lexer_diag;
     struct tracey_parser parser;
     struct tracey_program program;
     struct tracey_semantic_analyzer semantic;

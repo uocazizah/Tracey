@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 /*
  * tracey_compile_inputs - preprocess, lex, parse, analyze, and generate code.
@@ -46,8 +47,17 @@ bool tracey_compile_inputs(const struct tracey_args *args, struct tracey_source 
     opts.arch = TRACEY_TARGET_AARCH64;
     opts.verbose = verbose;
     opts.werror = args->werror;
+    opts.tips = args->tips;
+    if (args->color_auto)
+        opts.color = isatty(STDERR_FILENO) ? true : false;
+    else
+        opts.color = args->color;
     opts.include_paths = include_paths;
     opts.include_path_count = include_count;
+    opts.disabled_flags = (const char *const *)args->disabled_flags;
+    opts.disabled_flag_count = args->disabled_flag_count;
+    opts.error_flags = (const char *const *)args->error_flags;
+    opts.error_flag_count = args->error_flag_count;
 
     tracey_pipeline_init(&pipeline, &opts);
     tracey_string_init(generated);

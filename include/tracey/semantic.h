@@ -5,6 +5,7 @@
 #include <stddef.h>
 
 #include "tracey/ast.h"
+#include "tracey/diagnostics.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -15,6 +16,8 @@ struct tracey_semantic_error
     char *message;
     size_t line;
     size_t column;
+    size_t end_line;
+    size_t end_column;
 };
 
 struct tracey_semantic_warning
@@ -22,6 +25,9 @@ struct tracey_semantic_warning
     char *message;
     size_t line;
     size_t column;
+    size_t end_line;
+    size_t end_column;
+    const char *flag;
 };
 
 struct tracey_semantic_symbol
@@ -56,13 +62,11 @@ struct tracey_semantic_scope
 struct tracey_semantic_analyzer
 {
     bool had_error;
-    struct tracey_semantic_error *errors;
-    size_t error_count;
-    size_t error_cap;
     bool had_warning;
-    struct tracey_semantic_warning *warnings;
-    size_t warning_count;
-    size_t warning_cap;
+    bool had_tip;
+
+    struct tracey_diag_ctx diag;
+
     struct tracey_semantic_scope *scopes;
     size_t scope_count;
     size_t scope_cap;
@@ -87,6 +91,15 @@ struct tracey_semantic_analyzer
 void tracey_semantic_init(struct tracey_semantic_analyzer *sa);
 void tracey_semantic_free(struct tracey_semantic_analyzer *sa);
 bool tracey_semantic_analyze(struct tracey_semantic_analyzer *sa, struct tracey_program *program);
+
+/* Diagnostic helpers (internal, declared in semantic_internal.h as well). */
+void tracey_semantic_error(struct tracey_semantic_analyzer *sa, const char *msg,
+                           struct tracey_source_loc loc);
+void tracey_semantic_warning(struct tracey_semantic_analyzer *sa, const char *msg,
+                             struct tracey_source_loc loc, const char *flag);
+void tracey_semantic_note(struct tracey_semantic_analyzer *sa,
+                          struct tracey_source_loc loc, const char *msg);
+void tracey_semantic_tip(struct tracey_semantic_analyzer *sa, const char *msg);
 
 #ifdef __cplusplus
 }

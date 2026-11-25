@@ -46,62 +46,6 @@ void tracey_semantic_string_array_free(char **items, size_t count)
         free(items[i]);
     free(items);
 }
-
-
-void tracey_semantic_error(struct tracey_semantic_analyzer *sa, const char *msg,
-                                  struct tracey_source_loc loc)
-{
-    struct tracey_semantic_error *new_errors;
-    char *copy;
-    if (sa == NULL)
-        return;
-    sa->had_error = true;
-    if (sa->error_count == sa->error_cap)
-    {
-        size_t new_cap = sa->error_cap ? sa->error_cap * 2 : 8;
-        new_errors = (struct tracey_semantic_error *)realloc(sa->errors,
-                                                             new_cap * sizeof(*new_errors));
-        if (new_errors == NULL)
-            return;
-        sa->errors = new_errors;
-        sa->error_cap = new_cap;
-    }
-    copy = tracey_strdup_local(msg);
-    if (copy == NULL)
-        return;
-    sa->errors[sa->error_count].message = copy;
-    sa->errors[sa->error_count].line = loc.line;
-    sa->errors[sa->error_count].column = loc.column;
-    sa->error_count++;
-}
-
-void tracey_semantic_warning(struct tracey_semantic_analyzer *sa, const char *msg,
-                                    struct tracey_source_loc loc)
-{
-    struct tracey_semantic_warning *new_warnings;
-    char *copy;
-    if (sa == NULL)
-        return;
-    sa->had_warning = true;
-    if (sa->warning_count == sa->warning_cap)
-    {
-        size_t new_cap = sa->warning_cap ? sa->warning_cap * 2 : 8;
-        new_warnings = (struct tracey_semantic_warning *)realloc(sa->warnings,
-                                                                  new_cap * sizeof(*new_warnings));
-        if (new_warnings == NULL)
-            return;
-        sa->warnings = new_warnings;
-        sa->warning_cap = new_cap;
-    }
-    copy = tracey_strdup_local(msg);
-    if (copy == NULL)
-        return;
-    sa->warnings[sa->warning_count].message = copy;
-    sa->warnings[sa->warning_count].line = loc.line;
-    sa->warnings[sa->warning_count].column = loc.column;
-    sa->warning_count++;
-}
-
 void tracey_semantic_push_scope(struct tracey_semantic_analyzer *sa)
 {
     struct tracey_semantic_scope *new_scopes;

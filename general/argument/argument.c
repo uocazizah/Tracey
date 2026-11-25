@@ -9,6 +9,7 @@ void tracey_args_init(struct tracey_args *args)
         return;
     memset(args, 0, sizeof(*args));
     args->optimization = TRACEY_OPT_NONE;
+    args->color_auto = true;
 }
 
 void tracey_args_free(struct tracey_args *args)
@@ -29,6 +30,14 @@ void tracey_args_free(struct tracey_args *args)
     for (i = 0; i < args->define_count; i++)
         free(args->defines[i]);
     free(args->defines);
+
+    for (i = 0; i < args->disabled_flag_count; i++)
+        free(args->disabled_flags[i]);
+    free(args->disabled_flags);
+
+    for (i = 0; i < args->error_flag_count; i++)
+        free(args->error_flags[i]);
+    free(args->error_flags);
 
     free(args->output);
     free(args->program_name);

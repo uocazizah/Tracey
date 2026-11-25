@@ -65,8 +65,16 @@ struct tracey_args
     bool version;
     bool verbose;
     bool werror;
+    bool tips;
+    bool color;
+    bool color_auto;
     bool debug_info;
     bool assembly;
+
+    char **disabled_flags;
+    size_t disabled_flag_count;
+    char **error_flags;
+    size_t error_flag_count;
 };
 
 /*

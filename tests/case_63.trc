@@ -1,0 +1,12 @@
+// case_63: -Werror promotes the narrowing warning to an error
+// compile_flags: -Werror
+// expect_stderr: error Narrowing conversion in assignment [-Wnarrowing]
+
+int main()
+{
+    int i = 0;
+    double d = 3.5;
+
+    i = d;
+    return 0;
+}

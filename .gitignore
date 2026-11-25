@@ -393,3 +393,6 @@ luac.out
 
 # ! DO NOT UN IGNORE THIS FILE !
 AGENTS.md
+
+# misc
+.serena/

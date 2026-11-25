@@ -115,6 +115,54 @@ enum tracey_args_error tracey_args_parse(int argc, char **argv, const struct tra
         {
             out->werror = true;
         }
+        else if (strncmp(arg, "-Werror=", 8) == 0)
+        {
+            const char *flag = arg + 8;
+            err = tracey_args_push(&out->error_flags, &out->error_flag_count, flag);
+            if (err != TRACEY_ARGS_OK)
+                goto fail;
+        }
+        else if (strncmp(arg, "-Wno=", 5) == 0)
+        {
+            const char *flag = arg + 5;
+            err = tracey_args_push(&out->disabled_flags, &out->disabled_flag_count, flag);
+            if (err != TRACEY_ARGS_OK)
+                goto fail;
+        }
+        else if (strcmp(arg, "-Wtips") == 0)
+        {
+            out->tips = true;
+        }
+        else if (strcmp(arg, "-Wall") == 0 || strcmp(arg, "-Wextra") == 0 ||
+                 strcmp(arg, "-Wpedantic") == 0)
+        {
+            /* All current warnings are enabled by default; accept the
+             * GCC-style umbrella flags for compatibility. */
+        }
+        else if (strcmp(arg, "--color") == 0)
+        {
+            out->color = true;
+            out->color_auto = false;
+        }
+        else if (strncmp(arg, "--color=", 8) == 0)
+        {
+            const char *val = arg + 8;
+            if (strcmp(val, "always") == 0)
+                out->color = true;
+            else if (strcmp(val, "never") == 0)
+                out->color = false;
+            else
+            {
+                err = TRACEY_ARGS_INVALID;
+                goto fail;
+            }
+            out->color_auto = false;
+        }
+        else if (strcmp(arg, "--no-color") == 0)
+        {
+            out->color = false;
+            out->color_auto = false;
+        }
         else if (strcmp(arg, "-g") == 0)
         {
             out->debug_info = true;

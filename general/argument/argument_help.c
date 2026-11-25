@@ -28,6 +28,12 @@ void tracey_args_print_help(const struct tracey_args_config *config, FILE *out)
     fprintf(out, "  -O<level>                  Set optimization level (0-3)\n");
     fprintf(out, "  --optimize <level>         Set optimization level (0-3)\n");
     fprintf(out, "  -Werror                    Treat warnings as errors\n");
+    fprintf(out, "  -Werror=<flag>             Treat a specific warning as an error\n");
+    fprintf(out, "  -Wno=<flag>                Disable a specific warning\n");
+    fprintf(out, "  -Wall,-Wextra,-Wpedantic   Enable warning groups (default)\n");
+    fprintf(out, "  -Wtips                     Show fix-it tips for diagnostics\n");
+    fprintf(out, "  --color[=always|never]     Control diagnostic color output\n");
+    fprintf(out, "  --no-color                 Disable diagnostic color output\n");
     fprintf(out, "  -g                         Generate debug information\n");
 }
 

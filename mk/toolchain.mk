@@ -60,7 +60,8 @@ TEST_SOURCE := $(BUILD_DIR)/tracey_source_test
 TEST_ARGUMENT := $(BUILD_DIR)/tracey_argument_test
 TEST_PARSER := $(BUILD_DIR)/tracey_parser_test
 TEST_SEMANTIC := $(BUILD_DIR)/tracey_semantic_test
-TEST_BINS := $(TEST_LEXER) $(TEST_SOURCE) $(TEST_ARGUMENT) $(TEST_PARSER) $(TEST_SEMANTIC)
+TEST_DIAGNOSTICS := $(BUILD_DIR)/tracey_diagnostics_test
+TEST_BINS := $(TEST_LEXER) $(TEST_SOURCE) $(TEST_ARGUMENT) $(TEST_PARSER) $(TEST_SEMANTIC) $(TEST_DIAGNOSTICS)
 
 # Verbose control (Linux-kernel style): V=1 shows full commands.
 V ?= 0

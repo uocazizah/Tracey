@@ -10,6 +10,7 @@ This directory contains the documentation for the Tracey bootstrap compiler
 - `lexer.md` — lexical analysis specification.
 - `parser.md` — parser and AST specification.
 - `semantic.md` — semantic analysis and type checking.
+- `diagnostics.md` — diagnostic engine, warning flags, and output format.
 - `codegen.md` — code generation (AArch64).
 - `assembler.md` — internal AArch64 assembler.
 - `linker.md` — internal ELF64 AArch64 linker.

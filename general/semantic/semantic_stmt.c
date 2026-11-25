@@ -90,7 +90,10 @@ void tracey_semantic_check_stmt(struct tracey_semantic_analyzer *sa, struct trac
                         tracey_semantic_error(sa, "Type mismatch in struct initializer", il->items[i]->loc);
                     else if (def != NULL && i < def->member_count &&
                              tracey_semantic_is_narrowing_conversion(def->members[i].type, it))
-                        tracey_semantic_warning(sa, "Narrowing conversion in initializer", il->items[i]->loc);
+                    {
+                        tracey_semantic_warning(sa, "Narrowing conversion in initializer", il->items[i]->loc, "narrowing");
+                        tracey_semantic_tip(sa, "use an explicit cast to silence this warning");
+                    }
                 }
             }
             if (!tracey_semantic_declare(sa, s->as.var_decl_stmt.name, sym, s->loc))
@@ -103,7 +106,10 @@ void tracey_semantic_check_stmt(struct tracey_semantic_analyzer *sa, struct trac
                     !tracey_semantic_is_narrowing_conversion(vt, t))
                     tracey_semantic_error(sa, "Type mismatch in initializer", s->loc);
                 else if (tracey_semantic_is_narrowing_conversion(vt, t))
-                    tracey_semantic_warning(sa, "Narrowing conversion in initializer", s->loc);
+                {
+                    tracey_semantic_warning(sa, "Narrowing conversion in initializer", s->loc, "narrowing");
+                    tracey_semantic_tip(sa, "use an explicit cast to silence this warning");
+                }
             }
             else if (s->as.var_decl_stmt.init &&
                      s->as.var_decl_stmt.init->kind == TRACEY_EXPR_INIT_LIST)

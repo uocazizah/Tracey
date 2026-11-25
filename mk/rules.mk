@@ -146,10 +146,13 @@ $(TEST_SOURCE): $(OBJ_DIR)/test/test_source.o $(BUILD_DIR)/libtracey_source.a $(
 $(TEST_ARGUMENT): $(OBJ_DIR)/test/test_argument.o $(BUILD_DIR)/libtracey_argument.a $(BUILD_DIR)/libtracey_common.a
 	$(Q)$(CC) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
-$(TEST_PARSER): $(OBJ_DIR)/test/test_parser.o $(BUILD_DIR)/libtracey_parser.a $(BUILD_DIR)/libtracey_ast.a $(BUILD_DIR)/libtracey_lexer.a $(BUILD_DIR)/libtracey_common.a
+$(TEST_PARSER): $(OBJ_DIR)/test/test_parser.o $(BUILD_DIR)/libtracey_parser.a $(BUILD_DIR)/libtracey_diagnostics.a $(BUILD_DIR)/libtracey_ast.a $(BUILD_DIR)/libtracey_lexer.a $(BUILD_DIR)/libtracey_common.a
 	$(Q)$(CC) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
-$(TEST_SEMANTIC): $(OBJ_DIR)/test/test_semantic.o $(BUILD_DIR)/libtracey_semantic.a $(BUILD_DIR)/libtracey_parser.a $(BUILD_DIR)/libtracey_ast.a $(BUILD_DIR)/libtracey_lexer.a $(BUILD_DIR)/libtracey_common.a
+$(TEST_SEMANTIC): $(OBJ_DIR)/test/test_semantic.o $(BUILD_DIR)/libtracey_semantic.a $(BUILD_DIR)/libtracey_diagnostics.a $(BUILD_DIR)/libtracey_parser.a $(BUILD_DIR)/libtracey_ast.a $(BUILD_DIR)/libtracey_lexer.a $(BUILD_DIR)/libtracey_common.a
+	$(Q)$(CC) $(LDFLAGS) $^ $(LDLIBS) -o $@
+
+$(TEST_DIAGNOSTICS): $(OBJ_DIR)/test/test_diagnostics.o $(BUILD_DIR)/libtracey_diagnostics.a $(BUILD_DIR)/libtracey_common.a
 	$(Q)$(CC) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 # End-to-end tests: tests/run.sh compiles each tests/case_*.trc with traceyc,
@@ -172,6 +175,7 @@ test: $(TEST_BINS) $(TRACEYC)
 	$(Q)$(TEST_ARGUMENT)
 	$(Q)$(TEST_PARSER)
 	$(Q)$(TEST_SEMANTIC)
+	$(Q)$(TEST_DIAGNOSTICS)
 	$(Q)$(E2E_CMD)
 
 test-e2e: $(TRACEYC)

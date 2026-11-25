@@ -38,7 +38,9 @@ pointer type records the pointee's return type and parameter types in a
   - equality: same types.
   - assignment: matching types, with integer-to-integer assignment allowed
     (including possible narrowing). Implicit float-to-int and long-to-int
-    conversions are permitted but emit a warning by default.
+    conversions are permitted but emit a `-Wnarrowing` warning by default
+    (suppress with `-Wno=narrowing`, promote with `-Werror`), and a fix-it
+    tip is shown with `-Wtips`.
   - unary `-`: numeric; `!`: `bool`; `~`: integer.
 - `if`/`while`/`do`/`for` conditions must be `bool`.
 - `switch` conditions must be an integer type, and case values must be

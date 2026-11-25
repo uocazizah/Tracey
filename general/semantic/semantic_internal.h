@@ -11,7 +11,9 @@ char *tracey_strdup_local(const char *s);
 void tracey_semantic_scope_free(struct tracey_semantic_scope *scope);
 void tracey_semantic_string_array_free(char **items, size_t count);
 void tracey_semantic_error(struct tracey_semantic_analyzer *sa, const char *msg, struct tracey_source_loc loc);
-void tracey_semantic_warning(struct tracey_semantic_analyzer *sa, const char *msg, struct tracey_source_loc loc);
+void tracey_semantic_warning(struct tracey_semantic_analyzer *sa, const char *msg, struct tracey_source_loc loc, const char *flag);
+void tracey_semantic_note(struct tracey_semantic_analyzer *sa, struct tracey_source_loc loc, const char *msg);
+void tracey_semantic_tip(struct tracey_semantic_analyzer *sa, const char *msg);
 void tracey_semantic_push_scope(struct tracey_semantic_analyzer *sa);
 void tracey_semantic_pop_scope(struct tracey_semantic_analyzer *sa);
 bool tracey_semantic_declare(struct tracey_semantic_analyzer *sa, const char *name,

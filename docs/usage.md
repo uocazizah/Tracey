@@ -26,6 +26,31 @@ Without `-o`, assembly is printed to stdout.
 ./build/traceyc -V test.trc
 ```
 
+## Diagnostics and warnings
+
+Diagnostics are printed in GCC style:
+
+```
+path:line:col: severity: message [-Wflag]
+    source line
+    ^
+```
+
+Warnings can be filtered and promoted from the command line:
+
+```bash
+./build/traceyc test.trc -Werror             # treat every warning as an error
+./build/traceyc test.trc -Werror=narrowing   # promote one warning class
+./build/traceyc test.trc -Wno=narrowing      # silence one warning class
+./build/traceyc test.trc -Wtips              # show fix-it tips
+./build/traceyc test.trc --color=always      # force ANSI color
+./build/traceyc test.trc --color=never       # disable ANSI color
+```
+
+`-Wall`, `-Wextra`, and `-Wpedantic` are accepted for GCC compatibility; all
+current warnings are enabled by default. Color is enabled automatically when
+stderr is a TTY.
+
 ## Multiple input files
 
 ```bash
