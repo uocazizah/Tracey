@@ -585,7 +585,11 @@ struct tracey_stmt *tracey_parse_statement(struct tracey_parser *parser)
         tracey_parser_check(parser, TRACEY_TOKEN_KEYWORD_STRUCT) ||
         tracey_parser_is_typedef_alias(parser))
     {
-        return tracey_parse_var_decl_as_stmt(parser);
+        struct tracey_stmt *vd = tracey_parse_var_decl_as_stmt(parser);
+        if (!vd) return NULL;
+        if (!tracey_parser_expect(parser, TRACEY_TOKEN_SEMICOLON, "expected ';'"))
+            return NULL;
+        return vd;
     }
     if (tracey_parser_check(parser, TRACEY_TOKEN_SEMICOLON))
     {

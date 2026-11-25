@@ -2,6 +2,7 @@
 #include "parser_internal.h"
 
 #include <stdint.h>
+#include <stdio.h>
 
 char *tracey_strdup_n(const char *s, size_t n)
 {
@@ -101,6 +102,11 @@ bool tracey_parse_int_literal(const struct tracey_token *tok, unsigned long long
 
 void tracey_parser_advance(struct tracey_parser *parser)
 {
+    if (parser->has_current)
+    {
+        parser->previous = parser->current;
+        parser->has_previous = true;
+    }
     parser->current = tracey_lexer_next(parser->lexer);
     parser->has_current = true;
 }
@@ -118,14 +124,15 @@ void tracey_parser_init(struct tracey_parser *parser, struct tracey_lexer *lexer
 }
 
 
-void tracey_parser_error(struct tracey_parser *parser, const char *msg, const struct tracey_token *tok)
+void tracey_parser_error_loc(struct tracey_parser *parser, const char *msg,
+                             size_t line, size_t column,
+                             size_t end_line, size_t end_column)
 {
     if (parser == NULL)
         return;
 
     tracey_diag_emit(&parser->diag, TRACEY_DIAG_ERROR, NULL,
-                     tok ? tok->line : 1, tok ? tok->column : 1,
-                     tok ? tok->line : 1, tok ? tok->column : 1,
+                     line, column, end_line, end_column,
                      msg ? msg : "parse error");
     parser->had_error = true;
 
@@ -137,8 +144,8 @@ void tracey_parser_error(struct tracey_parser *parser, const char *msg, const st
         if (parser->error_count == parser->error_cap)
         {
             size_t new_cap = parser->error_cap ? parser->error_cap * 2 : 8;
-            new_errors = (struct tracey_parse_error *)realloc(parser->errors,
-                                                              new_cap * sizeof(*new_errors));
+            new_errors = (struct tracey_parse_error *)realloc(
+                parser->errors, new_cap * sizeof(*new_errors));
             if (new_errors == NULL)
                 return;
             parser->errors = new_errors;
@@ -150,10 +157,20 @@ void tracey_parser_error(struct tracey_parser *parser, const char *msg, const st
             return;
 
         parser->errors[parser->error_count].message = copy;
-        parser->errors[parser->error_count].line = tok ? tok->line : 1;
-        parser->errors[parser->error_count].column = tok ? tok->column : 1;
+        parser->errors[parser->error_count].line = line;
+        parser->errors[parser->error_count].column = column;
         parser->error_count++;
     }
+}
+
+
+void tracey_parser_error(struct tracey_parser *parser, const char *msg,
+                         const struct tracey_token *tok)
+{
+    if (parser == NULL || tok == NULL)
+        return;
+    tracey_parser_error_loc(parser, msg, tok->line, tok->column,
+                            tok->line, tok->column);
 }
 
 
@@ -204,13 +221,46 @@ bool tracey_parser_match(struct tracey_parser *parser, enum tracey_token_type ty
 
 
 bool tracey_parser_expect(struct tracey_parser *parser, enum tracey_token_type type,
-                                 const char *msg)
+                                  const char *msg)
 {
     if (tracey_parser_check(parser, type))
     {
         tracey_parser_advance(parser);
         return true;
     }
+
+    /* When a semicolon is missing, report at the end of the previous
+     * token (where the semicolon should go) and name the token that
+     * follows, e.g. "expected ';' before 'return'". */
+    if (type == TRACEY_TOKEN_SEMICOLON && parser->has_previous)
+    {
+        char buf[256];
+        char name_buf[64];
+        const char *current_name = NULL;
+
+        if (parser->current.lexeme != NULL && parser->current.lexeme_len > 0)
+        {
+            size_t copy_len = parser->current.lexeme_len < sizeof(name_buf) - 1
+                                  ? parser->current.lexeme_len
+                                  : sizeof(name_buf) - 1;
+            memcpy(name_buf, parser->current.lexeme, copy_len);
+            name_buf[copy_len] = '\0';
+            current_name = name_buf;
+        }
+        if (current_name == NULL)
+            current_name = tracey_token_type_string(parser->current.type);
+        size_t end_col = parser->previous.column + parser->previous.lexeme_len;
+        int n = snprintf(buf, sizeof(buf), "expected ';' before '%s'",
+                         current_name);
+        if (n < 0 || (size_t)n >= sizeof(buf))
+            n = (int)sizeof(buf) - 1;
+        buf[n] = '\0';
+        tracey_parser_error_loc(parser, buf,
+                                parser->previous.line, parser->previous.column,
+                                parser->previous.line, end_col);
+        return false;
+    }
+
     tracey_parser_error(parser, msg, &parser->current);
     return false;
 }

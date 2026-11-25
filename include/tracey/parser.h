@@ -29,6 +29,8 @@ struct tracey_parser
     size_t error_cap;
     struct tracey_token current;
     bool has_current;
+    struct tracey_token previous;
+    bool has_previous;
 
     /*
      * Program under construction. Set for the duration of

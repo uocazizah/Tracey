@@ -61,6 +61,9 @@ struct tracey_stmt *tracey_parse_var_decl_as_stmt(struct tracey_parser *parser);
 struct tracey_stmt *tracey_parse_while(struct tracey_parser *parser);
 void tracey_parser_advance(struct tracey_parser *parser);
 void tracey_parser_error(struct tracey_parser *parser, const char *msg, const struct tracey_token *tok);
+void tracey_parser_error_loc(struct tracey_parser *parser, const char *msg,
+                             size_t line, size_t column,
+                             size_t end_line, size_t end_column);
 void tracey_parser_free(struct tracey_parser *parser);
 void tracey_parser_init(struct tracey_parser *parser, struct tracey_lexer *lexer);
 void tracey_parser_synchronize(struct tracey_parser *parser);
