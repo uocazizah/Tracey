@@ -8,17 +8,17 @@ make test
 
 This builds and runs five C unit test executables:
 
-- `build/tracey_lexer_test` — lexer tests.
-- `build/tracey_source_test` — source loading tests.
-- `build/tracey_argument_test` — command-line parsing tests.
-- `build/tracey_parser_test` — parser tests.
-- `build/tracey_semantic_test` — semantic analysis tests.
+- `build/tracey_lexer_test` — lexer.
+- `build/tracey_source_test` — source loading.
+- `build/tracey_argument_test` — command-line parsing.
+- `build/tracey_parser_test` — parser.
+- `build/tracey_semantic_test` — semantic analysis.
 
-It then runs the end-to-end language suite: every `tests/case_*.trc` is
-compiled with `traceyc`, the resulting binary is run, and its exit code and
-stdout are checked against the expectations written in the case header. The
-suite currently has 33 cases. On hosts that cannot run AArch64 binaries the
-end-to-end step is skipped instead of failing.
+Then it runs the end-to-end language suite: every `tests/case_*.trc` is
+compiled with `traceyc`, the resulting binary runs, and its exit code and
+stdout are checked against expectations written in the case header. The
+suite currently has 33 cases. On hosts that cannot run AArch64 binaries
+the end-to-end step is skipped instead of failing.
 
 Run only the end-to-end cases with:
 
@@ -33,18 +33,18 @@ make test-e2e
 - Semantic tests: `test/test_semantic.c`.
 - Argument tests: `test/test_argument.c`.
 - Diagnostics tests: `test/test_diagnostics.c`.
-- End-to-end language tests: add a `tests/case_XX.trc` file. The header
+- End-to-end language tests: add a `tests/case_XX.trc` file. Header
   comments declare the expectations:
   - `// expect_exit: N` — expected process exit code (default 0).
   - `// expect_stdout: S` — expected stdout (optional).
   - `// expect_stdin: S` — input fed to the program on stdin (optional).
-  - `// expect_stderr: S` — expected compiler stderr (optional). The value is
-    matched as a substring after stripping the test-directory prefix, so
-    diagnostic cases stay portable. The special value `<empty>` asserts that
-    the compiler produced no diagnostics. When this is set and compilation
+  - `// expect_stderr: S` — expected compiler stderr (optional). Matched as
+    a substring after stripping the test-directory prefix, so diagnostic
+    cases stay portable. The special value `<empty>` asserts that the
+    compiler produced no diagnostics. When this is set and compilation
     fails, the case is treated as an expected diagnostic failure.
-  - `// compile_flags: F` — extra flags passed to `traceyc` before the source
-    file (optional), for example `-Werror` or `-Wtips`.
+  - `// compile_flags: F` — extra flags passed to `traceyc` before the
+    source file (optional), for example `-Werror` or `-Wtips`.
 
 Keep tests deterministic. When changing a documented rule (for example the
 lexer), update the corresponding unit tests in the same change.
