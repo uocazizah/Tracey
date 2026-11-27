@@ -2,78 +2,85 @@ Tracey
 ======
 
 Tracey is a compiler for the Tracey programming language (`.trc` files).
-It is written in ISO C17 and targets AArch64 Linux. The compiler can
-produce assembly, or assemble and link it into a native executable in one
-step.
+It targets AArch64 Linux and is written in ISO C17. The compiler can emit
+assembly, or assemble and link it into a native executable in one step.
 
 Status
 ------
 
-Tracey is in the bootstrap stage. The compiler is under active development
-and is not yet considered stable. Language syntax, compiler internals, and
-project structure may change before the first public release. Breaking
-changes may occur without notice.
+Tracey is in the bootstrap stage and under active development. It is not
+stable yet: syntax, internals, and project layout may change, and breaking
+changes can happen without notice.
+
+Quick start
+-----------
+
+Build the compiler, then compile and run a small program:
+
+```bash
+make
+printf 'int main() { return 42; }\n' > hello.trc
+./build/traceyc hello.trc -o hello
+./hello
+echo "exit=$?"   # 42
+```
+
+See `docs/usage.md` for a full walkthrough.
 
 What works today
 ----------------
 
-- Functions with parameters, including `void`, and forward references.
-- Local variables: `int`, `bool`, `char`, `short`, `long`, `float`,
-  `double`, `unsigned`/`signed` variants, `size_t`, and pointers.
-- Basic `typedef` type aliases (for example `typedef int Integer;`) that can
-  be used in later variable declarations. Union, enum, and function-pointer
-  aliases are not supported yet.
-- File-scope `struct` definitions whose members are scalars or other structs,
-  and local struct variables with member read and write (`p.x`, `o.in.a`),
-  fixed-size arrays of structs (`a[i].x`), and positional brace
-  initializers (`struct Point p = { 3, 4 };`). Struct parameters, return
-  values, and pointers are not supported yet, and every member occupies
-  eight bytes because there is no packing or alignment analysis yet.
-- Function pointers declared with the `int (*f)(int, int)` declarator,
-  assignment of a function name, and calls through a pointer (`f(1, 2)`).
-  Function-pointer parameters are supported; return values and typedefs of
-  function pointers are not.
-- Fixed-size arrays that decay to pointers.
+The compiler already supports a large C-like subset:
+
+- Types: `int`, `bool`, `char`, `short`, `long`, `float`, `double`,
+  `unsigned`/`signed` variants, `size_t`, and pointers.
+- Functions with parameters (including `void`), forward references, and
+  function pointers.
+- Local variables, fixed-size arrays, and file-scope `struct` definitions
+  with member access and brace initializers.
 - Statements: `if`/`else`, `while`, `do`/`while`, `for`,
   `switch`/`case`/`default`, `break`, `continue`, `goto`, labels, `return`,
-  blocks, and expression statements. `switch` cases do not fall through to
-  the next case.
-- Expressions: arithmetic, comparisons, logical, bitwise, shift (`<<`,
-  `>>`), ternary `?:`, prefix and postfix `++`/`--`, assignment and compound
-  assignment, indexing, address-of, dereference, and `sizeof` (which
-  currently yields 8 for every scalar type). Integer literals may be written
-  in decimal, hexadecimal (`0x`), or binary (`0b`).
-- A small standard library: `print`, `printf`, `puts`, `putchar`, `getchar`,
-  `fget`, `fgets`, `scanf`, `scanfs`, `input_int`, `input_str`.
+  blocks, and expression statements.
+- Expressions: arithmetic, comparisons, logical, bitwise, shifts, ternary
+  `?:`, `++`/`--`, assignment and compound assignment, indexing,
+  address-of, dereference, and `sizeof` (currently always 8 for scalars).
+  Integer literals can be decimal, hex (`0x`), or binary (`0b`).
+- A small standard library: `print`, `printf`, `puts`, `putchar`,
+  `getchar`, `fget`, `fgets`, `scanf`, `scanfs`, `input_int`,
+  `input_str`.
 - A C-like preprocessor: `#include`, `#define`, `#ifdef`, `#ifndef`,
   `#if`, `#elif`, `#else`, `#endif`, `#defined`.
 - An internal AArch64 assembler and linker that produce ELF64 executables.
 
+Known limits (bootstrap stage): `sizeof` returns 8 for every scalar;
+`switch` does not fall through; `typedef` covers basic aliases only;
+struct parameters, return values, and pointers are not supported; every
+struct member occupies 8 bytes (no packing or alignment analysis); the
+target is AArch64 Linux only.
+
 Repository layout
 -----------------
 
-- `general/` — compiler source code
-- `include/` — public headers
-- `dependencies/` — external dependencies (none required at build time)
-- `docs/` — documentation
-- `etc/` — project configuration presets
-- `lib/` — standard library headers and implementations
-- `runtime/` — mini runtime notes
-- `test/` — C unit tests
-- `tests/` — end-to-end language tests
-- `tools/` — compiler, assembler, and linker drivers
-- `build/` — build output (generated)
+| Path         | Contents                                          |
+|--------------|---------------------------------------------------|
+| `general/`   | Compiler source code                              |
+| `include/`   | Public headers                                    |
+| `dependencies/` | External dependencies (none required at build) |
+| `docs/`      | Documentation                                     |
+| `etc/`       | Configuration presets                             |
+| `lib/`       | Standard library headers and implementations      |
+| `runtime/`   | Mini runtime notes                                |
+| `test/`      | C unit tests                                      |
+| `tests/`     | End-to-end language tests                         |
+| `tools/`     | Compiler, assembler, and linker drivers            |
+| `build/`     | Build output (generated)                          |
 
-See `docs/README` for the documentation index.
+The documentation index is at `docs/README`.
 
-Development
------------
+Building
+--------
 
-Tracey is developed in ISO C17. The build uses GNU Make and Python 3
-(for Kconfig).
-
-Build
------
+Requirements: an ISO C17 compiler (GCC or Clang), Python 3, and GNU Make.
 
 ```bash
 make          # build traceyc, traceyas, traceyld, and the tests
@@ -81,8 +88,8 @@ make test     # run unit tests and end-to-end language tests
 make clean    # remove the build directory
 ```
 
-See `docs/build.md` for full build instructions, including configuration
-presets and sanitizers.
+Full build instructions, including configuration presets and sanitizers,
+are in `docs/build.md`.
 
 Coding style
 ------------
@@ -92,11 +99,12 @@ All C code follows `AGENTS.md`. See `docs/maintenance.md`.
 Contributing
 ------------
 
-Contributions, bug reports, and suggestions are welcome. As the language
-is still in early development, breaking changes may occur without notice.
+Contributions, bug reports, and suggestions are welcome. Because the
+language is still in early development, breaking changes may occur
+without notice. Keep `docs/` in sync when changing a public rule.
 
 Note
 ----
 
-The project moved its primary hosting to GitHub. Repository activity is
+The project's primary hosting moved to GitHub. Repository activity is
 supported on both platforms for contributors who prefer either one.
