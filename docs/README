@@ -1,39 +1,47 @@
-# Tracey Bootstrap Compiler Documentation
+# Tracey documentation
 
-This directory contains the documentation for the Tracey bootstrap compiler
-(`traceyc`) and its experimental internal toolchain (assembler and linker).
+This directory documents the Tracey bootstrap compiler (`traceyc`) and its
+internal toolchain (assembler and linker).
+
+## Where to start
+
+- New to Tracey? Read `usage.md` first, then try the examples.
+- Building from source? See `build.md`.
+- Want to understand how it works? Read `architecture.md`.
+- Contributing? Read `maintenance.md` and `testing.md`.
 
 ## Contents
 
-- `architecture.md` — overall compiler architecture and pipeline.
-- `build.md` — build instructions, configuration, silent build.
-- `lexer.md` — lexical analysis specification.
-- `parser.md` — parser and AST specification.
+- `architecture.md` — compiler pipeline and modules.
+- `build.md` — build instructions, configuration, sanitizers.
+- `usage.md` — end-to-end usage examples.
+- `lexer.md` — lexical analysis.
+- `parser.md` — parser and AST.
 - `semantic.md` — semantic analysis and type checking.
-- `diagnostics.md` — diagnostic engine, warning flags, and output format.
-- `codegen.md` — code generation (AArch64).
+- `codegen.md` — AArch64 code generation.
 - `assembler.md` — internal AArch64 assembler.
 - `linker.md` — internal ELF64 AArch64 linker.
-- `usage.md` — end-to-end usage examples.
+- `diagnostics.md` — diagnostic engine, warning flags, output format.
 - `testing.md` — running and adding tests.
-- `maintenance.md` — coding style, formatting, and maintenance.
+- `maintenance.md` — coding style, formatting, maintenance.
 
 ## Project status
 
-Tracey is in the bootstrap stage. The compiler currently supports a broad
-subset of a C-like language: functions (including `void` and variadic
-declarations), local variables of many integer and floating-point types,
-basic `typedef` aliases, pointers and fixed-size arrays, file-scope `struct`
-definitions with local struct variables, member access, arrays of structs,
-and brace initializers, function pointers, `if`/`else`, `while`,
-`do`/`while`, `for`, `switch`/`case`/`default`, `break`, `continue`,
-`goto` and labels, arithmetic, comparisons, logical and bitwise operators,
-ternary `?:`, prefix and postfix `++`/`--`, `sizeof`, assignment and
-compound assignment, and `return`. Some features keep deliberate bootstrap
-limits: `sizeof` returns 8 for every scalar type, `switch` cases do not
-fall through, `typedef` covers basic type aliases only, and struct
-parameters, return values, and pointers are not supported. The internal
-assembler and linker support AArch64 Linux only.
+Tracey is in the bootstrap stage. It supports a broad C-like subset:
+functions (including `void` and variadic declarations), local variables of
+many integer and floating-point types, basic `typedef` aliases, pointers
+and fixed-size arrays, file-scope `struct` definitions with local struct
+variables, member access, arrays of structs, brace initializers, function
+pointers, control flow (`if`/`else`, `while`, `do`/`while`, `for`,
+`switch`/`case`/`default`, `break`, `continue`, `goto`), arithmetic,
+comparisons, logical and bitwise operators, ternary `?:`, prefix/postfix
+`++`/`--`, `sizeof`, assignment and compound assignment, and `return`.
+
+Some features keep deliberate bootstrap limits: `sizeof` returns 8 for
+every scalar type, `switch` cases do not fall through, `typedef` covers
+basic type aliases only, and struct parameters, return values, and pointers
+are not supported. The internal assembler and linker support AArch64 Linux
+only.
 
 The compiler runs the full pipeline itself: it preprocesses, lexes,
 parses, type-checks, generates assembly, then (unless asked for assembly
