@@ -12,7 +12,7 @@ All C code follows `AGENTS.md` at the repository root:
 ## Formatting
 
 C files are formatted with `clang-format` using the repository
-`.clang-format`. Run:
+`.clang-format`:
 
 ```bash
 clang-format -i <files>
@@ -21,10 +21,9 @@ clang-format -i <files>
 ## Pointer naming
 
 Pointer parameters and variables use the `p_` prefix. `clang-tidy`
-(`readability-identifier-naming`) is used to audit this.
+(`readability-identifier-naming`) audits this.
 
 ## Documentation
 
 Keep `docs/` in sync with code changes. When a public rule changes,
 update the relevant doc in the same change.
-```
