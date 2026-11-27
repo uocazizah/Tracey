@@ -1,52 +1,43 @@
-# Internal Assembler
+# Code Generation
 
-## Overview
+## Target
 
-`traceyas` is a minimal AArch64 assembler. It parses the assembly text
-produced by the code generator and emits ELF64 relocatable objects.
+AArch64 Linux (System V-like AAPCS64). The generated code is AArch64 regardless of the host the compiler runs on.
 
-## Supported instructions
+## Conventions
 
-Arithmetic and logical: `mov`, `movk`, `add`, `sub`, `mul`, `msub`,
-`udiv`, `sdiv`, `neg`, `cmp`, `cset`, `and`, `orr`, `eor`.
+- Return value: `x0`.
+- Arguments: `x0`..`x7`.
+- Frame pointer: `x29`.
+- Link register: `x30`.
+- Stack pointer is 16-byte aligned.
 
-Floating point: `fmov`, `fneg`, `fcmp`, `fadd`, `fsub`, `fmul`, `fdiv`.
+## Strategy
 
-Control flow: `ret`, `b`, `beq`, `bl`, `b.<cond>`, `cbz`, `cbnz`.
+- Each function gets a stack frame holding local variables (8 bytes each).
+- Expressions are evaluated with a stack-based temporary scheme; results are left in `x0`.
+- `if`/`while`/`do`/`for` are lowered with labels and conditional branches.
+- `switch` is lowered to a chain of comparisons against each case value. Each case body is independent and branches to the end of the switch after it runs, so there is no fall-through.
+- Prefix and postfix `++`/`--` load the operand, adjust it, store it back, and leave the new value (prefix) or the old value (postfix) in `x0`.
+- Shifts are lowered to `lsl` (left) and `lsr` (right) with the amount in a register. Bitwise NOT is lowered to `mvn`.
+- `return` branches to a function epilogue label.
+- Floating-point values use the `s`/`d` registers and `fadd`, `fsub`, `fmul`, `fdiv`.
+- Pointers and arrays use `ldr`/`str` with byte or word strides.
+- Struct locals reserve `struct_def.size` bytes (or `N * size` for an array). Member access computes the member address through `cg_gen_addr`, honouring the struct size as the array stride, and then loads or stores eight bytes.
+- Positional brace initializers evaluate each item and store it at the corresponding member offset.
+- Function-pointer variables occupy eight bytes. A bare function name lowers to its address (`adr`), and a call through a pointer uses `blr`.
 
-Memory: `stp`, `ldp`, `ldr`, `str`, `ldrb`, `strb`, `adr`.
+## Output
 
-System: `svc`.
-
-## Directives
-
-- `.text`, `.data`
-- `.globl name`
-- `.file`, `.loc`
-- `.asciz`
-- `label:`
-
-Other directives are ignored.
-
-## Output format
-
-ELF64 relocatable object (`ET_REL`) with sections:
-
-- `.text`
-- `.symtab`
-- `.strtab`
-- `.rela.text`
-- `.shstrtab`
-
-## Relocations
-
-- `R_AARCH64_CALL26` (283) for `bl`.
-- `R_AARCH64_JUMP26` (282) for `b`.
-- `R_AARCH64_CONDBR19` (280) for `beq` and conditional branches.
+Assembly text using GNU assembler syntax (`.text`, `.globl`, labels). The compiler emits `.loc` line directives for basic debug information.
 
 ## Limitations
 
-- Only the instruction forms used by the code generator are guaranteed.
-- No macro or advanced directive support.
-- Shift instructions support the register forms only: `lsl`, `lsr`, and `asr`
-  take three registers, and `mvn` takes a destination and a source register.
+- Only AArch64 is implemented.
+- No optimization is performed.
+- Calls with more than 8 arguments are supported via the AArch64 stack-argument ABI (arguments beyond x7 are passed on the stack).
+- `sizeof` is resolved by the parser to the fixed value 8 for every scalar type; the emitted code does not depend on the operand type.
+- Struct member access loads and stores eight bytes per member regardless of the declared member type, mirroring the eight-byte member layout.
+- `switch` cases do not fall through; each case body branches to the end of the switch.
+- `scanf`/`scanfs` honour only the first `%d` or `%s` conversion.
+- `-g`, `-Werror`, `-O`, and `-D` are accepted on the command line but are not yet acted on by the compiler.
