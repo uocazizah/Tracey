@@ -1,6 +1,6 @@
 # Usage
 
-By default `traceyc` runs the whole pipeline and writes an executable.
+By default, `traceyc` runs the full compiler pipeline and writes an executable.
 
 ## Compile to an executable
 
@@ -18,7 +18,7 @@ Without `-o`, the executable is named `a.out`.
 ./build/traceyc input.trc -S -o output.s
 ```
 
-Without `-o`, assembly is printed to stdout.
+Without `-o`, assembly goes to stdout.
 
 ## Verbose mode
 
@@ -28,7 +28,7 @@ Without `-o`, assembly is printed to stdout.
 
 ## Diagnostics and warnings
 
-Diagnostics are printed in GCC style:
+Diagnostics use GCC-style output:
 
 ```
 path:line:col: severity: message [-Wflag]
@@ -36,7 +36,7 @@ path:line:col: severity: message [-Wflag]
     ^
 ```
 
-Warnings can be filtered and promoted from the command line:
+You can filter and promote warnings from the command line:
 
 ```bash
 ./build/traceyc test.trc -Werror             # treat every warning as an error
@@ -47,9 +47,7 @@ Warnings can be filtered and promoted from the command line:
 ./build/traceyc test.trc --color=never       # disable ANSI color
 ```
 
-`-Wall`, `-Wextra`, and `-Wpedantic` are accepted for GCC compatibility; all
-current warnings are enabled by default. Color is enabled automatically when
-stderr is a TTY.
+`-Wall`, `-Wextra`, and `-Wpedantic` are accepted for GCC compatibility. All current warnings are enabled by default. Color is enabled automatically when stderr is a TTY (a terminal).
 
 ## Multiple input files
 
@@ -57,7 +55,7 @@ stderr is a TTY.
 ./build/traceyc a.trc b.trc -o program
 ```
 
-All inputs are compiled and their assembly is concatenated before linking.
+All inputs are compiled, and their assembly is concatenated before linking.
 
 ## Include paths and macros
 
@@ -65,9 +63,7 @@ All inputs are compiled and their assembly is concatenated before linking.
 ./build/traceyc test.trc -I include -D NAME=value -o test
 ```
 
-`-I` adds a search directory for `#include`. `-D` is accepted on the
-command line but is not yet applied to the preprocessor; define macros in
-source with `#define` instead.
+`-I` adds a search directory for `#include`. `-D` is accepted on the command line but is not yet applied to the preprocessor; define macros in source with `#define` instead.
 
 ## Standard I/O
 
@@ -95,10 +91,7 @@ scanfs("%s", buf, 32);      // reads a string into a bounded buffer
 print(buf);
 ```
 
-`scanf` reads a single value: a leading `%d` reads an integer and any other
-conversion is read as a string. `scanfs` is the bounded variant and takes
-the destination buffer size after the pointer. Neither handles more than the
-first conversion.
+`scanf` reads a single value: a leading `%d` reads an integer, and any other conversion is read as a string. `scanfs` is the bounded variant and takes the destination buffer size after the pointer. Neither handles more than the first conversion.
 
 ## Structs
 
@@ -118,12 +111,7 @@ int main()
 }
 ```
 
-A struct definition must appear at file scope, and its tag must be defined
-before use. Local struct variables support member read and write, including
-nested access through a struct-typed member (`o.in.a`). Struct arrays,
-initializers, parameters, return values, and pointers are not supported yet,
-and every member occupies eight bytes because there is no packing or
-alignment analysis.
+A struct definition must appear at file scope, and its tag must be defined before use. Local struct variables support member read and write, including nested access through a struct-typed member (`o.in.a`). Struct arrays, initializers, parameters, return values, and pointers are not supported yet. Every member occupies eight bytes because there is no packing or alignment analysis.
 
 ## Function pointers
 
@@ -142,8 +130,7 @@ int main()
 }
 ```
 
-A function name decays to a function pointer value, so it can be passed to
-a function-pointer parameter as well.
+A function name decays to a function pointer value, so it can be passed to a function-pointer parameter as well.
 
 ## Manual toolchain
 
