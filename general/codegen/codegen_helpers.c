@@ -670,6 +670,25 @@ size_t cg_type_size(struct tracey_codegen_ctx *ctx, enum tracey_type_kind type, 
                 (size_t)struct_id < ctx->program->struct_count)
                 return ctx->program->structs[struct_id].size ? ctx->program->structs[struct_id].size : 8;
             return 8;
+        case TRACEY_TYPE_LONG:
+        case TRACEY_TYPE_UNSIGNED_LONG:
+        case TRACEY_TYPE_LONG_LONG:
+        case TRACEY_TYPE_UNSIGNED_LONG_LONG:
+        case TRACEY_TYPE_SIZE_T:
+        case TRACEY_TYPE_CHAR_PTR:
+        case TRACEY_TYPE_INT_PTR:
+        case TRACEY_TYPE_SHORT_PTR:
+        case TRACEY_TYPE_UNSIGNED_SHORT_PTR:
+        case TRACEY_TYPE_LONG_PTR:
+        case TRACEY_TYPE_UNSIGNED_LONG_PTR:
+        case TRACEY_TYPE_LONG_LONG_PTR:
+        case TRACEY_TYPE_UNSIGNED_LONG_LONG_PTR:
+        case TRACEY_TYPE_SIZE_T_PTR:
+        case TRACEY_TYPE_FLOAT_PTR:
+        case TRACEY_TYPE_DOUBLE_PTR:
+        case TRACEY_TYPE_STRUCT_PTR:
+        case TRACEY_TYPE_FUNC_PTR:
+            return 8;
         default:
             return 8;
     }
