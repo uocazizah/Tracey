@@ -1149,11 +1149,31 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                 sz = cg_type_size(ctx, e->as.sizeof_expr.type, e->as.sizeof_expr.struct_id);
             else if (e->as.sizeof_expr.operand != NULL)
             {
-                enum tracey_type_kind t = cg_infer_type(ctx, e->as.sizeof_expr.operand);
-                int sid = -1;
-                if (t == TRACEY_TYPE_STRUCT)
-                    sid = cg_infer_struct_id(ctx, e->as.sizeof_expr.operand);
-                sz = cg_type_size(ctx, t, sid);
+                /* Arrays: sizeof the whole array, not one element. */
+                if (e->as.sizeof_expr.operand->kind == TRACEY_EXPR_IDENT)
+                {
+                    int idx = cg_find_local(ctx, e->as.sizeof_expr.operand->as.ident_expr.name);
+                    if (idx >= 0 && ctx->locals[idx].is_array)
+                    {
+                        sz = (size_t)ctx->locals[idx].size;
+                    }
+                    else
+                    {
+                        enum tracey_type_kind t = cg_infer_type(ctx, e->as.sizeof_expr.operand);
+                        int sid = -1;
+                        if (t == TRACEY_TYPE_STRUCT)
+                            sid = cg_infer_struct_id(ctx, e->as.sizeof_expr.operand);
+                        sz = cg_type_size(ctx, t, sid);
+                    }
+                }
+                else
+                {
+                    enum tracey_type_kind t = cg_infer_type(ctx, e->as.sizeof_expr.operand);
+                    int sid = -1;
+                    if (t == TRACEY_TYPE_STRUCT)
+                        sid = cg_infer_struct_id(ctx, e->as.sizeof_expr.operand);
+                    sz = cg_type_size(ctx, t, sid);
+                }
             }
             cg_emit_load_immediate(ctx, sz);
             return;
