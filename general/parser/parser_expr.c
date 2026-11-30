@@ -8,7 +8,7 @@ struct tracey_expr *tracey_parse_expression(struct tracey_parser *parser)
 
 struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
 {
-    struct tracey_source_loc loc = {parser->current.line, parser->current.column};
+    struct tracey_source_loc loc = {parser->current.line, parser->current.column, parser->current.line, parser->current.column + parser->current.lexeme_len};
 
     if (tracey_parser_check(parser, TRACEY_TOKEN_INTEGER))
     {
@@ -18,7 +18,7 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
         if (!tracey_parse_int_literal(&tok, &v))
             tracey_parser_error(parser, "Invalid integer literal", &tok);
         {
-            struct tracey_expr *e = tracey_expr_create(TRACEY_EXPR_INT, (struct tracey_source_loc){tok.line, tok.column});
+            struct tracey_expr *e = tracey_expr_create(TRACEY_EXPR_INT, (struct tracey_source_loc){tok.line, tok.column, tok.line, tok.column + tok.lexeme_len});
             if (e)
             {
                 e->as.int_expr.value = (long long)v;
@@ -46,7 +46,7 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
         }
         v = strtod(tmp, NULL);
         free(tmp);
-        e = tracey_expr_create(TRACEY_EXPR_REAL, (struct tracey_source_loc){tok.line, tok.column});
+        e = tracey_expr_create(TRACEY_EXPR_REAL, (struct tracey_source_loc){tok.line, tok.column, tok.line, tok.column + tok.lexeme_len});
         if (e)
         {
             e->as.real_expr.value = v;
@@ -91,7 +91,7 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
             }
         }
         out[out_len] = '\0';
-        e = tracey_expr_create(TRACEY_EXPR_STRING, (struct tracey_source_loc){tok.line, tok.column});
+        e = tracey_expr_create(TRACEY_EXPR_STRING, (struct tracey_source_loc){tok.line, tok.column, tok.line, tok.column + tok.lexeme_len});
         if (e)
             e->as.string_expr.value = out;
         else
@@ -121,7 +121,7 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
         struct tracey_token tok = parser->current;
         tracey_parser_advance(parser);
         {
-            struct tracey_expr *e = tracey_expr_create(TRACEY_EXPR_CHAR, (struct tracey_source_loc){tok.line, tok.column});
+            struct tracey_expr *e = tracey_expr_create(TRACEY_EXPR_CHAR, (struct tracey_source_loc){tok.line, tok.column, tok.line, tok.column + tok.lexeme_len});
             if (e)
             {
                 /* Decode the char literal: lexeme is like 'a' or '\n'. */
@@ -191,7 +191,7 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
                 free(args); free(name);
                 return NULL;
             }
-            call = tracey_expr_create(TRACEY_EXPR_CALL, (struct tracey_source_loc){tok.line, tok.column});
+            call = tracey_expr_create(TRACEY_EXPR_CALL, (struct tracey_source_loc){tok.line, tok.column, tok.line, tok.column + tok.lexeme_len});
             if (!call) { free(name); return NULL; }
             call->as.call_expr.callee = name;
             call->as.call_expr.args = args;
@@ -199,7 +199,7 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
             return call;
         }
         {
-            struct tracey_expr *e = tracey_expr_create(TRACEY_EXPR_IDENT, (struct tracey_source_loc){tok.line, tok.column});
+            struct tracey_expr *e = tracey_expr_create(TRACEY_EXPR_IDENT, (struct tracey_source_loc){tok.line, tok.column, tok.line, tok.column + tok.lexeme_len});
             if (e) e->as.ident_expr.name = name; else free(name);
             return e;
         }

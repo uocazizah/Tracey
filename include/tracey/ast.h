@@ -13,6 +13,8 @@ struct tracey_source_loc
 {
     size_t line;
     size_t column;
+    size_t end_line;
+    size_t end_column;
 };
 
 /* Built-in and pointer type kinds. */

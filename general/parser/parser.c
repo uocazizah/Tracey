@@ -169,8 +169,9 @@ void tracey_parser_error(struct tracey_parser *parser, const char *msg,
 {
     if (parser == NULL || tok == NULL)
         return;
+    size_t end_col = tok->column + tok->lexeme_len;
     tracey_parser_error_loc(parser, msg, tok->line, tok->column,
-                            tok->line, tok->column);
+                            tok->line, end_col);
 }
 
 
@@ -295,7 +296,7 @@ void tracey_parser_synchronize(struct tracey_parser *parser)
 struct tracey_expr *tracey_make_binary(struct tracey_expr *left, enum tracey_binary_op op,
                                               struct tracey_expr *right)
 {
-    struct tracey_expr *e = tracey_expr_create(TRACEY_EXPR_BINARY, left ? left->loc : (struct tracey_source_loc){1,1});
+    struct tracey_expr *e = tracey_expr_create(TRACEY_EXPR_BINARY, left ? left->loc : (struct tracey_source_loc){1,1,1,2});
     if (!e) return NULL;
     e->as.binary_expr.op = op;
     e->as.binary_expr.left = left;

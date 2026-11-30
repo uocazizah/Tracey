@@ -126,7 +126,7 @@ void tracey_semantic_error(struct tracey_semantic_analyzer *sa, const char *msg,
     if (sa == NULL)
         return;
     tracey_diag_emit(&sa->diag, TRACEY_DIAG_ERROR, NULL,
-                     loc.line, loc.column, loc.line, loc.column, msg);
+                     loc.line, loc.column, loc.end_line, loc.end_column, msg);
     sa->had_error = true;
 }
 
@@ -136,7 +136,7 @@ void tracey_semantic_warning(struct tracey_semantic_analyzer *sa, const char *ms
     if (sa == NULL)
         return;
     tracey_diag_emit(&sa->diag, TRACEY_DIAG_WARNING, flag,
-                     loc.line, loc.column, loc.line, loc.column, msg);
+                     loc.line, loc.column, loc.end_line, loc.end_column, msg);
     sa->had_warning = true;
     /* When werror promotes the warning to an error, sync the analyzer flag. */
     if (sa->diag.had_error)

@@ -354,7 +354,7 @@ struct tracey_stmt *tracey_parse_var_decl_as_stmt(struct tracey_parser *parser)
         if (tracey_parser_check(parser, TRACEY_TOKEN_LBRACE))
         {
             struct tracey_expr *il = tracey_expr_create(TRACEY_EXPR_INIT_LIST,
-                (struct tracey_source_loc){parser->current.line, parser->current.column});
+                (struct tracey_source_loc){parser->current.line, parser->current.column, parser->current.line, parser->current.column + parser->current.lexeme_len});
             tracey_parser_advance(parser); /* '{' */
             if (il == NULL) { tracey_stmt_destroy(vd); return NULL; }
             if (!tracey_parser_check(parser, TRACEY_TOKEN_RBRACE))
