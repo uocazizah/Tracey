@@ -1,0 +1,6 @@
+Rencana: Struct sebagai parameter/return value (ABI AArch64)
+- Desain ABI: passing struct by value (register/stack), return buffer (x8).
+- Semantic: izinkan struct param/return type.
+- Codegen: marshal/unmarshal struct di call/return.
+- Tests: end-to-end struct param/return.
+- Docs: update known limits.
