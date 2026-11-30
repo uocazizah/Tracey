@@ -217,11 +217,40 @@ void cg_gen_stmt(struct tracey_codegen_ctx *ctx, const struct tracey_stmt *s,
         case TRACEY_STMT_SWITCH:
         {
             char *endL = cg_new_label(ctx, ".Lendswitch");
+            char *defaultL = cg_new_label(ctx, ".Ldefault");
+            char **bodyL = NULL;
             size_t _ci;
             size_t saved_break_count = ctx->break_count;
+            size_t ncase = s->as.switch_stmt.case_count;
 
-            if (endL == NULL)
+            if (endL == NULL || defaultL == NULL)
+            {
+                free(endL);
+                free(defaultL);
                 return;
+            }
+
+            bodyL = (char **)calloc(ncase ? ncase : 1, sizeof(char *));
+            if (bodyL == NULL)
+            {
+                free(endL);
+                free(defaultL);
+                return;
+            }
+            for (_ci = 0; _ci < ncase; _ci++)
+            {
+                bodyL[_ci] = cg_new_label(ctx, ".Lcasebody");
+                if (bodyL[_ci] == NULL)
+                {
+                    size_t _k;
+                    for (_k = 0; _k < _ci; _k++)
+                        free(bodyL[_k]);
+                    free(bodyL);
+                    free(endL);
+                    free(defaultL);
+                    return;
+                }
+            }
 
             if (ctx->break_count == ctx->break_cap)
             {
@@ -229,7 +258,12 @@ void cg_gen_stmt(struct tracey_codegen_ctx *ctx, const struct tracey_stmt *s,
                 char **pp = (char **)realloc(ctx->break_stack, cap * sizeof(*pp));
                 if (pp == NULL)
                 {
+                    size_t _k;
+                    for (_k = 0; _k < ncase; _k++)
+                        free(bodyL[_k]);
+                    free(bodyL);
                     free(endL);
+                    free(defaultL);
                     ctx->break_count = saved_break_count;
                     return;
                 }
@@ -242,26 +276,39 @@ void cg_gen_stmt(struct tracey_codegen_ctx *ctx, const struct tracey_stmt *s,
             cg_emit(ctx, "sub sp, sp, #16");
             cg_emit(ctx, "str x0, [sp]");
 
-            for (_ci = 0; _ci < s->as.switch_stmt.case_count; _ci++)
+            /* Match phase: jump to the matching case body. */
+            for (_ci = 0; _ci < ncase; _ci++)
             {
-                char *nextL = cg_new_label(ctx, ".Lcase");
                 cg_emit(ctx, "ldr x0, [sp]");
                 cg_emitf(ctx, "mov x1, #%ld", s->as.switch_stmt.cases[_ci].value);
                 cg_emit(ctx, "cmp x0, x1");
-                cg_emitf(ctx, "b.ne %s", nextL);
+                cg_emitf(ctx, "b.eq %s", bodyL[_ci]);
+            }
+            if (s->as.switch_stmt.default_body)
+                cg_emitf(ctx, "b %s", defaultL);
+            else
+                cg_emitf(ctx, "b %s", endL);
+
+            /* Body phase: cases fall through naturally. */
+            for (_ci = 0; _ci < ncase; _ci++)
+            {
+                cg_emitf(ctx, "%s:", bodyL[_ci]);
                 if (s->as.switch_stmt.cases[_ci].body)
                     cg_gen_stmt(ctx, s->as.switch_stmt.cases[_ci].body, fn_name);
-                cg_emitf(ctx, "b %s", endL);
-                cg_emitf(ctx, "%s:", nextL);
-                free(nextL);
             }
-
             if (s->as.switch_stmt.default_body)
+            {
+                cg_emitf(ctx, "%s:", defaultL);
                 cg_gen_stmt(ctx, s->as.switch_stmt.default_body, fn_name);
+            }
 
             cg_emitf(ctx, "%s:", endL);
             cg_emit(ctx, "add sp, sp, #16");
             ctx->break_count = saved_break_count;
+            for (_ci = 0; _ci < ncase; _ci++)
+                free(bodyL[_ci]);
+            free(bodyL);
+            free(defaultL);
             free(endL);
             return;
         }
