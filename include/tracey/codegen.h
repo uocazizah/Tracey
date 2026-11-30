@@ -19,6 +19,7 @@ enum tracey_target_arch
 struct tracey_code_generator
 {
     enum tracey_target_arch arch;
+    int optimization_level;
 };
 
 void tracey_codegen_init(struct tracey_code_generator *cg, enum tracey_target_arch arch);

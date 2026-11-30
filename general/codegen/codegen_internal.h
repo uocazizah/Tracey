@@ -38,6 +38,7 @@ struct tracey_codegen_ctx
 {
     FILE *out;
     struct tracey_string_builder body;
+    int optimization_level;
     struct tracey_local_var *locals;
     size_t local_count;
     size_t local_cap;

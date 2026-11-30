@@ -29,6 +29,7 @@ void tracey_codegen_generate(struct tracey_code_generator *cg, const struct trac
     ctx.out = out;
     ctx.module_id = module_id;
     ctx.program = program;
+    ctx.optimization_level = (cg != NULL) ? cg->optimization_level : 0;
     sb_init(&ctx.body);
 
     fprintf(out, "    .text\n");
