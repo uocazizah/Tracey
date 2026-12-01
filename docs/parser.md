@@ -31,12 +31,13 @@ the unit tests in `test/test_parser.c` in the same change.
 
 ## Notable rules
 
-- `switch` cases do not fall through.
+- `switch` cases fall through unless terminated by `break`.
 - Arrays decay to pointers in most contexts.
 - Function names decay to function pointers.
-- Struct parameters, return values, and pointers are not supported yet.
-- `sizeof` is handled in the parser/semantic stage and yields 8 for
-  every scalar type.
+- Struct parameters and return values are supported; struct pointers are
+  not.
+- `sizeof` is resolved during code generation and reports the real size of
+  scalars, pointers, arrays, and structs.
 
 ## Errors and recovery
 

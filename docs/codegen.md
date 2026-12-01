@@ -32,7 +32,7 @@ Integer types: `int`, `unsigned int`, `short`, `unsigned short`, `long`, `unsign
 - `break` must be inside a loop or a `switch`; `continue` must be inside a loop.
 - `goto` labels must be declared and used (within a function).
 - Array indices must be `int`.
-- Struct member access requires a struct value and resolves the member name in the corresponding struct definition. Fixed-size arrays of structs and positional brace initializers are supported; compound assignment to a struct member is rejected, and struct parameters, return values, and pointers are not supported.
+- Struct member access requires a struct value and resolves the member name in the corresponding struct definition. Fixed-size arrays of structs and positional brace initializers are supported; compound assignment to a struct member is rejected. Struct parameters are passed by address and copied into the callee's frame, so writes stay local. Struct return values are copied through the hidden `x8` result pointer. Struct pointers remain unsupported.
 - A bare function name decays to a function pointer value. Calls through a function-pointer variable check arity and parameter types against the recorded signature.
 
 ## Global Functions

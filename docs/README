@@ -37,11 +37,11 @@ pointers, control flow (`if`/`else`, `while`, `do`/`while`, `for`,
 comparisons, logical and bitwise operators, ternary `?:`, prefix/postfix
 `++`/`--`, `sizeof`, assignment and compound assignment, and `return`.
 
-Some features keep deliberate bootstrap limits: `sizeof` returns 8 for
-every scalar type, `switch` cases do not fall through, `typedef` covers
-basic type aliases only, and struct parameters, return values, and pointers
-are not supported. The internal assembler and linker support AArch64 Linux
-only.
+Some features keep deliberate bootstrap limits: `typedef` covers basic
+type aliases only, `switch` has no jump table, and struct pointers are not
+supported. Struct parameters are passed by value and struct return values
+use the hidden result pointer. The internal assembler and linker support
+AArch64 Linux only.
 
 The compiler runs the full pipeline itself: it preprocesses, lexes,
 parses, type-checks, generates assembly, then (unless asked for assembly

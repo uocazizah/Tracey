@@ -111,7 +111,7 @@ int main()
 }
 ```
 
-A struct definition must appear at file scope, and its tag must be defined before use. Local struct variables support member read and write, including nested access through a struct-typed member (`o.in.a`). Struct arrays, initializers, parameters, return values, and pointers are not supported yet. Every member occupies eight bytes because there is no packing or alignment analysis.
+A struct definition must appear at file scope, and its tag must be defined before use. Local struct variables support member read and write, including nested access through a struct-typed member (`o.in.a`). Struct arrays and initializers are supported. Struct parameters are passed by value (the callee receives a private copy), and struct return values are supported. Struct pointers are not supported yet. Members use natural alignment with padding.
 
 ## Function pointers
 

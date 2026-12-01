@@ -1,7 +1,6 @@
 #include "tracey/codegen.h"
 #include "codegen_internal.h"
 
-
 void tracey_codegen_init(struct tracey_code_generator *cg, enum tracey_target_arch arch)
 {
     if (cg == NULL)
@@ -9,6 +8,32 @@ void tracey_codegen_init(struct tracey_code_generator *cg, enum tracey_target_ar
     cg->arch = arch;
 }
 
+/*
+ * emit_struct_param_copy - copy a by-value struct argument into a local.
+ *
+ * The caller passes struct arguments by address. The callee must copy the
+ * pointed-to bytes so that modifications to the parameter do not leak back
+ * to the caller. dst_off is the negative x29-relative local offset and src
+ * names the incoming address register.
+ */
+static void emit_struct_param_copy(FILE *out, const char *fn_name, size_t index, int dst_off,
+                                   int size, const char *src)
+{
+    if (size <= 0)
+        return;
+    fprintf(out, "    sub x10, x29, #%d\n", -dst_off);
+    fprintf(out, "    mov x11, %s\n", src);
+    fprintf(out, "    mov x12, #%d\n", size);
+    fprintf(out, ".Lpcopy_%s_%zu:\n", fn_name, index);
+    fprintf(out, "    cbz x12, .Lpcopy_done_%s_%zu\n", fn_name, index);
+    fprintf(out, "    ldrb w13, [x11]\n");
+    fprintf(out, "    strb w13, [x10]\n");
+    fprintf(out, "    add x11, x11, #1\n");
+    fprintf(out, "    add x10, x10, #1\n");
+    fprintf(out, "    sub x12, x12, #1\n");
+    fprintf(out, "    b .Lpcopy_%s_%zu\n", fn_name, index);
+    fprintf(out, ".Lpcopy_done_%s_%zu:\n", fn_name, index);
+}
 
 void tracey_codegen_generate(struct tracey_code_generator *cg, const struct tracey_program *program,
                              const char *source_name, FILE *out, int module_id,
@@ -79,11 +104,16 @@ void tracey_codegen_generate(struct tracey_code_generator *cg, const struct trac
 
             if (ptype == TRACEY_TYPE_STRUCT)
             {
-                ptype = TRACEY_TYPE_STRUCT_PTR;
-                psz = 8;
+                int _sid = fn->params[i].struct_id;
+                size_t _ssz = 8;
+                if (ctx.program != NULL && _sid >= 0 && (size_t)_sid < ctx.program->struct_count)
+                    _ssz = ctx.program->structs[_sid].size;
+                if (_ssz == 0)
+                    _ssz = 8;
+                psz = (int)_ssz;
             }
-            cg_add_local(&ctx, fn->params[i].name, psz, false, ptype,
-                         fn->params[i].struct_id, fn->params[i].fn_sig);
+            cg_add_local(&ctx, fn->params[i].name, psz, false, ptype, fn->params[i].struct_id,
+                         fn->params[i].fn_sig);
         }
         {
             bool _rs = false;
@@ -96,8 +126,8 @@ void tracey_codegen_generate(struct tracey_code_generator *cg, const struct trac
                         ctx.program->functions[_fi]->return_type == TRACEY_TYPE_STRUCT)
                         _rs = true;
             if (_rs)
-                cg_add_local(&ctx, "__ret", 8, false, TRACEY_TYPE_STRUCT_PTR,
-                             fn->return_struct_id, NULL);
+                cg_add_local(&ctx, "__ret", 8, false, TRACEY_TYPE_STRUCT_PTR, fn->return_struct_id,
+                             NULL);
         }
         cg_collect_vars_stmt(fn->body, &ctx);
 
@@ -121,7 +151,21 @@ void tracey_codegen_generate(struct tracey_code_generator *cg, const struct trac
         if (frame_size > 0)
             fprintf(out, "    sub sp, sp, #%d\n", frame_size);
         for (i = 0; i < fn->param_count && i < 8; i++)
-            fprintf(out, "    str x%zu, [x29, #%d]\n", i, cg_local_offset(&ctx, fn->params[i].name));
+        {
+            int _off = cg_local_offset(&ctx, fn->params[i].name);
+            if (fn->params[i].type == TRACEY_TYPE_STRUCT)
+            {
+                int _li = cg_find_local(&ctx, fn->params[i].name);
+                int _sz = (_li >= 0) ? ctx.locals[_li].size : 8;
+                char _reg[8];
+                snprintf(_reg, sizeof(_reg), "x%zu", i);
+                emit_struct_param_copy(out, fn->name, i, _off, _sz, _reg);
+            }
+            else
+            {
+                fprintf(out, "    str x%zu, [x29, #%d]\n", i, _off);
+            }
+        }
         /*
          * Parameters beyond the first eight are passed on the stack by the
          * caller, in ascending order, starting at [x29, #16] (just above
@@ -130,8 +174,18 @@ void tracey_codegen_generate(struct tracey_code_generator *cg, const struct trac
          */
         for (i = 8; i < fn->param_count; i++)
         {
+            int _off = cg_local_offset(&ctx, fn->params[i].name);
             fprintf(out, "    ldr x9, [x29, #%d]\n", 16 + (int)((i - 8) * 8));
-            fprintf(out, "    str x9, [x29, #%d]\n", cg_local_offset(&ctx, fn->params[i].name));
+            if (fn->params[i].type == TRACEY_TYPE_STRUCT)
+            {
+                int _li = cg_find_local(&ctx, fn->params[i].name);
+                int _sz = (_li >= 0) ? ctx.locals[_li].size : 8;
+                emit_struct_param_copy(out, fn->name, i, _off, _sz, "x9");
+            }
+            else
+            {
+                fprintf(out, "    str x9, [x29, #%d]\n", _off);
+            }
         }
         {
             bool _rs = false;
@@ -171,4 +225,3 @@ void tracey_codegen_generate(struct tracey_code_generator *cg, const struct trac
     free(ctx.continue_stack);
     sb_free(&ctx.body);
 }
-

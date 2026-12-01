@@ -54,8 +54,8 @@ pointer type records the pointee's return type and parameter types in a
 - Struct member access requires a struct value and resolves the member name in
   the corresponding struct definition. Fixed-size arrays of structs and
   positional brace initializers are supported; compound assignment to a struct
-  member is rejected, and struct parameters, return values, and pointers are
-  not supported.
+  member is rejected. Struct parameters and return values are supported;
+  struct pointers are not.
 - A bare function name decays to a function pointer value. Calls through a
   function-pointer variable check arity and parameter types against the
   recorded signature.
