@@ -8,8 +8,7 @@
 /*
  * Helper: append a formatted string to a growable buffer.
  */
-static void diag_buf_append(char **buf, size_t *len, size_t *cap,
-                            const char *s)
+static void diag_buf_append(char **buf, size_t *len, size_t *cap, const char *s)
 {
     size_t slen = strlen(s);
     if (*len + slen + 1 > *cap)
@@ -47,8 +46,7 @@ static bool diag_str_array_contains(char **items, size_t count, const char *s)
  * Push a string onto a growable string array. Returns false on allocation
  * failure. The string is duplicated.
  */
-static bool diag_str_array_push(char ***items, size_t *count, size_t *cap,
-                                const char *s)
+static bool diag_str_array_push(char ***items, size_t *count, size_t *cap, const char *s)
 {
     char **new_items;
     char *copy;
@@ -96,8 +94,8 @@ static size_t diag_display_width(const char *s, size_t len)
  * NUL-terminated buffer. Returns the length of the line excluding the
  * newline.
  */
-static size_t diag_extract_line(const char *content, size_t content_len,
-                                size_t line_no, char *out, size_t out_cap)
+static size_t diag_extract_line(const char *content, size_t content_len, size_t line_no, char *out,
+                                size_t out_cap)
 {
     size_t pos = 0;
     size_t cur_line = 1;
@@ -152,25 +150,29 @@ static size_t diag_column_width(const char *line, size_t target_col)
 /*
  * ANSI color codes.
  */
-#define DIAG_COLOR_RESET   "\033[0m"
-#define DIAG_COLOR_ERROR   "\033[1;31m"   /* bold red */
-#define DIAG_COLOR_WARNING "\033[1;33m"   /* bold yellow */
-#define DIAG_COLOR_NOTE    "\033[1;34m"   /* bold blue */
-#define DIAG_COLOR_TIP     "\033[1;36m"   /* bold cyan */
-#define DIAG_COLOR_CARET   "\033[1;32m"   /* bold green */
+#define DIAG_COLOR_RESET "\033[0m"
+#define DIAG_COLOR_ERROR "\033[1;31m"   /* bold red */
+#define DIAG_COLOR_WARNING "\033[1;33m" /* bold yellow */
+#define DIAG_COLOR_NOTE "\033[1;34m"    /* bold blue */
+#define DIAG_COLOR_TIP "\033[1;36m"     /* bold cyan */
+#define DIAG_COLOR_CARET "\033[1;32m"   /* bold green */
 
-static const char *diag_severity_color(struct tracey_diag_ctx *ctx,
-                                       enum tracey_diag_severity sev)
+static const char *diag_severity_color(struct tracey_diag_ctx *ctx, enum tracey_diag_severity sev)
 {
     if (!ctx->color)
         return "";
     switch (sev)
     {
-        case TRACEY_DIAG_ERROR:   return DIAG_COLOR_ERROR;
-        case TRACEY_DIAG_WARNING: return DIAG_COLOR_WARNING;
-        case TRACEY_DIAG_NOTE:    return DIAG_COLOR_NOTE;
-        case TRACEY_DIAG_TIP:     return DIAG_COLOR_TIP;
-        default:                  return "";
+        case TRACEY_DIAG_ERROR:
+            return DIAG_COLOR_ERROR;
+        case TRACEY_DIAG_WARNING:
+            return DIAG_COLOR_WARNING;
+        case TRACEY_DIAG_NOTE:
+            return DIAG_COLOR_NOTE;
+        case TRACEY_DIAG_TIP:
+            return DIAG_COLOR_TIP;
+        default:
+            return "";
     }
 }
 
@@ -178,11 +180,16 @@ static const char *diag_severity_label(enum tracey_diag_severity sev)
 {
     switch (sev)
     {
-        case TRACEY_DIAG_ERROR:   return "error";
-        case TRACEY_DIAG_WARNING: return "warning";
-        case TRACEY_DIAG_NOTE:    return "note";
-        case TRACEY_DIAG_TIP:     return "tip";
-        default:                  return "diagnostic";
+        case TRACEY_DIAG_ERROR:
+            return "error";
+        case TRACEY_DIAG_WARNING:
+            return "warning";
+        case TRACEY_DIAG_NOTE:
+            return "note";
+        case TRACEY_DIAG_TIP:
+            return "tip";
+        default:
+            return "diagnostic";
     }
 }
 
@@ -192,10 +199,8 @@ static const char *diag_severity_label(enum tracey_diag_severity sev)
  * result. The path:line:col: severity: message header is printed separately
  * by tracey_diag_print_all. Returns NULL on allocation failure.
  */
-static char *diag_format_body(struct tracey_diag_ctx *ctx,
-                              const struct tracey_diagnostic *d,
-                              const char *source_content,
-                              size_t source_content_len)
+static char *diag_format_body(struct tracey_diag_ctx *ctx, const struct tracey_diagnostic *d,
+                              const char *source_content, size_t source_content_len)
 {
     char *out = NULL;
     size_t out_len = 0;
@@ -211,8 +216,8 @@ static char *diag_format_body(struct tracey_diag_ctx *ctx,
     /* Source snippet, if we have content. */
     if (source_content != NULL && source_content_len > 0)
     {
-        line_len = diag_extract_line(source_content, source_content_len,
-                                     d->line, line_buf, sizeof(line_buf));
+        line_len = diag_extract_line(source_content, source_content_len, d->line, line_buf,
+                                     sizeof(line_buf));
         if (line_len > 0)
         {
             /* Print the source line indented. */
@@ -229,8 +234,8 @@ static char *diag_format_body(struct tracey_diag_ctx *ctx,
             /* Find where column start_col lands in display width. */
             {
                 size_t display_col = diag_column_width(line_buf, start_col);
-                size_t caret_width = diag_display_width(line_buf + (display_col > 0 ? display_col - 1 : 0),
-                                                        end_col - start_col);
+                size_t caret_width = diag_display_width(
+                    line_buf + (display_col > 0 ? display_col - 1 : 0), end_col - start_col);
                 if (caret_width == 0)
                     caret_width = 1;
 
@@ -253,10 +258,8 @@ static char *diag_format_body(struct tracey_diag_ctx *ctx,
     /* Notes. */
     for (i = 0; i < d->note_count; i++)
     {
-        int r = snprintf(line_buf, sizeof(line_buf),
-                         "    %snote:%s %s",
-                         diag_severity_color(ctx, TRACEY_DIAG_NOTE), reset,
-                         d->notes[i].message);
+        int r = snprintf(line_buf, sizeof(line_buf), "    %snote:%s %s",
+                         diag_severity_color(ctx, TRACEY_DIAG_NOTE), reset, d->notes[i].message);
         if (r < 0 || (size_t)r >= sizeof(line_buf))
             continue;
         diag_buf_append(&out, &out_len, &out_cap, line_buf);
@@ -264,9 +267,8 @@ static char *diag_format_body(struct tracey_diag_ctx *ctx,
 
         if (source_content != NULL && source_content_len > 0)
         {
-            line_len = diag_extract_line(source_content, source_content_len,
-                                         d->notes[i].line, line_buf,
-                                         sizeof(line_buf));
+            line_len = diag_extract_line(source_content, source_content_len, d->notes[i].line,
+                                         line_buf, sizeof(line_buf));
             if (line_len > 0)
             {
                 size_t note_col = d->notes[i].column;
@@ -290,10 +292,8 @@ static char *diag_format_body(struct tracey_diag_ctx *ctx,
     /* Tip. */
     if (d->tip != NULL)
     {
-        int r = snprintf(line_buf, sizeof(line_buf),
-                         "    %stip:%s %s",
-                         diag_severity_color(ctx, TRACEY_DIAG_TIP), reset,
-                         d->tip);
+        int r = snprintf(line_buf, sizeof(line_buf), "    %stip:%s %s",
+                         diag_severity_color(ctx, TRACEY_DIAG_TIP), reset, d->tip);
         if (r < 0 || (size_t)r >= sizeof(line_buf))
         {
             free(out);
@@ -301,6 +301,39 @@ static char *diag_format_body(struct tracey_diag_ctx *ctx,
         }
         diag_buf_append(&out, &out_len, &out_cap, line_buf);
         diag_buf_append(&out, &out_len, &out_cap, "\n");
+    }
+
+    /* Fix-it replacement. */
+    if (d->fix != NULL && source_content != NULL && source_content_len > 0)
+    {
+        size_t _start = d->column > 0 ? d->column - 1 : 0;
+        size_t _end = d->end_column > d->column ? d->end_column - 1 : _start + 1;
+        char _orig[256];
+        size_t _n = 0;
+
+        line_len = diag_extract_line(source_content, source_content_len, d->line, line_buf,
+                                     sizeof(line_buf));
+        while (_start + _n < _end && _start + _n < line_len && _n + 1 < sizeof(_orig))
+        {
+            _orig[_n] = line_buf[_start + _n];
+            _n++;
+        }
+        _orig[_n] = '\0';
+
+        {
+            char _repl[512];
+            int _r = snprintf(_repl, sizeof(_repl), d->fix, _orig);
+            if (_r > 0 && (size_t)_r < sizeof(_repl))
+            {
+                _r = snprintf(line_buf, sizeof(line_buf), "    %shelp:%s replace `%s` with `%s`",
+                              diag_severity_color(ctx, TRACEY_DIAG_TIP), reset, _orig, _repl);
+                if (_r > 0 && (size_t)_r < sizeof(line_buf))
+                {
+                    diag_buf_append(&out, &out_len, &out_cap, line_buf);
+                    diag_buf_append(&out, &out_len, &out_cap, "\n");
+                }
+            }
+        }
     }
 
     return out;
@@ -325,6 +358,7 @@ void tracey_diag_free(struct tracey_diag_ctx *ctx)
         struct tracey_diagnostic *d = &ctx->diagnostics[i];
         free(d->message);
         free(d->tip);
+        free(d->fix);
         for (n = 0; n < d->note_count; n++)
             free(d->notes[n].message);
         free(d->notes);
@@ -359,12 +393,9 @@ void tracey_diag_free(struct tracey_diag_ctx *ctx)
     ctx->color = true;
 }
 
-void tracey_diag_emit(struct tracey_diag_ctx *ctx,
-                      enum tracey_diag_severity severity,
-                      const char *flag,
-                      size_t line, size_t column,
-                      size_t end_line, size_t end_column,
-                      const char *message)
+void tracey_diag_emit(struct tracey_diag_ctx *ctx, enum tracey_diag_severity severity,
+                      const char *flag, size_t line, size_t column, size_t end_line,
+                      size_t end_column, const char *message)
 {
     struct tracey_diagnostic *d;
     char *copy;
@@ -380,11 +411,9 @@ void tracey_diag_emit(struct tracey_diag_ctx *ctx,
     /* Flag-based suppression for warnings. */
     if (severity == TRACEY_DIAG_WARNING && flag != NULL)
     {
-        if (diag_str_array_contains(ctx->disabled_flags,
-                                    ctx->disabled_flag_count, flag))
+        if (diag_str_array_contains(ctx->disabled_flags, ctx->disabled_flag_count, flag))
             return;
-        if (!diag_str_array_contains(ctx->enabled_flags,
-                                     ctx->enabled_flag_count, flag) &&
+        if (!diag_str_array_contains(ctx->enabled_flags, ctx->enabled_flag_count, flag) &&
             ctx->enabled_flag_count > 0)
         {
             /* When explicit enable flags are set, only those are active. */
@@ -399,8 +428,7 @@ void tracey_diag_emit(struct tracey_diag_ctx *ctx,
         if (ctx->werror)
             is_error = true;
         else if (flag != NULL &&
-                 diag_str_array_contains(ctx->error_flags,
-                                         ctx->error_flag_count, flag))
+                 diag_str_array_contains(ctx->error_flags, ctx->error_flag_count, flag))
             is_error = true;
     }
 
@@ -408,8 +436,8 @@ void tracey_diag_emit(struct tracey_diag_ctx *ctx,
     {
         size_t new_cap = ctx->diagnostic_cap ? ctx->diagnostic_cap * 2 : 16;
         struct tracey_diagnostic *new_items;
-        new_items = (struct tracey_diagnostic *)realloc(
-            ctx->diagnostics, new_cap * sizeof(*new_items));
+        new_items =
+            (struct tracey_diagnostic *)realloc(ctx->diagnostics, new_cap * sizeof(*new_items));
         if (new_items == NULL)
             return;
         ctx->diagnostics = new_items;
@@ -451,17 +479,15 @@ void tracey_diag_flag_enable(struct tracey_diag_ctx *ctx, const char *flag)
 {
     if (ctx == NULL || flag == NULL)
         return;
-    (void)diag_str_array_push(&ctx->enabled_flags,
-                              &ctx->enabled_flag_count,
-                              &ctx->enabled_flag_cap, flag);
+    (void)diag_str_array_push(&ctx->enabled_flags, &ctx->enabled_flag_count, &ctx->enabled_flag_cap,
+                              flag);
 }
 
 void tracey_diag_flag_disable(struct tracey_diag_ctx *ctx, const char *flag)
 {
     if (ctx == NULL || flag == NULL)
         return;
-    (void)diag_str_array_push(&ctx->disabled_flags,
-                              &ctx->disabled_flag_count,
+    (void)diag_str_array_push(&ctx->disabled_flags, &ctx->disabled_flag_count,
                               &ctx->disabled_flag_cap, flag);
 }
 
@@ -469,33 +495,27 @@ void tracey_diag_flag_error(struct tracey_diag_ctx *ctx, const char *flag)
 {
     if (ctx == NULL || flag == NULL)
         return;
-    (void)diag_str_array_push(&ctx->error_flags,
-                              &ctx->error_flag_count,
-                              &ctx->error_flag_cap, flag);
+    (void)diag_str_array_push(&ctx->error_flags, &ctx->error_flag_count, &ctx->error_flag_cap,
+                              flag);
 }
 
 bool tracey_diag_flag_is_enabled(struct tracey_diag_ctx *ctx, const char *flag)
 {
     if (ctx == NULL || flag == NULL)
         return false;
-    if (diag_str_array_contains(ctx->disabled_flags,
-                                ctx->disabled_flag_count, flag))
+    if (diag_str_array_contains(ctx->disabled_flags, ctx->disabled_flag_count, flag))
         return false;
-    return diag_str_array_contains(ctx->enabled_flags,
-                                   ctx->enabled_flag_count, flag);
+    return diag_str_array_contains(ctx->enabled_flags, ctx->enabled_flag_count, flag);
 }
 
 bool tracey_diag_flag_is_error(struct tracey_diag_ctx *ctx, const char *flag)
 {
     if (ctx == NULL || flag == NULL)
         return false;
-    return diag_str_array_contains(ctx->error_flags,
-                                   ctx->error_flag_count, flag);
+    return diag_str_array_contains(ctx->error_flags, ctx->error_flag_count, flag);
 }
 
-void tracey_diag_note(struct tracey_diag_ctx *ctx,
-                      size_t line, size_t column,
-                      const char *message)
+void tracey_diag_note(struct tracey_diag_ctx *ctx, size_t line, size_t column, const char *message)
 {
     struct tracey_diagnostic *last;
     struct tracey_diag_note *note;
@@ -510,8 +530,7 @@ void tracey_diag_note(struct tracey_diag_ctx *ctx,
     {
         size_t new_cap = last->note_cap ? last->note_cap * 2 : 4;
         struct tracey_diag_note *new_items;
-        new_items = (struct tracey_diag_note *)realloc(
-            last->notes, new_cap * sizeof(*new_items));
+        new_items = (struct tracey_diag_note *)realloc(last->notes, new_cap * sizeof(*new_items));
         if (new_items == NULL)
             return;
         last->notes = new_items;
@@ -549,11 +568,27 @@ void tracey_diag_tip(struct tracey_diag_ctx *ctx, const char *message)
     last->tip = copy;
 }
 
-void tracey_diag_print_all(struct tracey_diag_ctx *ctx,
-                           const char *path,
-                           const char *source_content,
-                           size_t source_content_len,
-                           FILE *out)
+void tracey_diag_fix(struct tracey_diag_ctx *ctx, const char *template)
+{
+    struct tracey_diagnostic *last;
+    char *copy;
+
+    if (ctx == NULL || template == NULL || ctx->diagnostic_count == 0)
+        return;
+    if (!ctx->tips_enabled)
+        return;
+
+    last = &ctx->diagnostics[ctx->diagnostic_count - 1];
+
+    copy = strdup(template);
+    if (copy == NULL)
+        return;
+    free(last->fix);
+    last->fix = copy;
+}
+
+void tracey_diag_print_all(struct tracey_diag_ctx *ctx, const char *path,
+                           const char *source_content, size_t source_content_len, FILE *out)
 {
     size_t i;
 
@@ -568,11 +603,8 @@ void tracey_diag_print_all(struct tracey_diag_ctx *ctx,
         char *formatted;
 
         /* Print path:line:col: severity: message [-Wflag] header. */
-        fprintf(out, "%s:%zu:%zu: %s%s%s %s",
-                path ? path : "<input>",
-                d->line, d->column,
-                color, diag_severity_label(d->severity), reset,
-                d->message ? d->message : "");
+        fprintf(out, "%s:%zu:%zu: %s%s%s %s", path ? path : "<input>", d->line, d->column, color,
+                diag_severity_label(d->severity), reset, d->message ? d->message : "");
         if (d->flag != NULL)
             fprintf(out, " [-W%s]", d->flag);
         fprintf(out, "\n");

@@ -13,16 +13,17 @@ The compiler uses one diagnostic engine shared by the lexer (tokenizer), parser,
 
 ## Output format
 
-Each diagnostic prints a header, then a source snippet, a caret (`^`) under the offending columns, any attached notes, and an optional tip:
+Each diagnostic prints a header, then a source snippet, a caret (`^`) under the offending columns, any attached notes, an optional tip, and an optional fix-it replacement:
 
 ```
-input.trc:5:5: warning Narrowing conversion in assignment [-Wnarrowing]
-        i = d;
-        ^
+input.trc:5:5: warning Narrowing conversion in initializer [-Wnarrowing]
+        int x = 1.5;
+                ^^^
     tip: use an explicit cast to silence this warning
+    help: replace `1.5` with `(int)1.5`
 ```
 
-The header is `path:line:col: severity message [-Wflag]`. The `-Wflag` suffix appears only when the diagnostic is controlled by a warning flag. When source text is unavailable (for example, diagnostics emitted before the source is loaded), the snippet and caret are omitted.
+The header is `path:line:col: severity message [-Wflag]`. The `-Wflag` suffix appears only when the diagnostic is controlled by a warning flag. When source text is unavailable (for example, diagnostics emitted before the source is loaded), the snippet and caret are omitted. The `help:` line is printed only when a fix template was attached and source text is available.
 
 ## Flag-based control
 
@@ -47,6 +48,7 @@ ANSI color is applied to the severity label and the carets. Color is enabled aut
 - `tracey_diag_init` / `tracey_diag_free` manage the context lifetime.
 - `tracey_diag_emit` records a diagnostic at a source location.
 - `tracey_diag_note` and `tracey_diag_tip` attach context to the most recent diagnostic.
+- `tracey_diag_fix` attaches a replacement template (one `%s` for the original text) to the most recent diagnostic.
 - `tracey_diag_flag_enable` / `_disable` / `_error` configure warning flags.
 - `tracey_diag_print_all` renders every diagnostic to a stream.
 - `tracey_diag_had_error` / `tracey_diag_had_warning` report whether any diagnostic of that severity was recorded.
