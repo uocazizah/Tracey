@@ -199,7 +199,8 @@ as `^^^^`. When adding an error/warning:
 ## 10. Failure modes to avoid
 
 - Editing `build/` or generated headers instead of source.
-- Assuming `-O` levels perform optimizations; only plumbing exists so far.
+- Assuming `-O3` performs more than `-O2`; only constant folding and dead
+  `if` elimination exist so far.
 - Setting `sizeof` back to a fixed 8 or breaking array/struct sizes.
 - Reintroducing a non-fall-through switch or re-evaluating case conditions.
 - Emitting diagnostics at `1:1` or dropping end positions.

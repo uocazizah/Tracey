@@ -1,6 +1,5 @@
 #include "codegen_internal.h"
 
-
 /*
  * cg_gen_printf - lower a printf call with a literal format string.
  *
@@ -85,7 +84,6 @@ void cg_gen_printf(struct tracey_codegen_ctx *ctx, const struct tracey_call_expr
     }
     free(seg);
 }
-
 
 /*
  * cg_gen_addr - compute the address of an lvalue into x0.
@@ -178,11 +176,161 @@ void cg_gen_addr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
     }
 }
 
+/*
+ * cg_eval_const - evaluate an integer-only constant expression.
+ *
+ * Returns true and stores the value when the whole expression is a
+ * compile-time integer constant. Used by -O1 and above. Division or modulo
+ * by zero, non-integer operands, and side-effecting forms are not folded.
+ */
+bool cg_eval_const(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e, int64_t *out)
+{
+    if (e == NULL)
+        return false;
+
+    switch (e->kind)
+    {
+        case TRACEY_EXPR_INT:
+            *out = (int64_t)e->as.int_expr.value;
+            return true;
+        case TRACEY_EXPR_BOOL:
+            *out = e->as.bool_expr.value ? 1 : 0;
+            return true;
+        case TRACEY_EXPR_CHAR:
+            *out = (int64_t)e->as.char_expr.value;
+            return true;
+        case TRACEY_EXPR_SIZEOF:
+        {
+            size_t sz;
+            if (e->as.sizeof_expr.is_type)
+                sz = cg_type_size(ctx, e->as.sizeof_expr.type, e->as.sizeof_expr.struct_id);
+            else if (e->as.sizeof_expr.operand != NULL)
+            {
+                enum tracey_type_kind t = cg_infer_type(ctx, e->as.sizeof_expr.operand);
+                int sid = -1;
+                if (t == TRACEY_TYPE_STRUCT)
+                    sid = cg_infer_struct_id(ctx, e->as.sizeof_expr.operand);
+                sz = cg_type_size(ctx, t, sid);
+            }
+            else
+                return false;
+            *out = (int64_t)sz;
+            return true;
+        }
+        case TRACEY_EXPR_UNARY:
+        {
+            int64_t v;
+            if (!cg_eval_const(ctx, e->as.unary_expr.operand, &v))
+                return false;
+            switch (e->as.unary_expr.op)
+            {
+                case TRACEY_UNARY_NEG:
+                    *out = -v;
+                    return true;
+                case TRACEY_UNARY_LOG_NOT:
+                    *out = !v;
+                    return true;
+                case TRACEY_UNARY_BIT_NOT:
+                    *out = ~v;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+        case TRACEY_EXPR_BINARY:
+        {
+            int64_t a;
+            int64_t b;
+            if (!cg_eval_const(ctx, e->as.binary_expr.left, &a) ||
+                !cg_eval_const(ctx, e->as.binary_expr.right, &b))
+                return false;
+            switch (e->as.binary_expr.op)
+            {
+                case TRACEY_BINARY_ADD:
+                    *out = a + b;
+                    return true;
+                case TRACEY_BINARY_SUB:
+                    *out = a - b;
+                    return true;
+                case TRACEY_BINARY_MUL:
+                    *out = a * b;
+                    return true;
+                case TRACEY_BINARY_DIV:
+                    if (b == 0)
+                        return false;
+                    *out = a / b;
+                    return true;
+                case TRACEY_BINARY_MOD:
+                    if (b == 0)
+                        return false;
+                    *out = a % b;
+                    return true;
+                case TRACEY_BINARY_EQ:
+                    *out = (a == b);
+                    return true;
+                case TRACEY_BINARY_NE:
+                    *out = (a != b);
+                    return true;
+                case TRACEY_BINARY_LT:
+                    *out = (a < b);
+                    return true;
+                case TRACEY_BINARY_GT:
+                    *out = (a > b);
+                    return true;
+                case TRACEY_BINARY_LE:
+                    *out = (a <= b);
+                    return true;
+                case TRACEY_BINARY_GE:
+                    *out = (a >= b);
+                    return true;
+                case TRACEY_BINARY_LOG_AND:
+                    *out = (a != 0 && b != 0);
+                    return true;
+                case TRACEY_BINARY_LOG_OR:
+                    *out = (a != 0 || b != 0);
+                    return true;
+                case TRACEY_BINARY_BIT_AND:
+                    *out = a & b;
+                    return true;
+                case TRACEY_BINARY_BIT_OR:
+                    *out = a | b;
+                    return true;
+                case TRACEY_BINARY_BIT_XOR:
+                    *out = a ^ b;
+                    return true;
+                case TRACEY_BINARY_SHIFT_LEFT:
+                    if (b < 0 || b >= 64)
+                        return false;
+                    *out = (int64_t)((uint64_t)a << b);
+                    return true;
+                case TRACEY_BINARY_SHIFT_RIGHT:
+                    if (b < 0 || b >= 64)
+                        return false;
+                    *out = a >> b;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+        default:
+            return false;
+    }
+}
 
 void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
 {
     if (e == NULL)
         return;
+
+    if (ctx->optimization_level >= 1)
+    {
+        int64_t _cv;
+        if (cg_eval_const(ctx, e, &_cv))
+        {
+            cg_emit_load_immediate(ctx, (uint64_t)_cv);
+            return;
+        }
+    }
 
     switch (e->kind)
     {
@@ -421,17 +569,17 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                         cg_emit(ctx, "add x0, x0, x1");
                     }
                     cg_emit(ctx, "sub sp, sp, #32");
-                    cg_emit(ctx, "str x0, [sp]");       /* addr */
+                    cg_emit(ctx, "str x0, [sp]"); /* addr */
                     cg_emit(ctx, "ldr x1, [sp]");
-                    cg_emit(ctx, "ldr x1, [x1]");       /* old value */
-                    cg_emit(ctx, "str x1, [sp, #8]");   /* save old */
+                    cg_emit(ctx, "ldr x1, [x1]");     /* old value */
+                    cg_emit(ctx, "str x1, [sp, #8]"); /* save old */
                     cg_emit(ctx, "ldr x0, [sp, #8]");
                     if (is_inc)
                         cg_emit(ctx, "add x0, x0, #1");
                     else
                         cg_emit(ctx, "sub x0, x0, #1");
-                    cg_emit(ctx, "ldr x1, [sp]");       /* addr */
-                    cg_emit(ctx, "str x0, [x1]");       /* store new */
+                    cg_emit(ctx, "ldr x1, [sp]"); /* addr */
+                    cg_emit(ctx, "str x0, [x1]"); /* store new */
                     if (is_post)
                         cg_emit(ctx, "ldr x0, [sp, #8]"); /* old value */
                     cg_emit(ctx, "add sp, sp, #32");
@@ -601,17 +749,23 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                             ctx->program->functions[_fi]->return_type == TRACEY_TYPE_STRUCT)
                         {
                             _ret_struct = true;
-                            _rsz = ctx->program->functions[_fi]->return_struct_id >= 0 &&
-                                   (size_t)ctx->program->functions[_fi]->return_struct_id < ctx->program->struct_count
-                                       ? ctx->program->structs[ctx->program->functions[_fi]->return_struct_id].size
-                                       : 8;
-                            if (_rsz == 0) _rsz = 8;
+                            _rsz =
+                                ctx->program->functions[_fi]->return_struct_id >= 0 &&
+                                        (size_t)ctx->program->functions[_fi]->return_struct_id <
+                                            ctx->program->struct_count
+                                    ? ctx->program
+                                          ->structs[ctx->program->functions[_fi]->return_struct_id]
+                                          .size
+                                    : 8;
+                            if (_rsz == 0)
+                                _rsz = 8;
                             break;
                         }
                 if (_ret_struct)
                 {
                     _asz = (_rsz + 15) & ~((size_t)15);
-                    if (_asz == 0) _asz = 16;
+                    if (_asz == 0)
+                        _asz = 16;
                 }
 
                 if (_buf_size + _asz > 0)
@@ -657,8 +811,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                 }
 
                 {
-                    size_t _add = (_ret_struct ? _buf_size : _buf_size + _asz) -
-                                  (_n > 8 ? 64 : 0);
+                    size_t _add = (_ret_struct ? _buf_size : _buf_size + _asz) - (_n > 8 ? 64 : 0);
                     if (_add > 0)
                         cg_emitf(ctx, "add sp, sp, #%zu", _add);
                 }
@@ -713,13 +866,15 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                     int li = cg_find_local(ctx, e->as.binary_expr.left->as.ident_expr.name);
                     int is_struct = (li >= 0 && ctx->locals[li].type == TRACEY_TYPE_STRUCT);
 
-                    if (is_struct && (cg_infer_type(ctx, e->as.binary_expr.right) == TRACEY_TYPE_STRUCT ||
-                                      cg_infer_type(ctx, e->as.binary_expr.right) == TRACEY_TYPE_STRUCT_PTR))
+                    if (is_struct &&
+                        (cg_infer_type(ctx, e->as.binary_expr.right) == TRACEY_TYPE_STRUCT ||
+                         cg_infer_type(ctx, e->as.binary_expr.right) == TRACEY_TYPE_STRUCT_PTR))
                     {
                         size_t sz = 8;
                         int sid = (li >= 0) ? ctx->locals[li].struct_id : -1;
 
-                        if (sid >= 0 && ctx->program != NULL && (size_t)sid < ctx->program->struct_count)
+                        if (sid >= 0 && ctx->program != NULL &&
+                            (size_t)sid < ctx->program->struct_count)
                             sz = ctx->program->structs[sid].size;
                         if (sz == 0)
                             sz = 8;
@@ -792,7 +947,8 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                 }
                 if (e->as.binary_expr.left->kind == TRACEY_EXPR_MEMBER)
                 {
-                    int base_sid = cg_infer_struct_id(ctx, e->as.binary_expr.left->as.member_expr.base);
+                    int base_sid =
+                        cg_infer_struct_id(ctx, e->as.binary_expr.left->as.member_expr.base);
                     const struct tracey_struct_member *m =
                         cg_member(ctx, base_sid, e->as.binary_expr.left->as.member_expr.field);
                     enum tracey_type_kind mt = (m != NULL) ? m->type : TRACEY_TYPE_INT;
@@ -833,7 +989,8 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                 {
                     struct tracey_expr *lhs = e->as.binary_expr.left;
                     int base_sid = cg_infer_struct_id(ctx, lhs->as.member_expr.base);
-                    const struct tracey_struct_member *m = cg_member(ctx, base_sid, lhs->as.member_expr.field);
+                    const struct tracey_struct_member *m =
+                        cg_member(ctx, base_sid, lhs->as.member_expr.field);
                     enum tracey_type_kind mt = (m != NULL) ? m->type : TRACEY_TYPE_INT;
 
                     cg_gen_expr(ctx, lhs);
@@ -847,10 +1004,18 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                     cg_emit(ctx, "ldr x0, [sp, #16]");
                     switch (e->as.binary_expr.op)
                     {
-                        case TRACEY_BINARY_ADD_ASSIGN: cg_emit(ctx, "add x0, x0, x1"); break;
-                        case TRACEY_BINARY_SUB_ASSIGN: cg_emit(ctx, "sub x0, x0, x1"); break;
-                        case TRACEY_BINARY_MUL_ASSIGN: cg_emit(ctx, "mul x0, x0, x1"); break;
-                        case TRACEY_BINARY_DIV_ASSIGN: cg_emit(ctx, "sdiv x0, x0, x1"); break;
+                        case TRACEY_BINARY_ADD_ASSIGN:
+                            cg_emit(ctx, "add x0, x0, x1");
+                            break;
+                        case TRACEY_BINARY_SUB_ASSIGN:
+                            cg_emit(ctx, "sub x0, x0, x1");
+                            break;
+                        case TRACEY_BINARY_MUL_ASSIGN:
+                            cg_emit(ctx, "mul x0, x0, x1");
+                            break;
+                        case TRACEY_BINARY_DIV_ASSIGN:
+                            cg_emit(ctx, "sdiv x0, x0, x1");
+                            break;
                         case TRACEY_BINARY_MOD_ASSIGN:
                             cg_emit(ctx, "sdiv x9, x0, x1");
                             cg_emit(ctx, "msub x0, x9, x1, x0");
@@ -881,10 +1046,17 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                             else
                                 cg_emit(ctx, "lsr x0, x0, x1");
                             break;
-                        case TRACEY_BINARY_AND_ASSIGN: cg_emit(ctx, "and x0, x0, x1"); break;
-                        case TRACEY_BINARY_OR_ASSIGN: cg_emit(ctx, "orr x0, x0, x1"); break;
-                        case TRACEY_BINARY_XOR_ASSIGN: cg_emit(ctx, "eor x0, x0, x1"); break;
-                        default: break;
+                        case TRACEY_BINARY_AND_ASSIGN:
+                            cg_emit(ctx, "and x0, x0, x1");
+                            break;
+                        case TRACEY_BINARY_OR_ASSIGN:
+                            cg_emit(ctx, "orr x0, x0, x1");
+                            break;
+                        case TRACEY_BINARY_XOR_ASSIGN:
+                            cg_emit(ctx, "eor x0, x0, x1");
+                            break;
+                        default:
+                            break;
                     }
                     cg_emit(ctx, "ldr x2, [sp]");
                     cg_emit(ctx, "add sp, sp, #32");
@@ -892,7 +1064,8 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                         cg_emit(ctx, "strb w0, [x2]");
                     else if (mt == TRACEY_TYPE_SHORT || mt == TRACEY_TYPE_UNSIGNED_SHORT)
                         cg_emit(ctx, "strh w0, [x2]");
-                    else if (mt == TRACEY_TYPE_INT || mt == TRACEY_TYPE_UNSIGNED_INT || mt == TRACEY_TYPE_FLOAT)
+                    else if (mt == TRACEY_TYPE_INT || mt == TRACEY_TYPE_UNSIGNED_INT ||
+                             mt == TRACEY_TYPE_FLOAT)
                         cg_emit(ctx, "str w0, [x2]");
                     else
                         cg_emit(ctx, "str x0, [x2]");
@@ -910,10 +1083,18 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                     cg_emit(ctx, "add sp, sp, #16");
                     switch (e->as.binary_expr.op)
                     {
-                        case TRACEY_BINARY_ADD_ASSIGN: cg_emit(ctx, "add x0, x0, x1"); break;
-                        case TRACEY_BINARY_SUB_ASSIGN: cg_emit(ctx, "sub x0, x0, x1"); break;
-                        case TRACEY_BINARY_MUL_ASSIGN: cg_emit(ctx, "mul x0, x0, x1"); break;
-                        case TRACEY_BINARY_DIV_ASSIGN: cg_emit(ctx, "sdiv x0, x0, x1"); break;
+                        case TRACEY_BINARY_ADD_ASSIGN:
+                            cg_emit(ctx, "add x0, x0, x1");
+                            break;
+                        case TRACEY_BINARY_SUB_ASSIGN:
+                            cg_emit(ctx, "sub x0, x0, x1");
+                            break;
+                        case TRACEY_BINARY_MUL_ASSIGN:
+                            cg_emit(ctx, "mul x0, x0, x1");
+                            break;
+                        case TRACEY_BINARY_DIV_ASSIGN:
+                            cg_emit(ctx, "sdiv x0, x0, x1");
+                            break;
                         case TRACEY_BINARY_MOD_ASSIGN:
                             cg_emit(ctx, "sdiv x9, x0, x1");
                             cg_emit(ctx, "msub x0, x9, x1, x0");
@@ -944,10 +1125,17 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                             else
                                 cg_emit(ctx, "lsr x0, x0, x1");
                             break;
-                        case TRACEY_BINARY_AND_ASSIGN: cg_emit(ctx, "and x0, x0, x1"); break;
-                        case TRACEY_BINARY_OR_ASSIGN: cg_emit(ctx, "orr x0, x0, x1"); break;
-                        case TRACEY_BINARY_XOR_ASSIGN: cg_emit(ctx, "eor x0, x0, x1"); break;
-                        default: break;
+                        case TRACEY_BINARY_AND_ASSIGN:
+                            cg_emit(ctx, "and x0, x0, x1");
+                            break;
+                        case TRACEY_BINARY_OR_ASSIGN:
+                            cg_emit(ctx, "orr x0, x0, x1");
+                            break;
+                        case TRACEY_BINARY_XOR_ASSIGN:
+                            cg_emit(ctx, "eor x0, x0, x1");
+                            break;
+                        default:
+                            break;
                     }
                     cg_emitf(ctx, "str x0, [x29, #%d]", o);
                     return;
@@ -964,8 +1152,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
              */
             if ((e->as.binary_expr.op == TRACEY_BINARY_SHIFT_LEFT ||
                  e->as.binary_expr.op == TRACEY_BINARY_SHIFT_RIGHT) &&
-                e->as.binary_expr.right != NULL &&
-                e->as.binary_expr.right->kind == TRACEY_EXPR_INT)
+                e->as.binary_expr.right != NULL && e->as.binary_expr.right->kind == TRACEY_EXPR_INT)
             {
                 long long shift_amount = e->as.binary_expr.right->as.int_expr.value;
 
@@ -1183,4 +1370,3 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
             return;
     }
 }
-

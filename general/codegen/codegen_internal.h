@@ -1,8 +1,8 @@
 #ifndef TRACEY_CODEGEN_INTERNAL_H
 #define TRACEY_CODEGEN_INTERNAL_H
 
-#include "tracey/codegen.h"
 #include "tracey/ast.h"
+#include "tracey/codegen.h"
 #include "tracey/runtime.h"
 
 #include <stdarg.h>
@@ -76,7 +76,8 @@ void cg_emit(struct tracey_codegen_ctx *ctx, const char *s);
 void cg_emitf(struct tracey_codegen_ctx *ctx, const char *fmt, ...);
 char *cg_new_label(struct tracey_codegen_ctx *ctx, const char *prefix);
 int cg_infer_struct_id(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e);
-const struct tracey_struct_member *cg_member(struct tracey_codegen_ctx *ctx, int base_sid, const char *field);
+const struct tracey_struct_member *cg_member(struct tracey_codegen_ctx *ctx, int base_sid,
+                                             const char *field);
 enum tracey_type_kind cg_infer_type(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e);
 void cg_add_local(struct tracey_codegen_ctx *ctx, const char *name, int size, bool is_array,
                   enum tracey_type_kind type, int struct_id, struct tracey_func_sig *fn_sig);
@@ -86,6 +87,7 @@ void cg_gen_printf(struct tracey_codegen_ctx *ctx, const struct tracey_call_expr
 void cg_gen_addr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e);
 size_t cg_type_size(struct tracey_codegen_ctx *ctx, enum tracey_type_kind type, int struct_id);
 void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e);
+bool cg_eval_const(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e, int64_t *out);
 void cg_gen_stmt(struct tracey_codegen_ctx *ctx, const struct tracey_stmt *s, const char *fn_name);
 void cg_emit_string_table(struct tracey_codegen_ctx *ctx);
 

@@ -46,3 +46,18 @@ All top-level functions are declared in the global scope before analysis, so for
 ## Diagnostics
 
 Semantic errors are reported as `path:line:column: message`.
+
+## Optimization
+
+The code generator accepts `-O0` through `-O3`. The optimization level is
+plumbed from the command line through the pipeline into the codegen context.
+
+- `-O0`: no optimization.
+- `-O1` and above: constant folding of integer-only expressions
+  (arithmetic, comparisons, logical/bitwise operators, shifts, unary
+  operators, and `sizeof`). Non-constant or side-effecting expressions are
+  emitted normally.
+- `-O2` and above: dead-branch elimination for `if` statements whose
+  condition folds to a constant. The untaken branch is not emitted.
+
+`-O3` is accepted but currently behaves like `-O2`.
