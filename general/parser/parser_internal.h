@@ -16,7 +16,8 @@ bool tracey_parse_struct_definition(struct tracey_parser *parser);
 bool tracey_parse_typedef(struct tracey_parser *parser);
 bool tracey_parser_add_typedef(struct tracey_parser *parser, const char *name,
                                          enum tracey_type_kind type,
-                                         struct tracey_func_sig *fn_sig);
+                                         struct tracey_func_sig *fn_sig,
+                                         int struct_id, int array_size);
 bool tracey_parser_check(const struct tracey_parser *parser, enum tracey_token_type type);
 bool tracey_parser_expect(struct tracey_parser *parser, enum tracey_token_type type,
                                  const char *msg);
@@ -30,6 +31,10 @@ enum tracey_type_kind tracey_parse_type(struct tracey_parser *parser);
 enum tracey_type_kind tracey_parse_type_ex(struct tracey_parser *parser,
                                                   int *out_struct_id,
                                                   struct tracey_func_sig **out_fn_sig);
+enum tracey_type_kind tracey_parse_type_full(struct tracey_parser *parser,
+                                                    int *out_struct_id,
+                                                    struct tracey_func_sig **out_fn_sig,
+                                                    int *out_array_size);
 struct tracey_expr *tracey_make_binary(struct tracey_expr *left, enum tracey_binary_op op,
                                               struct tracey_expr *right);
 struct tracey_expr *tracey_parse_additive(struct tracey_parser *parser);

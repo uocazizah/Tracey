@@ -97,6 +97,7 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
             if (t == TRACEY_TYPE_FLOAT) return TRACEY_TYPE_FLOAT_PTR;
             if (t == TRACEY_TYPE_DOUBLE) return TRACEY_TYPE_DOUBLE_PTR;
             if (t == TRACEY_TYPE_STRUCT) return TRACEY_TYPE_STRUCT_PTR;
+            if (tracey_is_pointer(t)) return TRACEY_TYPE_PTR_PTR;
             tracey_semantic_error(sa, "Cannot take address", e->loc);
             return TRACEY_TYPE_INT_PTR;
         }
@@ -111,6 +112,7 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
             if (t == TRACEY_TYPE_FLOAT_PTR) return TRACEY_TYPE_FLOAT;
             if (t == TRACEY_TYPE_DOUBLE_PTR) return TRACEY_TYPE_DOUBLE;
             if (t == TRACEY_TYPE_STRUCT_PTR) return TRACEY_TYPE_STRUCT;
+            if (t == TRACEY_TYPE_PTR_PTR) return TRACEY_TYPE_INT_PTR;
             tracey_semantic_error(sa, "Cannot dereference non-pointer", e->loc);
             return TRACEY_TYPE_INT;
         }

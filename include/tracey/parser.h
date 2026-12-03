@@ -43,6 +43,8 @@ struct tracey_parser
     char **typedef_names;
     enum tracey_type_kind *typedef_types;
     struct tracey_func_sig **typedef_fn_sigs;
+    int *typedef_struct_ids;
+    int *typedef_array_sizes;
     size_t typedef_count;
     size_t typedef_cap;
 };

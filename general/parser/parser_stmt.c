@@ -227,7 +227,9 @@ struct tracey_stmt *tracey_parse_var_decl_as_stmt(struct tracey_parser *parser)
 {
     int struct_id = -1;
     struct tracey_func_sig *fn_sig = NULL;
-    enum tracey_type_kind t = tracey_parse_type_ex(parser, &struct_id, &fn_sig);
+    int typedef_array_size = 0;
+    enum tracey_type_kind t = tracey_parse_type_full(parser, &struct_id, &fn_sig,
+                                                     &typedef_array_size);
     struct tracey_token name_tok;
     struct tracey_stmt *vd;
     bool have_name = false;
@@ -332,6 +334,8 @@ struct tracey_stmt *tracey_parse_var_decl_as_stmt(struct tracey_parser *parser)
     vd->as.var_decl_stmt.struct_id = struct_id;
     vd->as.var_decl_stmt.fn_sig = fn_sig;
     vd->as.var_decl_stmt.name = tracey_token_strdup(&name_tok);
+    if (typedef_array_size > 0)
+        vd->as.var_decl_stmt.array_size = (size_t)typedef_array_size;
     if (!have_name)
         tracey_parser_advance(parser);
     if (tracey_parser_check(parser, TRACEY_TOKEN_LBRACKET))

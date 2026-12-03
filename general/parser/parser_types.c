@@ -1,5 +1,35 @@
 #include "parser_internal.h"
 
+/*
+ * typedef_is_pointer_kind - true when the type kind names a pointer.
+ *
+ * Used while parsing declarators so that a second '*' produces the generic
+ * pointer-to-pointer kind instead of silently dropping the extra level.
+ */
+static bool typedef_is_pointer_kind(enum tracey_type_kind t)
+{
+    switch (t)
+    {
+        case TRACEY_TYPE_CHAR_PTR:
+        case TRACEY_TYPE_INT_PTR:
+        case TRACEY_TYPE_SHORT_PTR:
+        case TRACEY_TYPE_UNSIGNED_SHORT_PTR:
+        case TRACEY_TYPE_LONG_PTR:
+        case TRACEY_TYPE_UNSIGNED_LONG_PTR:
+        case TRACEY_TYPE_LONG_LONG_PTR:
+        case TRACEY_TYPE_UNSIGNED_LONG_LONG_PTR:
+        case TRACEY_TYPE_SIZE_T_PTR:
+        case TRACEY_TYPE_FLOAT_PTR:
+        case TRACEY_TYPE_DOUBLE_PTR:
+        case TRACEY_TYPE_STRUCT_PTR:
+        case TRACEY_TYPE_FUNC_PTR:
+        case TRACEY_TYPE_PTR_PTR:
+            return true;
+        default:
+            return false;
+    }
+}
+
 bool tracey_parser_is_typedef_alias(const struct tracey_parser *parser)
 {
     if (!parser->has_current || parser->current.type != TRACEY_TOKEN_IDENTIFIER)
@@ -14,9 +44,10 @@ bool tracey_parser_is_typedef_alias(const struct tracey_parser *parser)
 }
 
 
-enum tracey_type_kind tracey_parse_type_ex(struct tracey_parser *parser,
-                                                  int *out_struct_id,
-                                                  struct tracey_func_sig **out_fn_sig);
+enum tracey_type_kind tracey_parse_type_full(struct tracey_parser *parser,
+                                                    int *out_struct_id,
+                                                    struct tracey_func_sig **out_fn_sig,
+                                                    int *out_array_size);
 
 
 enum tracey_type_kind tracey_parse_type(struct tracey_parser *parser)
@@ -41,10 +72,20 @@ enum tracey_type_kind tracey_parse_type_ex(struct tracey_parser *parser,
                                                   int *out_struct_id,
                                                   struct tracey_func_sig **out_fn_sig)
 {
+    return tracey_parse_type_full(parser, out_struct_id, out_fn_sig, NULL);
+}
+
+enum tracey_type_kind tracey_parse_type_full(struct tracey_parser *parser,
+                                                    int *out_struct_id,
+                                                    struct tracey_func_sig **out_fn_sig,
+                                                    int *out_array_size)
+{
     if (out_struct_id != NULL)
         *out_struct_id = -1;
     if (out_fn_sig != NULL)
         *out_fn_sig = NULL;
+    if (out_array_size != NULL)
+        *out_array_size = 0;
 
     if (tracey_parser_check(parser, TRACEY_TOKEN_KEYWORD_STRUCT))
     {
@@ -69,10 +110,16 @@ enum tracey_type_kind tracey_parse_type_ex(struct tracey_parser *parser,
         free(tag);
         if (tracey_parser_check(parser, TRACEY_TOKEN_STAR))
         {
-            tracey_parser_advance(parser);
+            int _stars = 0;
+
+            while (tracey_parser_check(parser, TRACEY_TOKEN_STAR))
+            {
+                tracey_parser_advance(parser);
+                _stars++;
+            }
             if (out_struct_id != NULL)
                 *out_struct_id = sid;
-            return TRACEY_TYPE_STRUCT_PTR;
+            return (_stars >= 2) ? TRACEY_TYPE_PTR_PTR : TRACEY_TYPE_STRUCT_PTR;
         }
         if (out_struct_id != NULL)
             *out_struct_id = sid;
@@ -88,6 +135,8 @@ enum tracey_type_kind tracey_parse_type_ex(struct tracey_parser *parser,
                 memcmp(parser->typedef_names[_ti], parser->current.lexeme, parser->current.lexeme_len) == 0)
             {
                 enum tracey_type_kind _t = parser->typedef_types[_ti];
+                int _sid = parser->typedef_struct_ids[_ti];
+                int _asz = parser->typedef_array_sizes[_ti];
                 tracey_parser_advance(parser);
                 if (out_fn_sig != NULL && parser->typedef_fn_sigs[_ti] != NULL)
                 {
@@ -107,9 +156,26 @@ enum tracey_type_kind tracey_parse_type_ex(struct tracey_parser *parser,
                         *out_fn_sig = sig;
                     }
                 }
+                if (out_struct_id != NULL && _sid >= 0)
+                    *out_struct_id = _sid;
+                if (out_array_size != NULL)
+                    *out_array_size = _asz;
                 if (tracey_parser_check(parser, TRACEY_TOKEN_STAR))
                 {
-                    tracey_parser_advance(parser);
+                    int _stars = 0;
+                    bool _base_was_pointer = typedef_is_pointer_kind(_t);
+
+                    while (tracey_parser_check(parser, TRACEY_TOKEN_STAR))
+                    {
+                        tracey_parser_advance(parser);
+                        _stars++;
+                    }
+                    if (out_array_size != NULL)
+                        *out_array_size = 0;
+                    if (_base_was_pointer || _stars >= 2)
+                        return TRACEY_TYPE_PTR_PTR;
+                    if (_t == TRACEY_TYPE_STRUCT)
+                        return TRACEY_TYPE_STRUCT_PTR;
                     switch (_t)
                     {
                         case TRACEY_TYPE_INT: return TRACEY_TYPE_INT_PTR;
@@ -205,15 +271,15 @@ enum tracey_type_kind tracey_parse_type_ex(struct tracey_parser *parser,
     }
 
     /* Handle pointer suffix. */
-    bool is_pointer = false;
-    if (tracey_parser_check(parser, TRACEY_TOKEN_STAR))
+    int pointer_stars = 0;
+    while (tracey_parser_check(parser, TRACEY_TOKEN_STAR))
     {
         tracey_parser_advance(parser);
-        is_pointer = true;
+        pointer_stars++;
     }
 
     /* Compute final scalar type. */
-    if (!is_pointer)
+    if (pointer_stars == 0)
     {
         if (long_count == 2)
             return is_unsigned ? TRACEY_TYPE_UNSIGNED_LONG_LONG : TRACEY_TYPE_LONG_LONG;
@@ -225,6 +291,9 @@ enum tracey_type_kind tracey_parse_type_ex(struct tracey_parser *parser,
             return TRACEY_TYPE_UNSIGNED_INT;
         return base;
     }
+
+    if (pointer_stars >= 2)
+        return TRACEY_TYPE_PTR_PTR;
 
     /* Compute final pointer type. */
     if (long_count == 2)
@@ -353,7 +422,8 @@ bool tracey_parse_struct_definition(struct tracey_parser *parser)
 
 bool tracey_parser_add_typedef(struct tracey_parser *parser, const char *name,
                                          enum tracey_type_kind type,
-                                         struct tracey_func_sig *fn_sig)
+                                         struct tracey_func_sig *fn_sig,
+                                         int struct_id, int array_size)
 {
     if (parser->typedef_count == parser->typedef_cap)
     {
@@ -361,15 +431,21 @@ bool tracey_parser_add_typedef(struct tracey_parser *parser, const char *name,
         char **nn = (char **)realloc(parser->typedef_names, cap * sizeof(*nn));
         enum tracey_type_kind *tt = (enum tracey_type_kind *)realloc(parser->typedef_types, cap * sizeof(*tt));
         struct tracey_func_sig **ts = (struct tracey_func_sig **)realloc(parser->typedef_fn_sigs, cap * sizeof(*ts));
-        if (!nn || !tt || !ts) return false;
+        int *si = (int *)realloc(parser->typedef_struct_ids, cap * sizeof(*si));
+        int *az = (int *)realloc(parser->typedef_array_sizes, cap * sizeof(*az));
+        if (!nn || !tt || !ts || !si || !az) return false;
         parser->typedef_names = nn;
         parser->typedef_types = tt;
         parser->typedef_fn_sigs = ts;
+        parser->typedef_struct_ids = si;
+        parser->typedef_array_sizes = az;
         parser->typedef_cap = cap;
     }
     parser->typedef_names[parser->typedef_count] = strdup(name);
     parser->typedef_types[parser->typedef_count] = type;
     parser->typedef_fn_sigs[parser->typedef_count] = fn_sig;
+    parser->typedef_struct_ids[parser->typedef_count] = struct_id;
+    parser->typedef_array_sizes[parser->typedef_count] = array_size;
     parser->typedef_count++;
     return true;
 }
@@ -380,8 +456,10 @@ bool tracey_parse_typedef(struct tracey_parser *parser)
     enum tracey_type_kind t;
     struct tracey_token name_tok;
     struct tracey_func_sig *fn_sig = NULL;
+    int struct_id = -1;
+    int array_size = 0;
     tracey_parser_advance(parser); /* typedef */
-    t = tracey_parse_type_ex(parser, NULL, NULL);
+    t = tracey_parse_type_full(parser, &struct_id, NULL, &array_size);
     /* Function pointer typedef declarator: typedef T (*name)(params); */
     if (tracey_parser_check(parser, TRACEY_TOKEN_LPAREN))
     {
@@ -458,12 +536,37 @@ bool tracey_parse_typedef(struct tracey_parser *parser)
         name_tok = parser->current;
     }
     {
-        char *nm = tracey_token_strdup(&name_tok);
-        tracey_parser_add_typedef(parser, nm, t, fn_sig);
+        char *nm;
+
+        if (fn_sig == NULL)
+        {
+            tracey_parser_advance(parser); /* name */
+            /* Array typedef declarator: typedef T name[N]; */
+            if (tracey_parser_check(parser, TRACEY_TOKEN_LBRACKET))
+            {
+                tracey_parser_advance(parser);
+                if (tracey_parser_check(parser, TRACEY_TOKEN_INTEGER))
+                {
+                    unsigned long long sv = 0;
+                    struct tracey_token sztok = parser->current;
+
+                    if (!tracey_parse_int_literal(&sztok, &sv))
+                        tracey_parser_error(parser, "Invalid array size", &sztok);
+                    array_size = (int)sv;
+                    tracey_parser_advance(parser);
+                }
+                else
+                {
+                    tracey_parser_error(parser, "Expected array size", &parser->current);
+                }
+                if (!tracey_parser_expect(parser, TRACEY_TOKEN_RBRACKET, "expected ']'"))
+                    return false;
+            }
+        }
+        nm = tracey_token_strdup(&name_tok);
+        tracey_parser_add_typedef(parser, nm, t, fn_sig, struct_id, array_size);
         free(nm);
     }
-    if (fn_sig == NULL)
-        tracey_parser_advance(parser);
     if (!tracey_parser_expect(parser, TRACEY_TOKEN_SEMICOLON, "expected ';'"))
         return false;
     return true;

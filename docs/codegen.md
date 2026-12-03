@@ -10,7 +10,7 @@ A stack of scopes is maintained. Each scope maps names to symbols. A symbol reco
 
 ## Types
 
-Integer types: `int`, `unsigned int`, `short`, `unsigned short`, `long`, `unsigned long`, `long long`, `unsigned long long`, `char`, and `size_t`. Floating-point types: `float` and `double`. In addition there are `bool`, `void`, and pointers to `int`, `char`, `float`, `double`, and the other integer types. Arrays are represented as pointers to their element type. Basic `typedef` aliases are resolved by the parser to one of these types before analysis, so they introduce no new type. A file-scope `struct` definition introduces a struct value type; a symbol of that type records the index of the resolved definition, which member access uses to find member types. A function pointer type records the pointee's return type and parameter types in a `tracey_func_sig`.
+Integer types: `int`, `unsigned int`, `short`, `unsigned short`, `long`, `unsigned long`, `long long`, `unsigned long long`, `char`, and `size_t`. Floating-point types: `float` and `double`. In addition there are `bool`, `void`, and pointers to `int`, `char`, `float`, `double`, and the other integer types. Arrays are represented as pointers to their element type. `typedef` aliases are resolved by the parser to one of these types before analysis; array aliases preserve their element count, struct aliases preserve the struct index, and nested pointer aliases lower to the generic pointer-to-pointer type. A file-scope `struct` definition introduces a struct value type; a symbol of that type records the index of the resolved definition, which member access uses to find member types. A function pointer type records the pointee's return type and parameter types in a `tracey_func_sig`.
 
 ## Checks Performed
 

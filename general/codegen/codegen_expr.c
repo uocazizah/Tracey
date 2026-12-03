@@ -449,6 +449,12 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                     cg_emitf(ctx, "add x0, x29, #%d", o);
                 return;
             }
+            if (e->as.addr_expr.operand->kind == TRACEY_EXPR_MEMBER ||
+                e->as.addr_expr.operand->kind == TRACEY_EXPR_INDEX)
+            {
+                cg_gen_addr(ctx, e->as.addr_expr.operand);
+                return;
+            }
             cg_gen_expr(ctx, e->as.addr_expr.operand);
             return;
         }

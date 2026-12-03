@@ -36,6 +36,8 @@ the unit tests in `test/test_parser.c` in the same change.
 - Function names decay to function pointers.
 - Struct parameters, return values, and pointers are supported; `->` is
   parsed as `(*base).field`.
+- `typedef` supports arrays (`typedef int A[4];`), struct aliases, function
+  pointers, and nested pointer aliases.
 - `sizeof` is resolved during code generation and reports the real size of
   scalars, pointers, arrays, and structs.
 

@@ -393,6 +393,14 @@ enum tracey_type_kind cg_infer_type(struct tracey_codegen_ctx *ctx,
                 (void)sid;
                 return TRACEY_TYPE_STRUCT_PTR;
             }
+            if (t == TRACEY_TYPE_CHAR_PTR || t == TRACEY_TYPE_INT_PTR ||
+                t == TRACEY_TYPE_SHORT_PTR || t == TRACEY_TYPE_UNSIGNED_SHORT_PTR ||
+                t == TRACEY_TYPE_LONG_PTR || t == TRACEY_TYPE_UNSIGNED_LONG_PTR ||
+                t == TRACEY_TYPE_LONG_LONG_PTR || t == TRACEY_TYPE_UNSIGNED_LONG_LONG_PTR ||
+                t == TRACEY_TYPE_SIZE_T_PTR || t == TRACEY_TYPE_FLOAT_PTR ||
+                t == TRACEY_TYPE_DOUBLE_PTR || t == TRACEY_TYPE_STRUCT_PTR ||
+                t == TRACEY_TYPE_PTR_PTR)
+                return TRACEY_TYPE_PTR_PTR;
             return TRACEY_TYPE_INT_PTR;
         }
         case TRACEY_EXPR_DEREF:
@@ -422,6 +430,8 @@ enum tracey_type_kind cg_infer_type(struct tracey_codegen_ctx *ctx,
                 return TRACEY_TYPE_FLOAT;
             if (t == TRACEY_TYPE_DOUBLE_PTR)
                 return TRACEY_TYPE_DOUBLE;
+            if (t == TRACEY_TYPE_PTR_PTR)
+                return TRACEY_TYPE_INT_PTR;
             return TRACEY_TYPE_INT;
         }
         case TRACEY_EXPR_UNARY:

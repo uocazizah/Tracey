@@ -52,8 +52,8 @@ The compiler already supports a large C-like subset:
   `#if`, `#elif`, `#else`, `#endif`, `#defined`.
 - An internal AArch64 assembler and linker that produce ELF64 executables.
 
-Known limits (bootstrap stage): `typedef` covers basic aliases only;
-`switch` has no jump table; the target is AArch64 Linux only.
+Known limits (bootstrap stage): `switch` has no jump table; the target is
+AArch64 Linux only.
 
 Repository layout
 -----------------
