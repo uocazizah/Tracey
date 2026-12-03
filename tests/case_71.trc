@@ -1,0 +1,25 @@
+// case_71: struct pointers and arrow member access
+// expect_exit: 42
+
+struct Pair
+{
+    int x;
+    int y;
+};
+
+int sum(struct Pair *p_value)
+{
+    return p_value->x + p_value->y;
+}
+
+int main()
+{
+    struct Pair p;
+    struct Pair *q;
+    p.x = 1;
+    p.y = 2;
+    q = &p;
+    q->x = 40;
+    q->y = 2;
+    return sum(q);
+}

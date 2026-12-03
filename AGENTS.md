@@ -131,9 +131,8 @@ Standard library declarations live in `lib/stdio.htrc`:
 `fgets`, and aliases `input_int`, `input_str`.
 
 Known limits (do not silently claim otherwise):
-- struct pointers are not supported;
 - struct parameters are passed by value and struct return values use the
-  hidden `x8` result pointer;
+  hidden `x8` result pointer; struct pointers support `->`;
 - `switch` falls through, but cases are still compiled without a jump
   table;
 - the target is AArch64 Linux only.

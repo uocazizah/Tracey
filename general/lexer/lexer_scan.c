@@ -105,8 +105,8 @@ static struct tracey_token tracey_make_error_token(enum tracey_token_error error
                                                    size_t length, size_t line, size_t column,
                                                    const struct tracey_lexer *lexer)
 {
-    struct tracey_token tok = tracey_make_token(TRACEY_TOKEN_ERROR, start_pos, length, line,
-                                                column, lexer);
+    struct tracey_token tok =
+        tracey_make_token(TRACEY_TOKEN_ERROR, start_pos, length, line, column, lexer);
     tok.error = error;
     return tok;
 }
@@ -176,9 +176,8 @@ static bool tracey_is_int_suffix_text(const char *text, size_t len)
     }
     buf[len] = '\0';
 
-    return strcmp(buf, "u") == 0 || strcmp(buf, "l") == 0 ||
-           strcmp(buf, "ul") == 0 || strcmp(buf, "lu") == 0 ||
-           strcmp(buf, "ll") == 0 || strcmp(buf, "ull") == 0 ||
+    return strcmp(buf, "u") == 0 || strcmp(buf, "l") == 0 || strcmp(buf, "ul") == 0 ||
+           strcmp(buf, "lu") == 0 || strcmp(buf, "ll") == 0 || strcmp(buf, "ull") == 0 ||
            strcmp(buf, "llu") == 0;
 }
 
@@ -278,12 +277,14 @@ static struct tracey_token tracey_scan_number(struct tracey_lexer *lexer, size_t
             if (!tracey_is_int_suffix_text(suffix_text, lexer->position - suffix_start) ||
                 (!tracey_lexer_at_end(lexer) && tracey_is_ident_cont(tracey_lexer_current(lexer))))
             {
-                while (!tracey_lexer_at_end(lexer) && tracey_is_ident_cont(tracey_lexer_current(lexer)))
+                while (!tracey_lexer_at_end(lexer) &&
+                       tracey_is_ident_cont(tracey_lexer_current(lexer)))
                     tracey_lexer_advance(lexer);
-                TRACEY_TRACE("[lexer] invalid number suffix at %zu:%zu\n", start_line, start_column);
+                TRACEY_TRACE("[lexer] invalid number suffix at %zu:%zu\n", start_line,
+                             start_column);
                 return tracey_make_error_token(TRACEY_TOKEN_ERROR_INVALID_NUMBER_SUFFIX, start_pos,
-                                               lexer->position - start_pos, start_line, start_column,
-                                               lexer);
+                                               lexer->position - start_pos, start_line,
+                                               start_column, lexer);
             }
         }
     }
@@ -456,124 +457,137 @@ struct tracey_token tracey_scan_token(struct tracey_lexer *lexer)
     switch (c)
     {
         case '(':
-            return tracey_make_token(TRACEY_TOKEN_LPAREN, start_pos, 1, start_line, start_column, lexer);
+            return tracey_make_token(TRACEY_TOKEN_LPAREN, start_pos, 1, start_line, start_column,
+                                     lexer);
         case ')':
-            return tracey_make_token(TRACEY_TOKEN_RPAREN, start_pos, 1, start_line, start_column, lexer);
+            return tracey_make_token(TRACEY_TOKEN_RPAREN, start_pos, 1, start_line, start_column,
+                                     lexer);
         case '{':
-            return tracey_make_token(TRACEY_TOKEN_LBRACE, start_pos, 1, start_line, start_column, lexer);
+            return tracey_make_token(TRACEY_TOKEN_LBRACE, start_pos, 1, start_line, start_column,
+                                     lexer);
         case '}':
-            return tracey_make_token(TRACEY_TOKEN_RBRACE, start_pos, 1, start_line, start_column, lexer);
+            return tracey_make_token(TRACEY_TOKEN_RBRACE, start_pos, 1, start_line, start_column,
+                                     lexer);
         case '[':
-            return tracey_make_token(TRACEY_TOKEN_LBRACKET, start_pos, 1, start_line, start_column, lexer);
+            return tracey_make_token(TRACEY_TOKEN_LBRACKET, start_pos, 1, start_line, start_column,
+                                     lexer);
         case ']':
-            return tracey_make_token(TRACEY_TOKEN_RBRACKET, start_pos, 1, start_line, start_column, lexer);
+            return tracey_make_token(TRACEY_TOKEN_RBRACKET, start_pos, 1, start_line, start_column,
+                                     lexer);
         case ';':
-            return tracey_make_token(TRACEY_TOKEN_SEMICOLON, start_pos, 1, start_line, start_column, lexer);
+            return tracey_make_token(TRACEY_TOKEN_SEMICOLON, start_pos, 1, start_line, start_column,
+                                     lexer);
         case ',':
-            return tracey_make_token(TRACEY_TOKEN_COMMA, start_pos, 1, start_line, start_column, lexer);
+            return tracey_make_token(TRACEY_TOKEN_COMMA, start_pos, 1, start_line, start_column,
+                                     lexer);
         case '.':
-            return tracey_make_token(TRACEY_TOKEN_DOT, start_pos, 1, start_line, start_column, lexer);
+            return tracey_make_token(TRACEY_TOKEN_DOT, start_pos, 1, start_line, start_column,
+                                     lexer);
         case '+':
             if (tracey_lexer_match(lexer, '+'))
-                return tracey_make_token(TRACEY_TOKEN_PLUS_PLUS, start_pos, lexer->position - start_pos,
-                                         start_line, start_column, lexer);
-            return tracey_make_token(tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_PLUS_EQUAL
-                                                                     : TRACEY_TOKEN_PLUS,
-                                     start_pos, lexer->position - start_pos, start_line,
-                                     start_column, lexer);
+                return tracey_make_token(TRACEY_TOKEN_PLUS_PLUS, start_pos,
+                                         lexer->position - start_pos, start_line, start_column,
+                                         lexer);
+            return tracey_make_token(
+                tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_PLUS_EQUAL : TRACEY_TOKEN_PLUS,
+                start_pos, lexer->position - start_pos, start_line, start_column, lexer);
         case '-':
+            if (tracey_lexer_match(lexer, '>'))
+                return tracey_make_token(TRACEY_TOKEN_ARROW, start_pos, 2, start_line, start_column,
+                                         lexer);
             if (tracey_lexer_match(lexer, '-'))
-                return tracey_make_token(TRACEY_TOKEN_MINUS_MINUS, start_pos, lexer->position - start_pos,
-                                         start_line, start_column, lexer);
-            return tracey_make_token(tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_MINUS_EQUAL
-                                                                     : TRACEY_TOKEN_MINUS,
-                                     start_pos, lexer->position - start_pos, start_line,
-                                     start_column, lexer);
+                return tracey_make_token(TRACEY_TOKEN_MINUS_MINUS, start_pos,
+                                         lexer->position - start_pos, start_line, start_column,
+                                         lexer);
+            return tracey_make_token(
+                tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_MINUS_EQUAL : TRACEY_TOKEN_MINUS,
+                start_pos, lexer->position - start_pos, start_line, start_column, lexer);
         case '*':
-            return tracey_make_token(tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_STAR_EQUAL
-                                                                    : TRACEY_TOKEN_STAR,
-                                     start_pos, lexer->position - start_pos, start_line,
-                                     start_column, lexer);
+            return tracey_make_token(
+                tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_STAR_EQUAL : TRACEY_TOKEN_STAR,
+                start_pos, lexer->position - start_pos, start_line, start_column, lexer);
         case '%':
-            return tracey_make_token(tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_PERCENT_EQUAL
-                                                                    : TRACEY_TOKEN_PERCENT,
-                                     start_pos, lexer->position - start_pos, start_line,
-                                     start_column, lexer);
+            return tracey_make_token(
+                tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_PERCENT_EQUAL : TRACEY_TOKEN_PERCENT,
+                start_pos, lexer->position - start_pos, start_line, start_column, lexer);
         case '/':
-            return tracey_make_token(tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_SLASH_EQUAL
-                                                                    : TRACEY_TOKEN_SLASH,
-                                     start_pos, lexer->position - start_pos, start_line,
-                                     start_column, lexer);
+            return tracey_make_token(
+                tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_SLASH_EQUAL : TRACEY_TOKEN_SLASH,
+                start_pos, lexer->position - start_pos, start_line, start_column, lexer);
         case '=':
-            return tracey_make_token(tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_EQUAL_EQUAL
-                                                                    : TRACEY_TOKEN_ASSIGN,
-                                     start_pos, lexer->position - start_pos, start_line,
-                                     start_column, lexer);
+            return tracey_make_token(
+                tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_EQUAL_EQUAL : TRACEY_TOKEN_ASSIGN,
+                start_pos, lexer->position - start_pos, start_line, start_column, lexer);
         case '!':
-            return tracey_make_token(tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_BANG_EQUAL
-                                                                    : TRACEY_TOKEN_BANG,
-                                     start_pos, lexer->position - start_pos, start_line,
-                                     start_column, lexer);
+            return tracey_make_token(
+                tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_BANG_EQUAL : TRACEY_TOKEN_BANG,
+                start_pos, lexer->position - start_pos, start_line, start_column, lexer);
         case '<':
             if (tracey_lexer_match(lexer, '<'))
             {
                 if (tracey_lexer_match(lexer, '='))
-                    return tracey_make_token(TRACEY_TOKEN_LESS_LESS_EQUAL,
-                                             start_pos, lexer->position - start_pos,
-                                             start_line, start_column, lexer);
-                return tracey_make_token(TRACEY_TOKEN_LESS_LESS,
-                                         start_pos, lexer->position - start_pos,
-                                         start_line, start_column, lexer);
+                    return tracey_make_token(TRACEY_TOKEN_LESS_LESS_EQUAL, start_pos,
+                                             lexer->position - start_pos, start_line, start_column,
+                                             lexer);
+                return tracey_make_token(TRACEY_TOKEN_LESS_LESS, start_pos,
+                                         lexer->position - start_pos, start_line, start_column,
+                                         lexer);
             }
-            return tracey_make_token(tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_LESS_EQUAL
-                                                                    : TRACEY_TOKEN_LESS,
-                                     start_pos, lexer->position - start_pos, start_line,
-                                     start_column, lexer);
+            return tracey_make_token(
+                tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_LESS_EQUAL : TRACEY_TOKEN_LESS,
+                start_pos, lexer->position - start_pos, start_line, start_column, lexer);
         case '>':
             if (tracey_lexer_match(lexer, '>'))
             {
                 if (tracey_lexer_match(lexer, '='))
-                    return tracey_make_token(TRACEY_TOKEN_GREATER_GREATER_EQUAL,
-                                             start_pos, lexer->position - start_pos,
-                                             start_line, start_column, lexer);
-                return tracey_make_token(TRACEY_TOKEN_GREATER_GREATER,
-                                         start_pos, lexer->position - start_pos,
-                                         start_line, start_column, lexer);
+                    return tracey_make_token(TRACEY_TOKEN_GREATER_GREATER_EQUAL, start_pos,
+                                             lexer->position - start_pos, start_line, start_column,
+                                             lexer);
+                return tracey_make_token(TRACEY_TOKEN_GREATER_GREATER, start_pos,
+                                         lexer->position - start_pos, start_line, start_column,
+                                         lexer);
             }
-            return tracey_make_token(tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_GREATER_EQUAL
-                                                                    : TRACEY_TOKEN_GREATER,
-                                     start_pos, lexer->position - start_pos, start_line,
-                                     start_column, lexer);
+            return tracey_make_token(
+                tracey_lexer_match(lexer, '=') ? TRACEY_TOKEN_GREATER_EQUAL : TRACEY_TOKEN_GREATER,
+                start_pos, lexer->position - start_pos, start_line, start_column, lexer);
         case '&':
             if (tracey_lexer_match(lexer, '&'))
-                return tracey_make_token(TRACEY_TOKEN_AMP_AMP, start_pos, lexer->position - start_pos,
-                                         start_line, start_column, lexer);
+                return tracey_make_token(TRACEY_TOKEN_AMP_AMP, start_pos,
+                                         lexer->position - start_pos, start_line, start_column,
+                                         lexer);
             if (tracey_lexer_match(lexer, '='))
-                return tracey_make_token(TRACEY_TOKEN_AMPERSAND_EQUAL,
-                                         start_pos, lexer->position - start_pos,
-                                         start_line, start_column, lexer);
-            return tracey_make_token(TRACEY_TOKEN_AMPERSAND, start_pos, 1, start_line, start_column, lexer);
+                return tracey_make_token(TRACEY_TOKEN_AMPERSAND_EQUAL, start_pos,
+                                         lexer->position - start_pos, start_line, start_column,
+                                         lexer);
+            return tracey_make_token(TRACEY_TOKEN_AMPERSAND, start_pos, 1, start_line, start_column,
+                                     lexer);
         case '|':
             if (tracey_lexer_match(lexer, '|'))
-                return tracey_make_token(TRACEY_TOKEN_PIPE_PIPE, start_pos, lexer->position - start_pos,
-                                         start_line, start_column, lexer);
+                return tracey_make_token(TRACEY_TOKEN_PIPE_PIPE, start_pos,
+                                         lexer->position - start_pos, start_line, start_column,
+                                         lexer);
             if (tracey_lexer_match(lexer, '='))
-                return tracey_make_token(TRACEY_TOKEN_PIPE_EQUAL,
-                                         start_pos, lexer->position - start_pos,
-                                         start_line, start_column, lexer);
-            return tracey_make_token(TRACEY_TOKEN_PIPE, start_pos, 1, start_line, start_column, lexer);
+                return tracey_make_token(TRACEY_TOKEN_PIPE_EQUAL, start_pos,
+                                         lexer->position - start_pos, start_line, start_column,
+                                         lexer);
+            return tracey_make_token(TRACEY_TOKEN_PIPE, start_pos, 1, start_line, start_column,
+                                     lexer);
         case '^':
             if (tracey_lexer_match(lexer, '='))
-                return tracey_make_token(TRACEY_TOKEN_CARET_EQUAL,
-                                         start_pos, lexer->position - start_pos,
-                                         start_line, start_column, lexer);
-            return tracey_make_token(TRACEY_TOKEN_CARET, start_pos, 1, start_line, start_column, lexer);
+                return tracey_make_token(TRACEY_TOKEN_CARET_EQUAL, start_pos,
+                                         lexer->position - start_pos, start_line, start_column,
+                                         lexer);
+            return tracey_make_token(TRACEY_TOKEN_CARET, start_pos, 1, start_line, start_column,
+                                     lexer);
         case '~':
-            return tracey_make_token(TRACEY_TOKEN_TILDE, start_pos, 1, start_line, start_column, lexer);
+            return tracey_make_token(TRACEY_TOKEN_TILDE, start_pos, 1, start_line, start_column,
+                                     lexer);
         case '?':
-            return tracey_make_token(TRACEY_TOKEN_QUESTION, start_pos, 1, start_line, start_column, lexer);
+            return tracey_make_token(TRACEY_TOKEN_QUESTION, start_pos, 1, start_line, start_column,
+                                     lexer);
         case ':':
-            return tracey_make_token(TRACEY_TOKEN_COLON, start_pos, 1, start_line, start_column, lexer);
+            return tracey_make_token(TRACEY_TOKEN_COLON, start_pos, 1, start_line, start_column,
+                                     lexer);
         case '\'':
             return tracey_scan_char(lexer, start_pos, start_line, start_column);
         case '"':

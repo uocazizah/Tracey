@@ -5,10 +5,11 @@ struct tracey_expr *tracey_parse_expression(struct tracey_parser *parser)
     return tracey_parse_assignment(parser);
 }
 
-
 struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
 {
-    struct tracey_source_loc loc = {parser->current.line, parser->current.column, parser->current.line, parser->current.column + parser->current.lexeme_len};
+    struct tracey_source_loc loc = {parser->current.line, parser->current.column,
+                                    parser->current.line,
+                                    parser->current.column + parser->current.lexeme_len};
 
     if (tracey_parser_check(parser, TRACEY_TOKEN_INTEGER))
     {
@@ -18,7 +19,9 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
         if (!tracey_parse_int_literal(&tok, &v))
             tracey_parser_error(parser, "Invalid integer literal", &tok);
         {
-            struct tracey_expr *e = tracey_expr_create(TRACEY_EXPR_INT, (struct tracey_source_loc){tok.line, tok.column, tok.line, tok.column + tok.lexeme_len});
+            struct tracey_expr *e = tracey_expr_create(
+                TRACEY_EXPR_INT, (struct tracey_source_loc){tok.line, tok.column, tok.line,
+                                                            tok.column + tok.lexeme_len});
             if (e)
             {
                 e->as.int_expr.value = (long long)v;
@@ -46,7 +49,9 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
         }
         v = strtod(tmp, NULL);
         free(tmp);
-        e = tracey_expr_create(TRACEY_EXPR_REAL, (struct tracey_source_loc){tok.line, tok.column, tok.line, tok.column + tok.lexeme_len});
+        e = tracey_expr_create(TRACEY_EXPR_REAL,
+                               (struct tracey_source_loc){tok.line, tok.column, tok.line,
+                                                          tok.column + tok.lexeme_len});
         if (e)
         {
             e->as.real_expr.value = v;
@@ -72,17 +77,47 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
         out = (char *)malloc((end - start) + 1);
         if (out == NULL)
             return NULL;
-        for (i = start; i < end; )
+        for (i = start; i < end;)
         {
             if (tok.lexeme[i] == '\\' && i + 1 < end)
             {
                 char c = tok.lexeme[i + 1];
-                if (c == 'n') { out[out_len++] = '\n'; i += 2; continue; }
-                if (c == 't') { out[out_len++] = '\t'; i += 2; continue; }
-                if (c == 'r') { out[out_len++] = '\r'; i += 2; continue; }
-                if (c == '0') { out[out_len++] = '\0'; i += 2; continue; }
-                if (c == '\\') { out[out_len++] = '\\'; i += 2; continue; }
-                if (c == '"') { out[out_len++] = '"'; i += 2; continue; }
+                if (c == 'n')
+                {
+                    out[out_len++] = '\n';
+                    i += 2;
+                    continue;
+                }
+                if (c == 't')
+                {
+                    out[out_len++] = '\t';
+                    i += 2;
+                    continue;
+                }
+                if (c == 'r')
+                {
+                    out[out_len++] = '\r';
+                    i += 2;
+                    continue;
+                }
+                if (c == '0')
+                {
+                    out[out_len++] = '\0';
+                    i += 2;
+                    continue;
+                }
+                if (c == '\\')
+                {
+                    out[out_len++] = '\\';
+                    i += 2;
+                    continue;
+                }
+                if (c == '"')
+                {
+                    out[out_len++] = '"';
+                    i += 2;
+                    continue;
+                }
                 out[out_len++] = tok.lexeme[i++];
             }
             else
@@ -91,7 +126,9 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
             }
         }
         out[out_len] = '\0';
-        e = tracey_expr_create(TRACEY_EXPR_STRING, (struct tracey_source_loc){tok.line, tok.column, tok.line, tok.column + tok.lexeme_len});
+        e = tracey_expr_create(TRACEY_EXPR_STRING,
+                               (struct tracey_source_loc){tok.line, tok.column, tok.line,
+                                                          tok.column + tok.lexeme_len});
         if (e)
             e->as.string_expr.value = out;
         else
@@ -103,7 +140,8 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
         tracey_parser_advance(parser);
         {
             struct tracey_expr *e = tracey_expr_create(TRACEY_EXPR_BOOL, loc);
-            if (e) e->as.bool_expr.value = true;
+            if (e)
+                e->as.bool_expr.value = true;
             return e;
         }
     }
@@ -112,7 +150,8 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
         tracey_parser_advance(parser);
         {
             struct tracey_expr *e = tracey_expr_create(TRACEY_EXPR_BOOL, loc);
-            if (e) e->as.bool_expr.value = false;
+            if (e)
+                e->as.bool_expr.value = false;
             return e;
         }
     }
@@ -121,7 +160,9 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
         struct tracey_token tok = parser->current;
         tracey_parser_advance(parser);
         {
-            struct tracey_expr *e = tracey_expr_create(TRACEY_EXPR_CHAR, (struct tracey_source_loc){tok.line, tok.column, tok.line, tok.column + tok.lexeme_len});
+            struct tracey_expr *e = tracey_expr_create(
+                TRACEY_EXPR_CHAR, (struct tracey_source_loc){tok.line, tok.column, tok.line,
+                                                             tok.column + tok.lexeme_len});
             if (e)
             {
                 /* Decode the char literal: lexeme is like 'a' or '\n'. */
@@ -134,14 +175,30 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
                     {
                         switch (lex[2])
                         {
-                            case 'n': v = '\n'; break;
-                            case 't': v = '\t'; break;
-                            case 'r': v = '\r'; break;
-                            case '0': v = '\0'; break;
-                            case '\\': v = '\\'; break;
-                            case '\'': v = '\''; break;
-                            case '"': v = '"'; break;
-                            default: v = (unsigned char)lex[2]; break;
+                            case 'n':
+                                v = '\n';
+                                break;
+                            case 't':
+                                v = '\t';
+                                break;
+                            case 'r':
+                                v = '\r';
+                                break;
+                            case '0':
+                                v = '\0';
+                                break;
+                            case '\\':
+                                v = '\\';
+                                break;
+                            case '\'':
+                                v = '\'';
+                                break;
+                            case '"':
+                                v = '"';
+                                break;
+                            default:
+                                v = (unsigned char)lex[2];
+                                break;
                         }
                     }
                     else
@@ -176,8 +233,14 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
                         free(name);
                         return NULL;
                     }
-                    new_args = (struct tracey_expr **)realloc(args, (arg_count + 1) * sizeof(*new_args));
-                    if (!new_args) { tracey_expr_destroy(arg); free(name); return NULL; }
+                    new_args =
+                        (struct tracey_expr **)realloc(args, (arg_count + 1) * sizeof(*new_args));
+                    if (!new_args)
+                    {
+                        tracey_expr_destroy(arg);
+                        free(name);
+                        return NULL;
+                    }
                     args = new_args;
                     args[arg_count++] = arg;
                     if (!tracey_parser_match(parser, TRACEY_TOKEN_COMMA))
@@ -187,20 +250,33 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
             if (!tracey_parser_expect(parser, TRACEY_TOKEN_RPAREN, "expected ')'"))
             {
                 size_t i;
-                for (i = 0; i < arg_count; i++) tracey_expr_destroy(args[i]);
-                free(args); free(name);
+                for (i = 0; i < arg_count; i++)
+                    tracey_expr_destroy(args[i]);
+                free(args);
+                free(name);
                 return NULL;
             }
-            call = tracey_expr_create(TRACEY_EXPR_CALL, (struct tracey_source_loc){tok.line, tok.column, tok.line, tok.column + tok.lexeme_len});
-            if (!call) { free(name); return NULL; }
+            call = tracey_expr_create(TRACEY_EXPR_CALL,
+                                      (struct tracey_source_loc){tok.line, tok.column, tok.line,
+                                                                 tok.column + tok.lexeme_len});
+            if (!call)
+            {
+                free(name);
+                return NULL;
+            }
             call->as.call_expr.callee = name;
             call->as.call_expr.args = args;
             call->as.call_expr.arg_count = arg_count;
             return call;
         }
         {
-            struct tracey_expr *e = tracey_expr_create(TRACEY_EXPR_IDENT, (struct tracey_source_loc){tok.line, tok.column, tok.line, tok.column + tok.lexeme_len});
-            if (e) e->as.ident_expr.name = name; else free(name);
+            struct tracey_expr *e = tracey_expr_create(
+                TRACEY_EXPR_IDENT, (struct tracey_source_loc){tok.line, tok.column, tok.line,
+                                                              tok.column + tok.lexeme_len});
+            if (e)
+                e->as.ident_expr.name = name;
+            else
+                free(name);
             return e;
         }
     }
@@ -209,7 +285,8 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
         struct tracey_expr *e;
         tracey_parser_advance(parser);
         e = tracey_parse_expression(parser);
-        if (!e) return NULL;
+        if (!e)
+            return NULL;
         if (!tracey_parser_expect(parser, TRACEY_TOKEN_RPAREN, "expected ')'"))
         {
             tracey_expr_destroy(e);
@@ -221,7 +298,6 @@ struct tracey_expr *tracey_parse_primary(struct tracey_parser *parser)
     tracey_parser_error(parser, "Expected expression", &parser->current);
     return NULL;
 }
-
 
 struct tracey_expr *tracey_parse_unary(struct tracey_parser *parser)
 {
@@ -256,7 +332,8 @@ struct tracey_expr *tracey_parse_unary(struct tracey_parser *parser)
                 for (ti = 0; ti < parser->typedef_count; ti++)
                 {
                     if (strlen(parser->typedef_names[ti]) == parser->current.lexeme_len &&
-                        memcmp(parser->typedef_names[ti], parser->current.lexeme, parser->current.lexeme_len) == 0)
+                        memcmp(parser->typedef_names[ti], parser->current.lexeme,
+                               parser->current.lexeme_len) == 0)
                     {
                         looks_type = true;
                         break;
@@ -323,9 +400,14 @@ struct tracey_expr *tracey_parse_unary(struct tracey_parser *parser)
         struct tracey_expr *opnd, *e;
         tracey_parser_advance(parser);
         opnd = tracey_parse_unary(parser);
-        if (!opnd) return NULL;
+        if (!opnd)
+            return NULL;
         e = tracey_expr_create(TRACEY_EXPR_UNARY, loc);
-        if (!e) { tracey_expr_destroy(opnd); return NULL; }
+        if (!e)
+        {
+            tracey_expr_destroy(opnd);
+            return NULL;
+        }
         e->as.unary_expr.op = TRACEY_UNARY_PRE_INC;
         e->as.unary_expr.operand = opnd;
         return e;
@@ -336,9 +418,14 @@ struct tracey_expr *tracey_parse_unary(struct tracey_parser *parser)
         struct tracey_expr *opnd, *e;
         tracey_parser_advance(parser);
         opnd = tracey_parse_unary(parser);
-        if (!opnd) return NULL;
+        if (!opnd)
+            return NULL;
         e = tracey_expr_create(TRACEY_EXPR_UNARY, loc);
-        if (!e) { tracey_expr_destroy(opnd); return NULL; }
+        if (!e)
+        {
+            tracey_expr_destroy(opnd);
+            return NULL;
+        }
         e->as.unary_expr.op = TRACEY_UNARY_PRE_DEC;
         e->as.unary_expr.operand = opnd;
         return e;
@@ -349,9 +436,14 @@ struct tracey_expr *tracey_parse_unary(struct tracey_parser *parser)
         struct tracey_expr *opnd, *e;
         tracey_parser_advance(parser);
         opnd = tracey_parse_unary(parser);
-        if (!opnd) return NULL;
+        if (!opnd)
+            return NULL;
         e = tracey_expr_create(TRACEY_EXPR_UNARY, loc);
-        if (!e) { tracey_expr_destroy(opnd); return NULL; }
+        if (!e)
+        {
+            tracey_expr_destroy(opnd);
+            return NULL;
+        }
         e->as.unary_expr.op = TRACEY_UNARY_NEG;
         e->as.unary_expr.operand = opnd;
         return e;
@@ -362,9 +454,14 @@ struct tracey_expr *tracey_parse_unary(struct tracey_parser *parser)
         struct tracey_expr *opnd, *e;
         tracey_parser_advance(parser);
         opnd = tracey_parse_unary(parser);
-        if (!opnd) return NULL;
+        if (!opnd)
+            return NULL;
         e = tracey_expr_create(TRACEY_EXPR_UNARY, loc);
-        if (!e) { tracey_expr_destroy(opnd); return NULL; }
+        if (!e)
+        {
+            tracey_expr_destroy(opnd);
+            return NULL;
+        }
         e->as.unary_expr.op = TRACEY_UNARY_LOG_NOT;
         e->as.unary_expr.operand = opnd;
         return e;
@@ -375,9 +472,14 @@ struct tracey_expr *tracey_parse_unary(struct tracey_parser *parser)
         struct tracey_expr *opnd, *e;
         tracey_parser_advance(parser);
         opnd = tracey_parse_unary(parser);
-        if (!opnd) return NULL;
+        if (!opnd)
+            return NULL;
         e = tracey_expr_create(TRACEY_EXPR_UNARY, loc);
-        if (!e) { tracey_expr_destroy(opnd); return NULL; }
+        if (!e)
+        {
+            tracey_expr_destroy(opnd);
+            return NULL;
+        }
         e->as.unary_expr.op = TRACEY_UNARY_BIT_NOT;
         e->as.unary_expr.operand = opnd;
         return e;
@@ -388,9 +490,14 @@ struct tracey_expr *tracey_parse_unary(struct tracey_parser *parser)
         struct tracey_expr *opnd, *e;
         tracey_parser_advance(parser);
         opnd = tracey_parse_unary(parser);
-        if (!opnd) return NULL;
+        if (!opnd)
+            return NULL;
         e = tracey_expr_create(TRACEY_EXPR_ADDR, loc);
-        if (!e) { tracey_expr_destroy(opnd); return NULL; }
+        if (!e)
+        {
+            tracey_expr_destroy(opnd);
+            return NULL;
+        }
         e->as.addr_expr.operand = opnd;
         return e;
     }
@@ -400,9 +507,14 @@ struct tracey_expr *tracey_parse_unary(struct tracey_parser *parser)
         struct tracey_expr *opnd, *e;
         tracey_parser_advance(parser);
         opnd = tracey_parse_unary(parser);
-        if (!opnd) return NULL;
+        if (!opnd)
+            return NULL;
         e = tracey_expr_create(TRACEY_EXPR_DEREF, loc);
-        if (!e) { tracey_expr_destroy(opnd); return NULL; }
+        if (!e)
+        {
+            tracey_expr_destroy(opnd);
+            return NULL;
+        }
         e->as.deref_expr.operand = opnd;
         return e;
     }
@@ -414,34 +526,67 @@ struct tracey_expr *tracey_parse_unary(struct tracey_parser *parser)
          * same precedence, so both are handled here before ++/--.
          */
         while (primary && (tracey_parser_check(parser, TRACEY_TOKEN_LBRACKET) ||
-                           tracey_parser_check(parser, TRACEY_TOKEN_DOT)))
+                           tracey_parser_check(parser, TRACEY_TOKEN_DOT) ||
+                           tracey_parser_check(parser, TRACEY_TOKEN_ARROW)))
         {
             if (tracey_parser_check(parser, TRACEY_TOKEN_LBRACKET))
             {
                 struct tracey_expr *idx, *node;
                 tracey_parser_advance(parser);
                 idx = tracey_parse_expression(parser);
-                if (!idx) { tracey_expr_destroy(primary); return NULL; }
+                if (!idx)
+                {
+                    tracey_expr_destroy(primary);
+                    return NULL;
+                }
                 if (!tracey_parser_expect(parser, TRACEY_TOKEN_RBRACKET, "expected ']'"))
-                { tracey_expr_destroy(idx); tracey_expr_destroy(primary); return NULL; }
+                {
+                    tracey_expr_destroy(idx);
+                    tracey_expr_destroy(primary);
+                    return NULL;
+                }
                 node = tracey_expr_create(TRACEY_EXPR_INDEX, primary->loc);
-                if (!node) { tracey_expr_destroy(idx); tracey_expr_destroy(primary); return NULL; }
+                if (!node)
+                {
+                    tracey_expr_destroy(idx);
+                    tracey_expr_destroy(primary);
+                    return NULL;
+                }
                 node->as.index_expr.base = primary;
                 node->as.index_expr.index = idx;
                 primary = node;
             }
             else
             {
+                bool _arrow = tracey_parser_check(parser, TRACEY_TOKEN_ARROW);
                 struct tracey_expr *node;
-                tracey_parser_advance(parser); /* '.' */
+                tracey_parser_advance(parser); /* '.' or '->' */
                 if (!tracey_parser_check(parser, TRACEY_TOKEN_IDENTIFIER))
                 {
-                    tracey_parser_error(parser, "Expected member name after '.'", &parser->current);
+                    tracey_parser_error(parser,
+                                        _arrow ? "Expected member name after '->'"
+                                               : "Expected member name after '.'",
+                                        &parser->current);
                     tracey_expr_destroy(primary);
                     return NULL;
                 }
+                if (_arrow)
+                {
+                    struct tracey_expr *deref = tracey_expr_create(TRACEY_EXPR_DEREF, primary->loc);
+                    if (!deref)
+                    {
+                        tracey_expr_destroy(primary);
+                        return NULL;
+                    }
+                    deref->as.deref_expr.operand = primary;
+                    primary = deref;
+                }
                 node = tracey_expr_create(TRACEY_EXPR_MEMBER, primary->loc);
-                if (!node) { tracey_expr_destroy(primary); return NULL; }
+                if (!node)
+                {
+                    tracey_expr_destroy(primary);
+                    return NULL;
+                }
                 node->as.member_expr.base = primary;
                 node->as.member_expr.field = tracey_token_strdup(&parser->current);
                 tracey_parser_advance(parser);
@@ -453,7 +598,11 @@ struct tracey_expr *tracey_parse_unary(struct tracey_parser *parser)
             struct tracey_source_loc loc = primary->loc;
             struct tracey_expr *e = tracey_expr_create(TRACEY_EXPR_UNARY, loc);
             tracey_parser_advance(parser);
-            if (!e) { tracey_expr_destroy(primary); return NULL; }
+            if (!e)
+            {
+                tracey_expr_destroy(primary);
+                return NULL;
+            }
             e->as.unary_expr.op = TRACEY_UNARY_POST_INC;
             e->as.unary_expr.operand = primary;
             return e;
@@ -463,7 +612,11 @@ struct tracey_expr *tracey_parse_unary(struct tracey_parser *parser)
             struct tracey_source_loc loc = primary->loc;
             struct tracey_expr *e = tracey_expr_create(TRACEY_EXPR_UNARY, loc);
             tracey_parser_advance(parser);
-            if (!e) { tracey_expr_destroy(primary); return NULL; }
+            if (!e)
+            {
+                tracey_expr_destroy(primary);
+                return NULL;
+            }
             e->as.unary_expr.op = TRACEY_UNARY_POST_DEC;
             e->as.unary_expr.operand = primary;
             return e;
@@ -472,53 +625,67 @@ struct tracey_expr *tracey_parse_unary(struct tracey_parser *parser)
     }
 }
 
-
 struct tracey_expr *tracey_parse_multiplicative(struct tracey_parser *parser)
 {
     struct tracey_expr *left = tracey_parse_unary(parser);
-    if (!left) return NULL;
+    if (!left)
+        return NULL;
     while (tracey_parser_check(parser, TRACEY_TOKEN_STAR) ||
            tracey_parser_check(parser, TRACEY_TOKEN_SLASH) ||
            tracey_parser_check(parser, TRACEY_TOKEN_PERCENT))
     {
         enum tracey_binary_op op;
         struct tracey_expr *right;
-        if (tracey_parser_check(parser, TRACEY_TOKEN_STAR)) op = TRACEY_BINARY_MUL;
-        else if (tracey_parser_check(parser, TRACEY_TOKEN_SLASH)) op = TRACEY_BINARY_DIV;
-        else op = TRACEY_BINARY_MOD;
+        if (tracey_parser_check(parser, TRACEY_TOKEN_STAR))
+            op = TRACEY_BINARY_MUL;
+        else if (tracey_parser_check(parser, TRACEY_TOKEN_SLASH))
+            op = TRACEY_BINARY_DIV;
+        else
+            op = TRACEY_BINARY_MOD;
         tracey_parser_advance(parser);
         right = tracey_parse_unary(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, op, right);
-        if (!left) return NULL;
+        if (!left)
+            return NULL;
     }
     return left;
 }
-
 
 struct tracey_expr *tracey_parse_additive(struct tracey_parser *parser)
 {
     struct tracey_expr *left = tracey_parse_multiplicative(parser);
-    if (!left) return NULL;
+    if (!left)
+        return NULL;
     while (tracey_parser_check(parser, TRACEY_TOKEN_PLUS) ||
            tracey_parser_check(parser, TRACEY_TOKEN_MINUS))
     {
-        enum tracey_binary_op op = tracey_parser_check(parser, TRACEY_TOKEN_PLUS) ? TRACEY_BINARY_ADD : TRACEY_BINARY_SUB;
+        enum tracey_binary_op op =
+            tracey_parser_check(parser, TRACEY_TOKEN_PLUS) ? TRACEY_BINARY_ADD : TRACEY_BINARY_SUB;
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_multiplicative(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, op, right);
-        if (!left) return NULL;
+        if (!left)
+            return NULL;
     }
     return left;
 }
 
-
 struct tracey_expr *tracey_parse_shift(struct tracey_parser *parser)
 {
     struct tracey_expr *left = tracey_parse_additive(parser);
-    if (!left) return NULL;
+    if (!left)
+        return NULL;
     while (tracey_parser_check(parser, TRACEY_TOKEN_LESS_LESS) ||
            tracey_parser_check(parser, TRACEY_TOKEN_GREATER_GREATER))
     {
@@ -528,18 +695,23 @@ struct tracey_expr *tracey_parse_shift(struct tracey_parser *parser)
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_additive(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, op, right);
-        if (!left) return NULL;
+        if (!left)
+            return NULL;
     }
     return left;
 }
 
-
 struct tracey_expr *tracey_parse_relational(struct tracey_parser *parser)
 {
     struct tracey_expr *left = tracey_parse_shift(parser);
-    if (!left) return NULL;
+    if (!left)
+        return NULL;
     while (tracey_parser_check(parser, TRACEY_TOKEN_LESS) ||
            tracey_parser_check(parser, TRACEY_TOKEN_GREATER) ||
            tracey_parser_check(parser, TRACEY_TOKEN_LESS_EQUAL) ||
@@ -547,179 +719,239 @@ struct tracey_expr *tracey_parse_relational(struct tracey_parser *parser)
     {
         enum tracey_binary_op op;
         struct tracey_expr *right;
-        if (tracey_parser_check(parser, TRACEY_TOKEN_LESS)) op = TRACEY_BINARY_LT;
-        else if (tracey_parser_check(parser, TRACEY_TOKEN_GREATER)) op = TRACEY_BINARY_GT;
-        else if (tracey_parser_check(parser, TRACEY_TOKEN_LESS_EQUAL)) op = TRACEY_BINARY_LE;
-        else op = TRACEY_BINARY_GE;
+        if (tracey_parser_check(parser, TRACEY_TOKEN_LESS))
+            op = TRACEY_BINARY_LT;
+        else if (tracey_parser_check(parser, TRACEY_TOKEN_GREATER))
+            op = TRACEY_BINARY_GT;
+        else if (tracey_parser_check(parser, TRACEY_TOKEN_LESS_EQUAL))
+            op = TRACEY_BINARY_LE;
+        else
+            op = TRACEY_BINARY_GE;
         tracey_parser_advance(parser);
         right = tracey_parse_shift(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, op, right);
-        if (!left) return NULL;
+        if (!left)
+            return NULL;
     }
     return left;
 }
-
 
 struct tracey_expr *tracey_parse_equality(struct tracey_parser *parser)
 {
     struct tracey_expr *left = tracey_parse_relational(parser);
-    if (!left) return NULL;
+    if (!left)
+        return NULL;
     while (tracey_parser_check(parser, TRACEY_TOKEN_EQUAL_EQUAL) ||
            tracey_parser_check(parser, TRACEY_TOKEN_BANG_EQUAL))
     {
-        enum tracey_binary_op op = tracey_parser_check(parser, TRACEY_TOKEN_EQUAL_EQUAL) ? TRACEY_BINARY_EQ : TRACEY_BINARY_NE;
+        enum tracey_binary_op op = tracey_parser_check(parser, TRACEY_TOKEN_EQUAL_EQUAL)
+                                       ? TRACEY_BINARY_EQ
+                                       : TRACEY_BINARY_NE;
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_relational(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, op, right);
-        if (!left) return NULL;
+        if (!left)
+            return NULL;
     }
     return left;
 }
 
-
 struct tracey_expr *tracey_parse_logical_and(struct tracey_parser *parser)
 {
     struct tracey_expr *left = tracey_parse_bitwise_or(parser);
-    if (!left) return NULL;
+    if (!left)
+        return NULL;
     while (tracey_parser_check(parser, TRACEY_TOKEN_AMP_AMP))
     {
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_bitwise_or(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_LOG_AND, right);
-        if (!left) return NULL;
+        if (!left)
+            return NULL;
     }
     return left;
 }
 
-
 struct tracey_expr *tracey_parse_bitwise_or(struct tracey_parser *parser)
 {
     struct tracey_expr *left = tracey_parse_bitwise_xor(parser);
-    if (!left) return NULL;
+    if (!left)
+        return NULL;
     while (tracey_parser_check(parser, TRACEY_TOKEN_PIPE))
     {
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_bitwise_xor(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_BIT_OR, right);
-        if (!left) return NULL;
+        if (!left)
+            return NULL;
     }
     return left;
 }
 
-
 struct tracey_expr *tracey_parse_bitwise_xor(struct tracey_parser *parser)
 {
     struct tracey_expr *left = tracey_parse_bitwise_and(parser);
-    if (!left) return NULL;
+    if (!left)
+        return NULL;
     while (tracey_parser_check(parser, TRACEY_TOKEN_CARET))
     {
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_bitwise_and(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_BIT_XOR, right);
-        if (!left) return NULL;
+        if (!left)
+            return NULL;
     }
     return left;
 }
 
-
 struct tracey_expr *tracey_parse_bitwise_and(struct tracey_parser *parser)
 {
     struct tracey_expr *left = tracey_parse_equality(parser);
-    if (!left) return NULL;
+    if (!left)
+        return NULL;
     while (tracey_parser_check(parser, TRACEY_TOKEN_AMPERSAND))
     {
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_equality(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_BIT_AND, right);
-        if (!left) return NULL;
+        if (!left)
+            return NULL;
     }
     return left;
 }
 
-
 struct tracey_expr *tracey_parse_logical_or(struct tracey_parser *parser)
 {
     struct tracey_expr *left = tracey_parse_logical_and(parser);
-    if (!left) return NULL;
+    if (!left)
+        return NULL;
     while (tracey_parser_check(parser, TRACEY_TOKEN_PIPE_PIPE))
     {
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_logical_and(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_LOG_OR, right);
-        if (!left) return NULL;
+        if (!left)
+            return NULL;
     }
     return left;
 }
 
-
 struct tracey_expr *tracey_parse_assignment(struct tracey_parser *parser)
 {
     struct tracey_expr *left = tracey_parse_ternary(parser);
-    if (!left) return NULL;
+    if (!left)
+        return NULL;
     if (tracey_parser_check(parser, TRACEY_TOKEN_ASSIGN) && tracey_is_assignable(left))
     {
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_assignment(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_ASSIGN, right);
     }
-    else if (tracey_parser_check(parser, TRACEY_TOKEN_PLUS_EQUAL) &&
-             tracey_is_assignable(left))
+    else if (tracey_parser_check(parser, TRACEY_TOKEN_PLUS_EQUAL) && tracey_is_assignable(left))
     {
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_assignment(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_ADD_ASSIGN, right);
     }
-    else if (tracey_parser_check(parser, TRACEY_TOKEN_MINUS_EQUAL) &&
-             tracey_is_assignable(left))
+    else if (tracey_parser_check(parser, TRACEY_TOKEN_MINUS_EQUAL) && tracey_is_assignable(left))
     {
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_assignment(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_SUB_ASSIGN, right);
     }
-    else if (tracey_parser_check(parser, TRACEY_TOKEN_STAR_EQUAL) &&
-             tracey_is_assignable(left))
+    else if (tracey_parser_check(parser, TRACEY_TOKEN_STAR_EQUAL) && tracey_is_assignable(left))
     {
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_assignment(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_MUL_ASSIGN, right);
     }
-    else if (tracey_parser_check(parser, TRACEY_TOKEN_SLASH_EQUAL) &&
-             tracey_is_assignable(left))
+    else if (tracey_parser_check(parser, TRACEY_TOKEN_SLASH_EQUAL) && tracey_is_assignable(left))
     {
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_assignment(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_DIV_ASSIGN, right);
     }
-    else if (tracey_parser_check(parser, TRACEY_TOKEN_PERCENT_EQUAL) &&
-             tracey_is_assignable(left))
+    else if (tracey_parser_check(parser, TRACEY_TOKEN_PERCENT_EQUAL) && tracey_is_assignable(left))
     {
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_assignment(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_MOD_ASSIGN, right);
     }
     else if (tracey_parser_check(parser, TRACEY_TOKEN_LESS_LESS_EQUAL) &&
@@ -728,7 +960,11 @@ struct tracey_expr *tracey_parse_assignment(struct tracey_parser *parser)
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_assignment(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_SHL_ASSIGN, right);
     }
     else if (tracey_parser_check(parser, TRACEY_TOKEN_GREATER_GREATER_EQUAL) &&
@@ -737,7 +973,11 @@ struct tracey_expr *tracey_parse_assignment(struct tracey_parser *parser)
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_assignment(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_SHR_ASSIGN, right);
     }
     else if (tracey_parser_check(parser, TRACEY_TOKEN_AMPERSAND_EQUAL) &&
@@ -746,35 +986,45 @@ struct tracey_expr *tracey_parse_assignment(struct tracey_parser *parser)
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_assignment(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_AND_ASSIGN, right);
     }
-    else if (tracey_parser_check(parser, TRACEY_TOKEN_PIPE_EQUAL) &&
-             tracey_is_assignable(left))
+    else if (tracey_parser_check(parser, TRACEY_TOKEN_PIPE_EQUAL) && tracey_is_assignable(left))
     {
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_assignment(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_OR_ASSIGN, right);
     }
-    else if (tracey_parser_check(parser, TRACEY_TOKEN_CARET_EQUAL) &&
-             tracey_is_assignable(left))
+    else if (tracey_parser_check(parser, TRACEY_TOKEN_CARET_EQUAL) && tracey_is_assignable(left))
     {
         struct tracey_expr *right;
         tracey_parser_advance(parser);
         right = tracey_parse_assignment(parser);
-        if (!right) { tracey_expr_destroy(left); return NULL; }
+        if (!right)
+        {
+            tracey_expr_destroy(left);
+            return NULL;
+        }
         left = tracey_make_binary(left, TRACEY_BINARY_XOR_ASSIGN, right);
     }
     return left;
 }
 
-
 struct tracey_expr *tracey_parse_ternary(struct tracey_parser *parser)
 {
     struct tracey_expr *cond = tracey_parse_logical_or(parser);
-    if (!cond) return NULL;
+    if (!cond)
+        return NULL;
     if (tracey_parser_match(parser, TRACEY_TOKEN_QUESTION))
     {
         struct tracey_expr *then_branch = tracey_parse_expression(parser);
@@ -813,5 +1063,3 @@ struct tracey_expr *tracey_parse_ternary(struct tracey_parser *parser)
     }
     return cond;
 }
-
-

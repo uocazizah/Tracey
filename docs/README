@@ -38,10 +38,10 @@ comparisons, logical and bitwise operators, ternary `?:`, prefix/postfix
 `++`/`--`, `sizeof`, assignment and compound assignment, and `return`.
 
 Some features keep deliberate bootstrap limits: `typedef` covers basic
-type aliases only, `switch` has no jump table, and struct pointers are not
-supported. Struct parameters are passed by value and struct return values
-use the hidden result pointer. The internal assembler and linker support
-AArch64 Linux only.
+type aliases only and `switch` has no jump table. Struct parameters are
+passed by value, struct return values use the hidden result pointer, and
+struct pointers support member access through `->`. The internal assembler
+and linker support AArch64 Linux only.
 
 The compiler runs the full pipeline itself: it preprocesses, lexes,
 parses, type-checks, generates assembly, then (unless asked for assembly

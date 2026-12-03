@@ -34,8 +34,8 @@ the unit tests in `test/test_parser.c` in the same change.
 - `switch` cases fall through unless terminated by `break`.
 - Arrays decay to pointers in most contexts.
 - Function names decay to function pointers.
-- Struct parameters and return values are supported; struct pointers are
-  not.
+- Struct parameters, return values, and pointers are supported; `->` is
+  parsed as `(*base).field`.
 - `sizeof` is resolved during code generation and reports the real size of
   scalars, pointers, arrays, and structs.
 
