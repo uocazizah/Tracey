@@ -47,6 +47,12 @@ Errors are reported in GCC style with file:line:col. The parser skips to
 a synchronization point (semicolon or closing brace) after an error so
 subsequent declarations can still be checked.
 
+Parsing never loops forever. `tracey_parser_recover` guarantees that each
+recovery step consumes at least one token, and recovery resumes at the
+start of the next statement. After 100 parse errors
+(`TRACEY_MAX_PARSE_ERRORS`), the parser emits one final "too many parse
+errors" diagnostic and drains the remaining input without reporting more.
+
 ## Testing
 
 Unit tests live in `test/test_parser.c`. Run:

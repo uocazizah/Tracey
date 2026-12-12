@@ -132,6 +132,18 @@ void tracey_parser_error_loc(struct tracey_parser *parser, const char *msg,
     if (parser == NULL)
         return;
 
+    if (parser->error_count >= TRACEY_MAX_PARSE_ERRORS)
+    {
+        if (!parser->too_many_errors)
+        {
+            parser->too_many_errors = true;
+            tracey_diag_emit(&parser->diag, TRACEY_DIAG_ERROR, NULL,
+                             line, column, end_line, end_column,
+                             "too many parse errors; stopping");
+        }
+        return;
+    }
+
     tracey_diag_emit(&parser->diag, TRACEY_DIAG_ERROR, NULL,
                      line, column, end_line, end_column,
                      msg ? msg : "parse error");

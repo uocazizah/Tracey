@@ -317,6 +317,13 @@ bool tracey_parser_parse(struct tracey_parser *parser, struct tracey_program *ou
     parser->program = out;
     while (parser->has_current && parser->current.type != TRACEY_TOKEN_EOF)
     {
+        if (parser->too_many_errors)
+        {
+            while (parser->has_current &&
+                   parser->current.type != TRACEY_TOKEN_EOF)
+                tracey_parser_advance(parser);
+            break;
+        }
         if (tracey_parser_check(parser, TRACEY_TOKEN_KEYWORD_TYPEDEF))
         {
             if (!tracey_parse_typedef(parser))
