@@ -109,6 +109,7 @@ void tracey_parser_advance(struct tracey_parser *parser)
     }
     parser->current = tracey_lexer_next(parser->lexer);
     parser->has_current = true;
+    parser->token_index++;
 }
 
 
@@ -290,6 +291,27 @@ void tracey_parser_synchronize(struct tracey_parser *parser)
             return;
         tracey_parser_advance(parser);
     }
+}
+
+
+/*
+ * Recovery for loops whose next action may consume nothing: file scope and
+ * struct member lists. Block and switch loops use synchronize() directly,
+ * because the following tracey_parse_statement consumes its first token.
+ * RBRACE and EOF are left for the caller's loop condition.
+ */
+void tracey_parser_recover(struct tracey_parser *p_parser)
+{
+    size_t before;
+
+    if (p_parser == NULL)
+        return;
+    before = p_parser->token_index;
+    tracey_parser_synchronize(p_parser);
+    if (p_parser->token_index == before && p_parser->has_current &&
+        p_parser->current.type != TRACEY_TOKEN_EOF &&
+        p_parser->current.type != TRACEY_TOKEN_RBRACE)
+        tracey_parser_advance(p_parser);
 }
 
 

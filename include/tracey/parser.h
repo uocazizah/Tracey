@@ -27,6 +27,7 @@ struct tracey_parser
     struct tracey_parse_error *errors;
     size_t error_count;
     size_t error_cap;
+    size_t token_index;
     struct tracey_token current;
     bool has_current;
     struct tracey_token previous;

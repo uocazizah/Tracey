@@ -68,6 +68,21 @@ TEST_CASE(parser_syntax_error_reported)
     CHECK_FALSE(parse_source("int main() { int x = ; }"));
 }
 
+TEST_CASE(parser_file_scope_return_terminates)
+{
+    CHECK_FALSE(parse_source("return 0;"));
+}
+
+TEST_CASE(parser_file_scope_if_terminates)
+{
+    CHECK_FALSE(parse_source("if (x) { }"));
+}
+
+TEST_CASE(parser_file_scope_while_terminates)
+{
+    CHECK_FALSE(parse_source("while (1) { }"));
+}
+
 TEST_CASE(parser_struct_definition_and_member_access)
 {
     CHECK(parse_source("struct Point { int x; int y; }; "
@@ -106,6 +121,9 @@ TEST_MAIN_BEGIN("parser")
     TEST_RUN(parser_var_decl_and_if);
     TEST_RUN(parser_while_and_call);
     TEST_RUN(parser_syntax_error_reported);
+    TEST_RUN(parser_file_scope_return_terminates);
+    TEST_RUN(parser_file_scope_if_terminates);
+    TEST_RUN(parser_file_scope_while_terminates);
     TEST_RUN(parser_struct_definition_and_member_access);
     TEST_RUN(parser_struct_nested_member_access);
     TEST_RUN(parser_unknown_struct_tag_reported);
