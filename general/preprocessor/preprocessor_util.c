@@ -133,8 +133,12 @@ bool tracey_apply_command_line_defines(struct tracey_macro_table *table,
         if (def == NULL)
             continue;
 
+        /* Command-line defines are NUL-terminated strings from argv. */
         eq = strchr(def, '=');
-        name_len = eq != NULL ? (size_t)(eq - def) : strlen(def);
+        if (eq != NULL)
+            name_len = (size_t)(eq - def);
+        else
+            name_len = strlen(def); /* flawfinder: ignore */
 
         if (name_len == 0 || !tracey_is_id_start(def[0]))
         {

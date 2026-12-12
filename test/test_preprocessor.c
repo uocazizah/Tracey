@@ -22,7 +22,7 @@ static struct tracey_preprocess_result preprocess_with_defines(const char *src,
     memset(&config, 0, sizeof(config));
     config.defines = defines;
     config.define_count = define_count;
-    return tracey_preprocess(src, strlen(src), &config);
+    return tracey_preprocess(src, strlen(src), &config); /* flawfinder: ignore */
 }
 
 TEST_CASE(preprocessor_define_without_value_defaults_to_one)
