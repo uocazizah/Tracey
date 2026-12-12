@@ -43,6 +43,25 @@ static bool parse_source(const char *src)
     return ok;
 }
 
+/*
+ * parse_error_count - number of diagnostics recorded by a parse attempt.
+ */
+static size_t parse_error_count(const char *src)
+{
+    struct tracey_lexer lexer;
+    struct tracey_parser parser;
+    struct tracey_program program;
+    size_t count;
+
+    tracey_lexer_init(&lexer, src, strlen(src));
+    tracey_parser_init(&parser, &lexer);
+    (void)tracey_parser_parse(&parser, &program);
+    count = parser.error_count;
+    tracey_program_free(&program);
+    tracey_parser_free(&parser);
+    return count;
+}
+
 TEST_CASE(parser_empty_program)
 {
     CHECK(parse_source(""));
@@ -66,6 +85,58 @@ TEST_CASE(parser_while_and_call)
 TEST_CASE(parser_syntax_error_reported)
 {
     CHECK_FALSE(parse_source("int main() { int x = ; }"));
+}
+
+TEST_CASE(parser_file_scope_return_terminates)
+{
+    CHECK_FALSE(parse_source("return 0;"));
+}
+
+TEST_CASE(parser_file_scope_if_terminates)
+{
+    CHECK_FALSE(parse_source("if (x) { }"));
+}
+
+TEST_CASE(parser_file_scope_while_terminates)
+{
+    CHECK_FALSE(parse_source("while (1) { }"));
+}
+
+TEST_CASE(parser_struct_member_statement_terminates)
+{
+    CHECK_FALSE(parse_source("struct S { return; }; int main() { return 0; }"));
+}
+
+TEST_CASE(parser_unterminated_block_terminates)
+{
+    CHECK_FALSE(parse_source("int main() {"));
+}
+
+TEST_CASE(parser_unterminated_struct_terminates)
+{
+    CHECK_FALSE(parse_source("struct S {"));
+}
+
+TEST_CASE(parser_error_count_bounded)
+{
+    char src[4096];
+    size_t i;
+
+    src[0] = '\0';
+    strcat(src, "int main() { ");
+    for (i = 0; i < 200; i++)
+        strcat(src, "int x = ; ");
+    strcat(src, "}");
+
+    CHECK_FALSE(parse_source(src));
+    CHECK(parse_error_count(src) <= TRACEY_MAX_PARSE_ERRORS + 1);
+}
+
+TEST_CASE(parser_recovers_at_statement_start)
+{
+    const char *src = "int main() { 1 for (int i = 0; i < 1; i = i + 1) { } }";
+
+    CHECK(parse_error_count(src) == 1);
 }
 
 TEST_CASE(parser_struct_definition_and_member_access)
@@ -106,6 +177,14 @@ TEST_MAIN_BEGIN("parser")
     TEST_RUN(parser_var_decl_and_if);
     TEST_RUN(parser_while_and_call);
     TEST_RUN(parser_syntax_error_reported);
+    TEST_RUN(parser_file_scope_return_terminates);
+    TEST_RUN(parser_file_scope_if_terminates);
+    TEST_RUN(parser_file_scope_while_terminates);
+    TEST_RUN(parser_struct_member_statement_terminates);
+    TEST_RUN(parser_unterminated_block_terminates);
+    TEST_RUN(parser_unterminated_struct_terminates);
+    TEST_RUN(parser_error_count_bounded);
+    TEST_RUN(parser_recovers_at_statement_start);
     TEST_RUN(parser_struct_definition_and_member_access);
     TEST_RUN(parser_struct_nested_member_access);
     TEST_RUN(parser_unknown_struct_tag_reported);

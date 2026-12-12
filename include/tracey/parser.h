@@ -19,6 +19,8 @@ struct tracey_parse_error
     size_t column;
 };
 
+#define TRACEY_MAX_PARSE_ERRORS 100
+
 struct tracey_parser
 {
     struct tracey_lexer *lexer;
@@ -27,6 +29,8 @@ struct tracey_parser
     struct tracey_parse_error *errors;
     size_t error_count;
     size_t error_cap;
+    bool too_many_errors;
+    size_t token_index;
     struct tracey_token current;
     bool has_current;
     struct tracey_token previous;
@@ -43,6 +47,8 @@ struct tracey_parser
     char **typedef_names;
     enum tracey_type_kind *typedef_types;
     struct tracey_func_sig **typedef_fn_sigs;
+    int *typedef_struct_ids;
+    int *typedef_array_sizes;
     size_t typedef_count;
     size_t typedef_cap;
 };

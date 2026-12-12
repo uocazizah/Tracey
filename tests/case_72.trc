@@ -1,0 +1,32 @@
+// case_72: complete typedef support (arrays, structs, pointer-to-pointer)
+// expect_exit: 42
+
+typedef int Arr[3];
+
+struct Pair
+{
+    int x;
+    int y;
+};
+
+typedef struct Pair Pair;
+typedef int *IntPtr;
+typedef IntPtr *IntPtrPtr;
+
+int main()
+{
+    Arr a;
+    Pair p;
+    Pair *q;
+    IntPtr ip;
+    IntPtrPtr ipp;
+
+    a[0] = 12;
+    p.x = 30;
+    p.y = 0;
+    ip = &p.x;
+    ipp = &ip;
+    q = &p;
+    q->y = 0;
+    return a[0] + **ipp + p.y;
+}

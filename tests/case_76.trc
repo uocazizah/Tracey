@@ -1,0 +1,3 @@
+// case_76.trc: statement keyword in struct member must not hang
+// expect_stderr: Expected struct member name
+struct S { return; };

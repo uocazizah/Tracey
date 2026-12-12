@@ -1,0 +1,8 @@
+// case_68: -O1 constant-folds integer expressions
+// compile_flags: -O1
+// expect_exit: 14
+
+int main()
+{
+    return 2 + 3 * 4;
+}

@@ -13,6 +13,8 @@ struct tracey_source_loc
 {
     size_t line;
     size_t column;
+    size_t end_line;
+    size_t end_column;
 };
 
 /* Built-in and pointer type kinds. */
@@ -56,6 +58,12 @@ enum tracey_type_kind
      * tracey_func_sig because it cannot be encoded in the flat enum.
      */
     TRACEY_TYPE_FUNC_PTR,
+    /*
+     * Generic pointer to a pointer (for example 'int **' or a typedef whose
+     * base is already a pointer). The intermediate pointee kind is not
+     * tracked because every pointer is eight bytes wide on AArch64.
+     */
+    TRACEY_TYPE_PTR_PTR,
 };
 
 enum tracey_unary_op

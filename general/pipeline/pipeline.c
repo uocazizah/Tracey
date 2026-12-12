@@ -11,6 +11,7 @@ void tracey_pipeline_init(struct tracey_compile_pipeline *pipeline,
     if (opts != NULL)
         pipeline->opts = *opts;
     tracey_codegen_init(&pipeline->codegen, pipeline->opts.arch);
+    pipeline->codegen.optimization_level = pipeline->opts.optimization_level;
 }
 
 struct tracey_file_result tracey_pipeline_process_file(struct tracey_compile_pipeline *pipeline,

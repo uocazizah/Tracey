@@ -186,6 +186,7 @@ bool tracey_is_pointer(enum tracey_type_kind t)
         case TRACEY_TYPE_SIZE_T_PTR:
         case TRACEY_TYPE_FLOAT_PTR:
         case TRACEY_TYPE_DOUBLE_PTR:
+        case TRACEY_TYPE_PTR_PTR:
             return true;
         default:
             return false;
@@ -208,6 +209,7 @@ enum tracey_type_kind tracey_pointer_element_type(enum tracey_type_kind t)
         case TRACEY_TYPE_SIZE_T_PTR: return TRACEY_TYPE_SIZE_T;
         case TRACEY_TYPE_FLOAT_PTR: return TRACEY_TYPE_FLOAT;
         case TRACEY_TYPE_DOUBLE_PTR: return TRACEY_TYPE_DOUBLE;
+        case TRACEY_TYPE_PTR_PTR: return TRACEY_TYPE_INT_PTR;
         default: return TRACEY_TYPE_INT;
     }
 }

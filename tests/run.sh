@@ -49,7 +49,7 @@ for trc in "$TESTS_DIR"/case_*.trc; do
 
     # Compile.
     # shellcheck disable=SC2086
-    "$TRACYC" $compile_flags "$trc" -o "$bin" 2>"$errfile"
+    timeout 15 "$TRACYC" $compile_flags "$trc" -o "$bin" 2>"$errfile"
     compile_rc=$?
 
     # Normalise the diagnostic path so expectations are portable.

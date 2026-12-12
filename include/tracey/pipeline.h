@@ -31,6 +31,8 @@ struct tracey_compile_options
     size_t disabled_flag_count;
     const char *const *error_flags;
     size_t error_flag_count;
+
+    int optimization_level;
 };
 
 /*

@@ -31,18 +31,27 @@ the unit tests in `test/test_parser.c` in the same change.
 
 ## Notable rules
 
-- `switch` cases do not fall through.
+- `switch` cases fall through unless terminated by `break`.
 - Arrays decay to pointers in most contexts.
 - Function names decay to function pointers.
-- Struct parameters, return values, and pointers are not supported yet.
-- `sizeof` is handled in the parser/semantic stage and yields 8 for
-  every scalar type.
+- Struct parameters, return values, and pointers are supported; `->` is
+  parsed as `(*base).field`.
+- `typedef` supports arrays (`typedef int A[4];`), struct aliases, function
+  pointers, and nested pointer aliases.
+- `sizeof` is resolved during code generation and reports the real size of
+  scalars, pointers, arrays, and structs.
 
 ## Errors and recovery
 
 Errors are reported in GCC style with file:line:col. The parser skips to
 a synchronization point (semicolon or closing brace) after an error so
 subsequent declarations can still be checked.
+
+Parsing never loops forever. `tracey_parser_recover` guarantees that each
+recovery step consumes at least one token, and recovery resumes at the
+start of the next statement. After 100 parse errors
+(`TRACEY_MAX_PARSE_ERRORS`), the parser emits one final "too many parse
+errors" diagnostic and drains the remaining input without reporting more.
 
 ## Testing
 

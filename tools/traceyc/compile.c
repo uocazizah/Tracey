@@ -58,6 +58,7 @@ bool tracey_compile_inputs(const struct tracey_args *args, struct tracey_source 
     opts.disabled_flag_count = args->disabled_flag_count;
     opts.error_flags = (const char *const *)args->error_flags;
     opts.error_flag_count = args->error_flag_count;
+    opts.optimization_level = (int)args->optimization;
 
     tracey_pipeline_init(&pipeline, &opts);
     tracey_string_init(generated);

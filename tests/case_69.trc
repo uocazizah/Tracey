@@ -1,0 +1,15 @@
+// case_69: -O2 removes a statically false if branch
+// compile_flags: -O2
+// expect_exit: 42
+
+int main()
+{
+    if (false)
+    {
+        return 1;
+    }
+    else
+    {
+        return 42;
+    }
+}

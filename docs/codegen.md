@@ -10,7 +10,7 @@ A stack of scopes is maintained. Each scope maps names to symbols. A symbol reco
 
 ## Types
 
-Integer types: `int`, `unsigned int`, `short`, `unsigned short`, `long`, `unsigned long`, `long long`, `unsigned long long`, `char`, and `size_t`. Floating-point types: `float` and `double`. In addition there are `bool`, `void`, and pointers to `int`, `char`, `float`, `double`, and the other integer types. Arrays are represented as pointers to their element type. Basic `typedef` aliases are resolved by the parser to one of these types before analysis, so they introduce no new type. A file-scope `struct` definition introduces a struct value type; a symbol of that type records the index of the resolved definition, which member access uses to find member types. A function pointer type records the pointee's return type and parameter types in a `tracey_func_sig`.
+Integer types: `int`, `unsigned int`, `short`, `unsigned short`, `long`, `unsigned long`, `long long`, `unsigned long long`, `char`, and `size_t`. Floating-point types: `float` and `double`. In addition there are `bool`, `void`, and pointers to `int`, `char`, `float`, `double`, and the other integer types. Arrays are represented as pointers to their element type. `typedef` aliases are resolved by the parser to one of these types before analysis; array aliases preserve their element count, struct aliases preserve the struct index, and nested pointer aliases lower to the generic pointer-to-pointer type. A file-scope `struct` definition introduces a struct value type; a symbol of that type records the index of the resolved definition, which member access uses to find member types. A function pointer type records the pointee's return type and parameter types in a `tracey_func_sig`.
 
 ## Checks Performed
 
@@ -32,7 +32,7 @@ Integer types: `int`, `unsigned int`, `short`, `unsigned short`, `long`, `unsign
 - `break` must be inside a loop or a `switch`; `continue` must be inside a loop.
 - `goto` labels must be declared and used (within a function).
 - Array indices must be `int`.
-- Struct member access requires a struct value and resolves the member name in the corresponding struct definition. Fixed-size arrays of structs and positional brace initializers are supported; compound assignment to a struct member is rejected, and struct parameters, return values, and pointers are not supported.
+- Struct member access requires a struct value and resolves the member name in the corresponding struct definition. Fixed-size arrays of structs and positional brace initializers are supported; compound assignment to a struct member is rejected. Struct parameters are passed by address and copied into the callee's frame, so writes stay local. Struct return values are copied through the hidden `x8` result pointer. Struct pointers are supported; `->` lowers to `(*base).field`.
 - A bare function name decays to a function pointer value. Calls through a function-pointer variable check arity and parameter types against the recorded signature.
 
 ## Global Functions
@@ -46,3 +46,18 @@ All top-level functions are declared in the global scope before analysis, so for
 ## Diagnostics
 
 Semantic errors are reported as `path:line:column: message`.
+
+## Optimization
+
+The code generator accepts `-O0` through `-O3`. The optimization level is
+plumbed from the command line through the pipeline into the codegen context.
+
+- `-O0`: no optimization.
+- `-O1` and above: constant folding of integer-only expressions
+  (arithmetic, comparisons, logical/bitwise operators, shifts, unary
+  operators, and `sizeof`). Non-constant or side-effecting expressions are
+  emitted normally.
+- `-O2` and above: dead-branch elimination for `if` statements whose
+  condition folds to a constant. The untaken branch is not emitted.
+
+`-O3` is accepted but currently behaves like `-O2`.

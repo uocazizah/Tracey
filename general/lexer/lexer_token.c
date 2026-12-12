@@ -86,6 +86,8 @@ const char *tracey_token_type_string(enum tracey_token_type type)
             return "COMMA";
         case TRACEY_TOKEN_DOT:
             return "DOT";
+        case TRACEY_TOKEN_ARROW:
+            return "ARROW";
         case TRACEY_TOKEN_ASSIGN:
             return "ASSIGN";
         case TRACEY_TOKEN_PLUS:
@@ -203,9 +205,8 @@ void tracey_lexer_print_debug(const struct tracey_lexer *lexer, FILE *out)
 {
     if (lexer == NULL || out == NULL)
         return;
-    fprintf(out, "Lexer(position=%zu, line=%zu, column=%zu, has_peeked=%s)\n",
-            lexer->position, lexer->line, lexer->column,
-            lexer->has_peeked ? "true" : "false");
+    fprintf(out, "Lexer(position=%zu, line=%zu, column=%zu, has_peeked=%s)\n", lexer->position,
+            lexer->line, lexer->column, lexer->has_peeked ? "true" : "false");
 }
 
 void tracey_token_print_error(const struct tracey_token *token, const char *path, FILE *out)

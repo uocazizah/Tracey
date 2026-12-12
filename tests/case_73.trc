@@ -1,0 +1,3 @@
+// case_73.trc: file-scope return must not hang
+// expect_stderr: Expected function name
+return 0;

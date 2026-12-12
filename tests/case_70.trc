@@ -1,0 +1,10 @@
+// case_70: -Wtips prints a fix-it replacement for narrowing initializers
+// compile_flags: -Wtips
+// expect_exit: 0
+// expect_stderr: help: replace `1.5` with `(int)1.5`
+
+int main()
+{
+    int x = 1.5;
+    return 0;
+}

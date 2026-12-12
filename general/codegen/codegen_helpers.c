@@ -393,6 +393,14 @@ enum tracey_type_kind cg_infer_type(struct tracey_codegen_ctx *ctx,
                 (void)sid;
                 return TRACEY_TYPE_STRUCT_PTR;
             }
+            if (t == TRACEY_TYPE_CHAR_PTR || t == TRACEY_TYPE_INT_PTR ||
+                t == TRACEY_TYPE_SHORT_PTR || t == TRACEY_TYPE_UNSIGNED_SHORT_PTR ||
+                t == TRACEY_TYPE_LONG_PTR || t == TRACEY_TYPE_UNSIGNED_LONG_PTR ||
+                t == TRACEY_TYPE_LONG_LONG_PTR || t == TRACEY_TYPE_UNSIGNED_LONG_LONG_PTR ||
+                t == TRACEY_TYPE_SIZE_T_PTR || t == TRACEY_TYPE_FLOAT_PTR ||
+                t == TRACEY_TYPE_DOUBLE_PTR || t == TRACEY_TYPE_STRUCT_PTR ||
+                t == TRACEY_TYPE_PTR_PTR)
+                return TRACEY_TYPE_PTR_PTR;
             return TRACEY_TYPE_INT_PTR;
         }
         case TRACEY_EXPR_DEREF:
@@ -422,6 +430,8 @@ enum tracey_type_kind cg_infer_type(struct tracey_codegen_ctx *ctx,
                 return TRACEY_TYPE_FLOAT;
             if (t == TRACEY_TYPE_DOUBLE_PTR)
                 return TRACEY_TYPE_DOUBLE;
+            if (t == TRACEY_TYPE_PTR_PTR)
+                return TRACEY_TYPE_INT_PTR;
             return TRACEY_TYPE_INT;
         }
         case TRACEY_EXPR_UNARY:
@@ -669,6 +679,25 @@ size_t cg_type_size(struct tracey_codegen_ctx *ctx, enum tracey_type_kind type, 
             if (ctx != NULL && ctx->program != NULL && struct_id >= 0 &&
                 (size_t)struct_id < ctx->program->struct_count)
                 return ctx->program->structs[struct_id].size ? ctx->program->structs[struct_id].size : 8;
+            return 8;
+        case TRACEY_TYPE_LONG:
+        case TRACEY_TYPE_UNSIGNED_LONG:
+        case TRACEY_TYPE_LONG_LONG:
+        case TRACEY_TYPE_UNSIGNED_LONG_LONG:
+        case TRACEY_TYPE_SIZE_T:
+        case TRACEY_TYPE_CHAR_PTR:
+        case TRACEY_TYPE_INT_PTR:
+        case TRACEY_TYPE_SHORT_PTR:
+        case TRACEY_TYPE_UNSIGNED_SHORT_PTR:
+        case TRACEY_TYPE_LONG_PTR:
+        case TRACEY_TYPE_UNSIGNED_LONG_PTR:
+        case TRACEY_TYPE_LONG_LONG_PTR:
+        case TRACEY_TYPE_UNSIGNED_LONG_LONG_PTR:
+        case TRACEY_TYPE_SIZE_T_PTR:
+        case TRACEY_TYPE_FLOAT_PTR:
+        case TRACEY_TYPE_DOUBLE_PTR:
+        case TRACEY_TYPE_STRUCT_PTR:
+        case TRACEY_TYPE_FUNC_PTR:
             return 8;
         default:
             return 8;
