@@ -153,6 +153,9 @@ struct tracey_preprocess_result tracey_preprocess(const char *source, size_t sou
         include_path_count = config->include_path_count;
     }
 
+    if (config != NULL)
+        tracey_apply_command_line_defines(&table, config->defines, config->define_count);
+
     tracey_preprocess_recursive(source ? source : "", source_len, base_dir, include_paths,
                                 include_path_count, &visited, &table, &if_stack, &out,
                                 &result.had_error);

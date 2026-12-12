@@ -42,4 +42,4 @@ ALL_MODULE_SRCS := $(COMMON_SRCS) $(SOURCE_SRCS) $(LEXER_SRCS) $(ARGUMENT_SRCS) 
                    $(RUNTIME_SRCS) $(ELF_SRCS) $(ASSEMBLER_SRCS) $(LINKER_SRCS)
 
 TEST_SRCS := test/test_lexer.c test/test_source.c test/test_argument.c \
-             test/test_parser.c test/test_semantic.c
+             test/test_preprocessor.c test/test_parser.c test/test_semantic.c
