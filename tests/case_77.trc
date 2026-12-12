@@ -1,0 +1,10 @@
+// case_77.trc: -D NAME=value reaches the preprocessor
+// expect_exit: 0
+// expect_stdout: 42
+// compile_flags: -D VALUE=42
+
+int main()
+{
+    print(VALUE);
+    return 0;
+}

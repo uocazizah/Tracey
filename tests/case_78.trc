@@ -1,0 +1,14 @@
+// case_78.trc: -D NAME defines NAME for #ifdef
+// expect_exit: 0
+// expect_stdout: enabled
+// compile_flags: -D FEATURE
+
+int main()
+{
+#ifdef FEATURE
+    print("enabled");
+#else
+    print("disabled");
+#endif
+    return 0;
+}
