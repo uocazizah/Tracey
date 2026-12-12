@@ -1,0 +1,3 @@
+// case_74.trc: file-scope if must not hang
+// expect_stderr: Expected function name
+if (1) { }

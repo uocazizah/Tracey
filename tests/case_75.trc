@@ -1,0 +1,3 @@
+// case_75.trc: file-scope while must not hang
+// expect_stderr: Expected function name
+while (1) { }

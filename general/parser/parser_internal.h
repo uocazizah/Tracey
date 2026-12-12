@@ -72,5 +72,6 @@ void tracey_parser_error_loc(struct tracey_parser *parser, const char *msg,
 void tracey_parser_free(struct tracey_parser *parser);
 void tracey_parser_init(struct tracey_parser *parser, struct tracey_lexer *lexer);
 void tracey_parser_synchronize(struct tracey_parser *parser);
+void tracey_parser_recover(struct tracey_parser *p_parser);
 
 #endif /* TRACEY_PARSER_INTERNAL_H */

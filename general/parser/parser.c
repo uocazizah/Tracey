@@ -109,6 +109,7 @@ void tracey_parser_advance(struct tracey_parser *parser)
     }
     parser->current = tracey_lexer_next(parser->lexer);
     parser->has_current = true;
+    parser->token_index++;
 }
 
 
@@ -130,6 +131,18 @@ void tracey_parser_error_loc(struct tracey_parser *parser, const char *msg,
 {
     if (parser == NULL)
         return;
+
+    if (parser->error_count >= TRACEY_MAX_PARSE_ERRORS)
+    {
+        if (!parser->too_many_errors)
+        {
+            parser->too_many_errors = true;
+            tracey_diag_emit(&parser->diag, TRACEY_DIAG_ERROR, NULL,
+                             line, column, end_line, end_column,
+                             "too many parse errors; stopping");
+        }
+        return;
+    }
 
     tracey_diag_emit(&parser->diag, TRACEY_DIAG_ERROR, NULL,
                      line, column, end_line, end_column,
@@ -278,18 +291,52 @@ void tracey_parser_synchronize(struct tracey_parser *parser)
         }
         if (parser->current.type == TRACEY_TOKEN_RBRACE)
             return;
-        if (parser->current.type == TRACEY_TOKEN_KEYWORD_IF ||
+        if (parser->current.type == TRACEY_TOKEN_LBRACE ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_IF ||
             parser->current.type == TRACEY_TOKEN_KEYWORD_WHILE ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_DO ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_FOR ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_SWITCH ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_BREAK ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_CONTINUE ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_GOTO ||
             parser->current.type == TRACEY_TOKEN_KEYWORD_RETURN ||
             parser->current.type == TRACEY_TOKEN_KEYWORD_INT ||
             parser->current.type == TRACEY_TOKEN_KEYWORD_BOOL ||
             parser->current.type == TRACEY_TOKEN_KEYWORD_VOID ||
             parser->current.type == TRACEY_TOKEN_KEYWORD_CHAR ||
             parser->current.type == TRACEY_TOKEN_KEYWORD_FLOAT ||
-            parser->current.type == TRACEY_TOKEN_KEYWORD_DOUBLE)
+            parser->current.type == TRACEY_TOKEN_KEYWORD_DOUBLE ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_LONG ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_SHORT ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_SIGNED ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_UNSIGNED ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_SIZE_T ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_STRUCT)
             return;
         tracey_parser_advance(parser);
     }
+}
+
+
+/*
+ * Recovery for loops whose next action may consume nothing: file scope and
+ * struct member lists. Block and switch loops use synchronize() directly,
+ * because the following tracey_parse_statement consumes its first token.
+ * RBRACE and EOF are left for the caller's loop condition.
+ */
+void tracey_parser_recover(struct tracey_parser *p_parser)
+{
+    size_t before;
+
+    if (p_parser == NULL)
+        return;
+    before = p_parser->token_index;
+    tracey_parser_synchronize(p_parser);
+    if (p_parser->token_index == before && p_parser->has_current &&
+        p_parser->current.type != TRACEY_TOKEN_EOF &&
+        p_parser->current.type != TRACEY_TOKEN_RBRACE)
+        tracey_parser_advance(p_parser);
 }
 
 
