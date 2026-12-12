@@ -112,14 +112,14 @@ bool tracey_macro_define(struct tracey_macro_table *table, const char *name,
  * GCC. The value is the text after the first '=', verbatim, and may be
  * empty. Malformed names are reported as warnings and skipped.
  */
-void tracey_apply_command_line_defines(struct tracey_macro_table *table,
+bool tracey_apply_command_line_defines(struct tracey_macro_table *table,
                                        const char *const *defines,
                                        size_t define_count)
 {
     size_t i;
 
     if (table == NULL || defines == NULL)
-        return;
+        return true;
 
     for (i = 0; i < define_count; i++)
     {
@@ -159,7 +159,7 @@ void tracey_apply_command_line_defines(struct tracey_macro_table *table,
             free(name);
             free(value);
             fprintf(stderr, "Error: out of memory while applying -D%s\n", def);
-            return;
+            return false;
         }
 
         if (!tracey_macro_define(table, name, value, NULL, 0, false, false))
@@ -167,10 +167,12 @@ void tracey_apply_command_line_defines(struct tracey_macro_table *table,
             free(name);
             free(value);
             fprintf(stderr, "Error: out of memory while applying -D%s\n", def);
-            return;
+            return false;
         }
         free(name);
     }
+
+    return true;
 }
 
 /* ------------------------------------------------------------------ */

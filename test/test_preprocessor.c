@@ -113,6 +113,50 @@ TEST_CASE(preprocessor_source_define_overrides_command_line)
     tracey_preprocess_result_free(&result);
 }
 
+TEST_CASE(preprocessor_empty_define_argument_is_skipped)
+{
+    const char *defines[] = {""};
+    struct tracey_preprocess_result result =
+        preprocess_with_defines("int a = 1;\n", defines, 1);
+
+    CHECK(result.had_error == false);
+    CHECK(result.content != NULL && strcmp(result.content, "int a = 1;\n") == 0);
+    tracey_preprocess_result_free(&result);
+}
+
+TEST_CASE(preprocessor_equals_only_define_is_skipped)
+{
+    const char *defines[] = {"=x"};
+    struct tracey_preprocess_result result =
+        preprocess_with_defines("int a = 1;\n", defines, 1);
+
+    CHECK(result.had_error == false);
+    CHECK(result.content != NULL && strcmp(result.content, "int a = 1;\n") == 0);
+    tracey_preprocess_result_free(&result);
+}
+
+TEST_CASE(preprocessor_malformed_define_does_not_stop_later_defines)
+{
+    const char *defines[] = {"1BAD=2", "VALUE=7"};
+    struct tracey_preprocess_result result =
+        preprocess_with_defines("int x = VALUE;\n", defines, 2);
+
+    CHECK(result.had_error == false);
+    CHECK(result.content != NULL && strstr(result.content, "int x = 7;") != NULL);
+    tracey_preprocess_result_free(&result);
+}
+
+TEST_CASE(preprocessor_empty_value_expands_to_nothing)
+{
+    const char *defines[] = {"VALUE="};
+    struct tracey_preprocess_result result =
+        preprocess_with_defines("int x = 1;\nVALUE\n", defines, 1);
+
+    CHECK(result.had_error == false);
+    CHECK(result.content != NULL && strcmp(result.content, "int x = 1;\n\n") == 0);
+    tracey_preprocess_result_free(&result);
+}
+
 TEST_MAIN_BEGIN("preprocessor")
     TEST_RUN(preprocessor_define_without_value_defaults_to_one);
     TEST_RUN(preprocessor_define_with_value_is_substituted);
@@ -122,4 +166,8 @@ TEST_MAIN_BEGIN("preprocessor")
     TEST_RUN(preprocessor_malformed_define_is_skipped);
     TEST_RUN(preprocessor_duplicate_define_last_wins);
     TEST_RUN(preprocessor_source_define_overrides_command_line);
+    TEST_RUN(preprocessor_empty_define_argument_is_skipped);
+    TEST_RUN(preprocessor_equals_only_define_is_skipped);
+    TEST_RUN(preprocessor_malformed_define_does_not_stop_later_defines);
+    TEST_RUN(preprocessor_empty_value_expands_to_nothing);
 TEST_MAIN_END
