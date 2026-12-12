@@ -355,7 +355,7 @@ bool tracey_parse_struct_definition(struct tracey_parser *parser)
         if (!tracey_parser_check(parser, TRACEY_TOKEN_IDENTIFIER))
         {
             tracey_parser_error(parser, "Expected struct member name", &parser->current);
-            tracey_parser_synchronize(parser);
+            tracey_parser_recover(parser);
             continue;
         }
         {
@@ -409,7 +409,7 @@ bool tracey_parse_struct_definition(struct tracey_parser *parser)
         }
         tracey_parser_advance(parser);
         if (!tracey_parser_expect(parser, TRACEY_TOKEN_SEMICOLON, "expected ';' after member"))
-            tracey_parser_synchronize(parser);
+            tracey_parser_recover(parser);
     }
 
     if (!tracey_parser_expect(parser, TRACEY_TOKEN_RBRACE, "expected '}'"))

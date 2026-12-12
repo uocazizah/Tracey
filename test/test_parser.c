@@ -43,6 +43,28 @@ static bool parse_source(const char *src)
     return ok;
 }
 
+/*
+ * parse_source_function_count - count functions in a parsed source string.
+ *
+ * Used to check that recovery stops at a statement start instead of
+ * swallowing the rest of a function body.
+ */
+static size_t parse_source_function_count(const char *src)
+{
+    struct tracey_lexer lexer;
+    struct tracey_parser parser;
+    struct tracey_program program;
+    size_t count;
+
+    tracey_lexer_init(&lexer, src, strlen(src));
+    tracey_parser_init(&parser, &lexer);
+    (void)tracey_parser_parse(&parser, &program);
+    count = program.function_count;
+    tracey_program_free(&program);
+    tracey_parser_free(&parser);
+    return count;
+}
+
 TEST_CASE(parser_empty_program)
 {
     CHECK(parse_source(""));
@@ -81,6 +103,28 @@ TEST_CASE(parser_file_scope_if_terminates)
 TEST_CASE(parser_file_scope_while_terminates)
 {
     CHECK_FALSE(parse_source("while (1) { }"));
+}
+
+TEST_CASE(parser_struct_member_statement_terminates)
+{
+    CHECK_FALSE(parse_source("struct S { return; }; int main() { return 0; }"));
+}
+
+TEST_CASE(parser_unterminated_block_terminates)
+{
+    CHECK_FALSE(parse_source("int main() {"));
+}
+
+TEST_CASE(parser_unterminated_struct_terminates)
+{
+    CHECK_FALSE(parse_source("struct S {"));
+}
+
+TEST_CASE(parser_recovers_at_statement_start)
+{
+    const char *src = "int main() { int x = ; for (int i = 0; i < 1; i = i + 1) { } }";
+
+    CHECK(parse_source_function_count(src) == 1);
 }
 
 TEST_CASE(parser_struct_definition_and_member_access)
@@ -124,6 +168,10 @@ TEST_MAIN_BEGIN("parser")
     TEST_RUN(parser_file_scope_return_terminates);
     TEST_RUN(parser_file_scope_if_terminates);
     TEST_RUN(parser_file_scope_while_terminates);
+    TEST_RUN(parser_struct_member_statement_terminates);
+    TEST_RUN(parser_unterminated_block_terminates);
+    TEST_RUN(parser_unterminated_struct_terminates);
+    TEST_RUN(parser_recovers_at_statement_start);
     TEST_RUN(parser_struct_definition_and_member_access);
     TEST_RUN(parser_struct_nested_member_access);
     TEST_RUN(parser_unknown_struct_tag_reported);

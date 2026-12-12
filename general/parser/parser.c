@@ -279,15 +279,28 @@ void tracey_parser_synchronize(struct tracey_parser *parser)
         }
         if (parser->current.type == TRACEY_TOKEN_RBRACE)
             return;
-        if (parser->current.type == TRACEY_TOKEN_KEYWORD_IF ||
+        if (parser->current.type == TRACEY_TOKEN_LBRACE ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_IF ||
             parser->current.type == TRACEY_TOKEN_KEYWORD_WHILE ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_DO ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_FOR ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_SWITCH ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_BREAK ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_CONTINUE ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_GOTO ||
             parser->current.type == TRACEY_TOKEN_KEYWORD_RETURN ||
             parser->current.type == TRACEY_TOKEN_KEYWORD_INT ||
             parser->current.type == TRACEY_TOKEN_KEYWORD_BOOL ||
             parser->current.type == TRACEY_TOKEN_KEYWORD_VOID ||
             parser->current.type == TRACEY_TOKEN_KEYWORD_CHAR ||
             parser->current.type == TRACEY_TOKEN_KEYWORD_FLOAT ||
-            parser->current.type == TRACEY_TOKEN_KEYWORD_DOUBLE)
+            parser->current.type == TRACEY_TOKEN_KEYWORD_DOUBLE ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_LONG ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_SHORT ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_SIGNED ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_UNSIGNED ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_SIZE_T ||
+            parser->current.type == TRACEY_TOKEN_KEYWORD_STRUCT)
             return;
         tracey_parser_advance(parser);
     }
