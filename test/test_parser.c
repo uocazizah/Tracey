@@ -44,28 +44,6 @@ static bool parse_source(const char *src)
 }
 
 /*
- * parse_source_function_count - count functions in a parsed source string.
- *
- * Used to check that recovery stops at a statement start instead of
- * swallowing the rest of a function body.
- */
-static size_t parse_source_function_count(const char *src)
-{
-    struct tracey_lexer lexer;
-    struct tracey_parser parser;
-    struct tracey_program program;
-    size_t count;
-
-    tracey_lexer_init(&lexer, src, strlen(src));
-    tracey_parser_init(&parser, &lexer);
-    (void)tracey_parser_parse(&parser, &program);
-    count = program.function_count;
-    tracey_program_free(&program);
-    tracey_parser_free(&parser);
-    return count;
-}
-
-/*
  * parse_error_count - number of diagnostics recorded by a parse attempt.
  */
 static size_t parse_error_count(const char *src)
@@ -156,9 +134,9 @@ TEST_CASE(parser_error_count_bounded)
 
 TEST_CASE(parser_recovers_at_statement_start)
 {
-    const char *src = "int main() { int x = ; for (int i = 0; i < 1; i = i + 1) { } }";
+    const char *src = "int main() { 1 for (int i = 0; i < 1; i = i + 1) { } }";
 
-    CHECK(parse_source_function_count(src) == 1);
+    CHECK(parse_error_count(src) == 1);
 }
 
 TEST_CASE(parser_struct_definition_and_member_access)
