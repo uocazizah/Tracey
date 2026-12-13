@@ -46,12 +46,14 @@
 **Interfaces:**
 - Consumes: `tracey_parse_type_ex()`, `tracey_parse_int_literal()`, `tracey_parser_expect()`, `tracey_parser_recover()` (all already declared in `general/parser/parser_internal.h`).
 - Produces:
-  - `struct tracey_struct_member` gains `size_t element_count;`
+  - `struct tracey_struct_member` gains `bool is_array;` and `size_t element_count;`
+    (`is_array` distinguishes `int a` from `int a[1]`)
   - new signature:
     ```c
     bool tracey_struct_add_member(struct tracey_struct_def *def, const char *name,
                                   enum tracey_type_kind type, int struct_id,
-                                  size_t element_count, size_t size, size_t alignment);
+                                  bool is_array, size_t element_count,
+                                  size_t size, size_t alignment);
     ```
   - member arrays are laid out as `8*N`/align 8 for scalars and `N*struct_def.size`/nested alignment for structs; `element_count` is 1 for non-arrays.
 
@@ -109,9 +111,10 @@ In `include/tracey/ast.h`, replace the stale layout comment and extend the struc
  *
  * type is the member's element type and struct_id is the nested struct
  * definition when type is TRACEY_TYPE_STRUCT or TRACEY_TYPE_STRUCT_PTR;
- * it is -1 otherwise. element_count is 1 for scalar and pointer members
- * and N for a fixed-size array member. offset is the byte offset from the
- * start of the struct. Scalar array members use the compiler's eight-byte
+ * it is -1 otherwise. is_array is true only for a member declared with an
+ * [N] suffix; element_count is 1 for scalar and pointer members and N for
+ * a fixed-size array member (so int a and int a[1] stay distinguishable).
+ * offset is the byte offset from the start of the struct. Scalar array members use the compiler's eight-byte
  * element-slot model (size 8*N, alignment 8); struct array members use N
  * times the nested definition's size and alignment.
  */
@@ -119,6 +122,7 @@ struct tracey_struct_member
 {
     enum tracey_type_kind type;
     int struct_id;
+    bool is_array;
     size_t element_count;
     char *name;
     size_t offset;
@@ -134,6 +138,7 @@ In `include/tracey/ast.h` and `general/ast/ast_program.c`, change the signature 
 ```c
     def->members[def->member_count].type = type;
     def->members[def->member_count].struct_id = struct_id;
+    def->members[def->member_count].is_array = is_array;
     def->members[def->member_count].element_count = element_count;
 ```
 
@@ -173,6 +178,7 @@ Inside the member loop, after the name token is captured and `msize`/`malign` ar
 
 ```c
             size_t mcount = 1;
+            bool marray = false;
 
             tracey_parser_advance(parser); /* member name */
             if (tracey_parser_check(parser, TRACEY_TOKEN_LBRACKET))
@@ -213,6 +219,7 @@ Inside the member loop, after the name token is captured and `msize`/`malign` ar
                     tracey_parser_recover(parser);
                     continue;
                 }
+                marray = true;
                 mcount = (size_t)count;
                 if (mt == TRACEY_TYPE_STRUCT)
                 {
@@ -233,7 +240,7 @@ Inside the member loop, after the name token is captured and `msize`/`malign` ar
             }
 ```
 
-Remove the existing unconditional `tracey_parser_advance(parser);` at the old line 410 (the advance now happens before the suffix). `SIZE_MAX` requires `<stdint.h>`; add the include at the top of `parser_types.c` if it is not already present. Pass `mcount` as the new `element_count` argument to `tracey_struct_add_member()`.
+Remove the existing unconditional `tracey_parser_advance(parser);` at the old line 410 (the advance now happens before the suffix). `SIZE_MAX` requires `<stdint.h>`; add the include at the top of `parser_types.c` if it is not already present. Pass `marray` and `mcount` as the new `is_array` and `element_count` arguments to `tracey_struct_add_member()`.
 
 - [ ] **Step 6: Run the parser test to verify it passes**
 
@@ -375,7 +382,7 @@ Declare it in `general/semantic/semantic_internal.h` next to `tracey_is_pointer`
 In `general/semantic/semantic_expr.c`, `TRACEY_EXPR_MEMBER` currently ends with `return m->type;`. Change it to:
 
 ```c
-            if (m->element_count > 1)
+            if (m->is_array)
                 return tracey_semantic_decay_array_type(m->type);
             return m->type;
 ```
@@ -391,7 +398,7 @@ In both assignment paths of `TRACEY_EXPR_BINARY` (plain `TRACEY_BINARY_ASSIGN` a
                     const struct tracey_struct_member *am =
                         tracey_semantic_member(sa, msid, lhs->as.member_expr.field);
 
-                    if (am != NULL && am->element_count > 1)
+                    if (am != NULL && am->is_array)
                     {
                         tracey_semantic_error(sa, "Cannot assign to an array member", lhs->loc);
                         (void)tracey_semantic_check_expr(sa, e->as.binary_expr.right, fn);
@@ -523,7 +530,7 @@ In `general/codegen/codegen_helpers.c`, replace the `TRACEY_EXPR_MEMBER` case of
 
             if (m == NULL)
                 return TRACEY_TYPE_INT;
-            if (m->element_count > 1)
+            if (m->is_array)
                 return cg_decay_array_type(m->type);
             return m->type;
         }
@@ -532,7 +539,7 @@ In `general/codegen/codegen_helpers.c`, replace the `TRACEY_EXPR_MEMBER` case of
 In `general/codegen/codegen_expr.c`, `cg_gen_expr()` `TRACEY_EXPR_MEMBER` (around line 846), return the address instead of a load when the member is an array:
 
 ```c
-            if (m != NULL && m->element_count > 1)
+            if (m != NULL && m->is_array)
             {
                 cg_gen_addr(ctx, e);
                 return;
@@ -731,7 +738,7 @@ static bool cg_member_array_size(struct tracey_codegen_ctx *ctx,
         return false;
     base_sid = cg_infer_struct_id(ctx, e->as.member_expr.base);
     m = cg_member(ctx, base_sid, e->as.member_expr.field);
-    if (m == NULL || m->element_count <= 1)
+    if (m == NULL || !m->is_array)
         return false;
     if (m->type == TRACEY_TYPE_STRUCT)
     {
@@ -797,5 +804,5 @@ git commit -m "feat: support sizeof and struct-array members"
 - **Spec coverage:** `element_count` (Task 1 Step 3), parser `[N]` (Task 1 Step 5), 8-byte scalar array layout (Task 1 Step 5), semantic decay/index (Task 2), codegen offset/index stride (Task 3), comments and docs (Tasks 1, 2, 4). Spec tests map to: `int vals[3]` → case_81; `char name[8]` → case_82; pointer member → case_85; nested struct with array → case_86; struct array member → case_84.
 - **Review Focus coverage:** zero count (Task 1 test), missing size (Task 1 test), pointer elements (Task 1 test), overflow (Task 1 test), whole-array assignment (Task 2 test), char byte semantics (Task 3 case_82), existing diagnostics (Task 1 Step 8).
 - **Type consistency:** `element_count` is `size_t` in the AST and passed as `size_t` to `add_member`; `cg_decay_array_type` and `tracey_semantic_decay_array_type` share the same mapping names; `cg_member_array_size` uses the AST field added in Task 1.
-- **Rulings recorded:** array-of-pointer members are rejected (out of scope: the spec allows "an array or a pointer", not both); struct array members use `N * nested size` mirroring local struct arrays; whole-array-element struct assignment is not extended (pre-existing limitation, not tested).
+- **Rulings recorded:** array-of-pointer members are rejected (out of scope: the spec allows "an array or a pointer", not both); `is_array` is stored explicitly so `int a` and `int a[1]` stay distinguishable; struct array members use `N * nested size` mirroring local struct arrays; whole-array-element struct assignment is not extended (pre-existing limitation, not tested).
 - **Proportion:** four tasks; code blocks are limited to the parser control flow and the two non-obvious codegen fixes.
