@@ -1,0 +1,10 @@
+// case_80.trc: bare -D NAME defines NAME as 1
+// expect_exit: 0
+// expect_stdout: 1
+// compile_flags: -D VALUE
+
+int main()
+{
+    print(VALUE);
+    return 0;
+}

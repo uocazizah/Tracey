@@ -40,4 +40,4 @@ Assembly text using GNU assembler syntax (`.text`, `.globl`, labels). The compil
 - Struct member access loads and stores eight bytes per member regardless of the declared member type, mirroring the eight-byte member layout.
 - `switch` cases do not fall through; each case body branches to the end of the switch.
 - `scanf`/`scanfs` honour only the first `%d` or `%s` conversion.
-- `-g`, `-Werror`, `-O`, and `-D` are accepted on the command line but are not yet acted on by the compiler.
+- `-g`, `-Werror`, and `-O` are accepted on the command line but are not yet acted on by the compiler.

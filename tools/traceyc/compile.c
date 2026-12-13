@@ -54,6 +54,8 @@ bool tracey_compile_inputs(const struct tracey_args *args, struct tracey_source 
         opts.color = args->color;
     opts.include_paths = include_paths;
     opts.include_path_count = include_count;
+    opts.defines = (const char *const *)args->defines;
+    opts.define_count = args->define_count;
     opts.disabled_flags = (const char *const *)args->disabled_flags;
     opts.disabled_flag_count = args->disabled_flag_count;
     opts.error_flags = (const char *const *)args->error_flags;

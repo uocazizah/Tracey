@@ -63,7 +63,11 @@ All inputs are compiled, and their assembly is concatenated before linking.
 ./build/traceyc test.trc -I include -D NAME=value -o test
 ```
 
-`-I` adds a search directory for `#include`. `-D` is accepted on the command line but is not yet applied to the preprocessor; define macros in source with `#define` instead.
+`-I` adds a search directory for `#include`. `-D NAME` defines `NAME` as `1`
+and `-D NAME=value` defines it as `value`, both before the source is read.
+Command-line definitions seed the macro table directly, so they do not shift
+diagnostic line numbers. A source `#define` for the same name overrides the
+command-line value.
 
 ## Standard I/O
 

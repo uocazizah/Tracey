@@ -1,0 +1,9 @@
+// case_79.trc: -D does not shift diagnostic line numbers
+// expect_stderr: case_79.trc:9:1
+// compile_flags: -D VALUE=42
+
+int main()
+{
+    return 0;
+}
+return 0;

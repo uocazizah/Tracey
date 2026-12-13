@@ -4,6 +4,8 @@ Date: 2026-12-12
 Status: approved 2026-12-12
 Implementation plan (Phase 0):
 `docs/superpowers/plans/2026-12-12-parser-robustness.md`
+Implementation plan (Phase 1):
+`docs/superpowers/plans/2026-12-12-command-line-defines.md`
 
 ## Intent and why
 

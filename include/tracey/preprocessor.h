@@ -19,6 +19,8 @@ struct tracey_preprocessor_config
     const char *const *include_paths;
     size_t include_path_count;
     const char *base_dir;
+    const char *const *defines;
+    size_t define_count;
 };
 
 /*

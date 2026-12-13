@@ -10,6 +10,8 @@ bool tracey_pipeline_preprocess(struct tracey_pipeline_file_ctx *ctx)
     ctx->base_dir = tracey_pipeline_dirname_dup(ctx->path != NULL ? ctx->path : "");
     ctx->pre_config.include_paths = ctx->pipeline->opts.include_paths;
     ctx->pre_config.include_path_count = ctx->pipeline->opts.include_path_count;
+    ctx->pre_config.defines = ctx->pipeline->opts.defines;
+    ctx->pre_config.define_count = ctx->pipeline->opts.define_count;
     ctx->pre_config.base_dir = ctx->base_dir;
 
     if (ctx->verbose)

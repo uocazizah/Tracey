@@ -56,6 +56,9 @@ void tracey_macro_undef(struct tracey_macro_table *table, const char *name);
 bool tracey_macro_define(struct tracey_macro_table *table, const char *name,
                         char *replacement, char **params, size_t param_count,
                         bool function_like, bool variadic);
+bool tracey_apply_command_line_defines(struct tracey_macro_table *table,
+                                       const char *const *defines,
+                                       size_t define_count);
 
 /* Conditional inclusion stack. */
 void tracey_if_stack_init(struct tracey_if_stack *stack);

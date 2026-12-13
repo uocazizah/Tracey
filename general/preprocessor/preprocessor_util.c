@@ -102,6 +102,84 @@ bool tracey_macro_define(struct tracey_macro_table *table, const char *name,
 }
 
 /* ------------------------------------------------------------------ */
+/* Command-line defines                                               */
+/* ------------------------------------------------------------------ */
+
+/*
+ * tracey_apply_command_line_defines - seed the macro table from -D.
+ *
+ * Each entry is NAME or NAME=value. NAME alone is defined as 1, matching
+ * GCC. The value is the text after the first '=', verbatim, and may be
+ * empty. Malformed names are reported as warnings and skipped.
+ */
+bool tracey_apply_command_line_defines(struct tracey_macro_table *table,
+                                       const char *const *defines,
+                                       size_t define_count)
+{
+    size_t i;
+
+    if (table == NULL || defines == NULL)
+        return true;
+
+    for (i = 0; i < define_count; i++)
+    {
+        const char *def = defines[i];
+        const char *eq;
+        size_t name_len;
+        size_t j;
+        char *name;
+        char *value;
+
+        if (def == NULL)
+            continue;
+
+        /* Command-line defines are NUL-terminated strings from argv. */
+        eq = strchr(def, '=');
+        if (eq != NULL)
+            name_len = (size_t)(eq - def);
+        else
+            name_len = strlen(def); /* flawfinder: ignore */
+
+        if (name_len == 0 || !tracey_is_id_start(def[0]))
+        {
+            fprintf(stderr, "warning: ignoring malformed macro definition '%s'\n", def);
+            continue;
+        }
+        for (j = 1; j < name_len; j++)
+        {
+            if (!tracey_is_id_cont(def[j]))
+                break;
+        }
+        if (j != name_len)
+        {
+            fprintf(stderr, "warning: ignoring malformed macro definition '%s'\n", def);
+            continue;
+        }
+
+        name = tracey_strdup_range(def, name_len);
+        value = strdup(eq != NULL ? eq + 1 : "1");
+        if (name == NULL || value == NULL)
+        {
+            free(name);
+            free(value);
+            fprintf(stderr, "Error: out of memory while applying -D%s\n", def);
+            return false;
+        }
+
+        if (!tracey_macro_define(table, name, value, NULL, 0, false, false))
+        {
+            free(name);
+            free(value);
+            fprintf(stderr, "Error: out of memory while applying -D%s\n", def);
+            return false;
+        }
+        free(name);
+    }
+
+    return true;
+}
+
+/* ------------------------------------------------------------------ */
 /* Conditional inclusion stack                                        */
 /* ------------------------------------------------------------------ */
 

@@ -15,7 +15,8 @@ extern "C" {
  * Options controlling one compiler pipeline instance.
  *
  * include_paths is a borrowed array of NUL-terminated directories and is
- * not copied; it must outlive the pipeline.
+ * not copied; it must outlive the pipeline. defines is likewise a borrowed
+ * array of "NAME" or "NAME=value" strings and must outlive the pipeline.
  */
 struct tracey_compile_options
 {
@@ -26,6 +27,8 @@ struct tracey_compile_options
     bool color;
     const char *const *include_paths;
     size_t include_path_count;
+    const char *const *defines;
+    size_t define_count;
 
     const char *const *disabled_flags;
     size_t disabled_flag_count;
