@@ -802,7 +802,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                 }
 
                 if (_buf_size + _asz > 0)
-                    cg_emitf(ctx, "sub sp, sp, #%zu", _buf_size + _asz);
+                    cg_emit_adjust_sp(ctx, "sub", _buf_size + _asz);
 
                 for (i = 0; i < _n; i++)
                 {
@@ -819,7 +819,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
 
                 if (_ret_struct)
                 {
-                    cg_emitf(ctx, "add x8, sp, #%zu", _buf_size);
+                    cg_emit_sp_plus(ctx, "x8", _buf_size);
                 }
 
                 if (_n > 8)
@@ -846,7 +846,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                 {
                     size_t _add = (_ret_struct ? _buf_size : _buf_size + _asz) - (_n > 8 ? 64 : 0);
                     if (_add > 0)
-                        cg_emitf(ctx, "add sp, sp, #%zu", _add);
+                        cg_emit_adjust_sp(ctx, "add", _add);
                 }
                 if (_ret_struct)
                     cg_emit(ctx, "mov x0, sp");

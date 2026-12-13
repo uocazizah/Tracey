@@ -774,6 +774,45 @@ void cg_emit_local_store(struct tracey_codegen_ctx *ctx, const char *mnemonic, c
 
 
 /*
+ * cg_emit_adjust_sp - move the stack pointer by an arbitrary amount.
+ *
+ * The register form of add/sub cannot name the stack pointer, so amounts
+ * above the 12-bit immediate range are applied as several immediate
+ * adjustments. mnemonic is either "add" or "sub".
+ */
+void cg_emit_adjust_sp(struct tracey_codegen_ctx *ctx, const char *mnemonic, size_t amount)
+{
+    while (amount > 0)
+    {
+        size_t chunk = amount > 4095 ? 4095 : amount;
+
+        cg_emitf(ctx, "%s sp, sp, #%zu", mnemonic, chunk);
+        amount -= chunk;
+    }
+}
+
+
+/*
+ * cg_emit_sp_plus - compute sp + amount into an arbitrary register.
+ */
+void cg_emit_sp_plus(struct tracey_codegen_ctx *ctx, const char *reg, size_t amount)
+{
+    size_t remaining;
+
+    /* MOV of SP is the immediate ADD form, which does allow the stack
+     * pointer; the register form below then only names ordinary registers. */
+    cg_emitf(ctx, "mov %s, sp", reg);
+    for (remaining = amount; remaining > 0;)
+    {
+        size_t chunk = remaining > 4095 ? 4095 : remaining;
+
+        cg_emitf(ctx, "add %s, %s, #%zu", reg, reg, chunk);
+        remaining -= chunk;
+    }
+}
+
+
+/*
  * cg_type_size - return the byte size of a type for sizeof.
  */
 size_t cg_type_size(struct tracey_codegen_ctx *ctx, enum tracey_type_kind type, int struct_id)

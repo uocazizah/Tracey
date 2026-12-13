@@ -91,6 +91,8 @@ void cg_emit_local_load(struct tracey_codegen_ctx *ctx, const char *mnemonic, co
                         int off);
 void cg_emit_local_store(struct tracey_codegen_ctx *ctx, const char *mnemonic, const char *reg,
                          int off);
+void cg_emit_adjust_sp(struct tracey_codegen_ctx *ctx, const char *mnemonic, size_t amount);
+void cg_emit_sp_plus(struct tracey_codegen_ctx *ctx, const char *reg, size_t amount);
 void cg_gen_printf(struct tracey_codegen_ctx *ctx, const struct tracey_call_expr *call);
 void cg_gen_addr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e);
 size_t cg_type_size(struct tracey_codegen_ctx *ctx, enum tracey_type_kind type, int struct_id);
