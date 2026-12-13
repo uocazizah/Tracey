@@ -21,8 +21,8 @@ regardless of the host the compiler runs on.
   left in `x0`.
 - `if`/`while`/`do`/`for` are lowered with labels and conditional branches.
 - `switch` is lowered to a chain of comparisons against each case value.
-  Each case body is independent and branches to the end of the switch after
-  it runs, so there is no fall-through.
+  Case bodies fall through into the following case unless a `break` exits
+  the switch.
 - Prefix and postfix `++`/`--` load the operand, adjust it, store it back,
   and leave the new value (prefix) or the old value (postfix) in `x0`.
 - Shifts are lowered to `lsl` (left) and `lsr` (right) with the amount in a
@@ -48,10 +48,24 @@ regardless of the host the compiler runs on.
 Assembly text using GNU assembler syntax (`.text`, `.globl`, labels). The
 compiler emits `.loc` line directives for basic debug information.
 
+## Optimization
+
+The code generator accepts `-O0` through `-O3`. The optimization level is
+plumbed from the command line through the pipeline into the codegen context.
+
+- `-O0`: no optimization.
+- `-O1` and above: constant folding of integer-only expressions
+  (arithmetic, comparisons, logical/bitwise operators, shifts, unary
+  operators, and `sizeof`). Non-constant or side-effecting expressions are
+  emitted normally.
+- `-O2` and above: dead-branch elimination for `if` statements whose
+  condition folds to a constant. The untaken branch is not emitted.
+
+`-O3` is accepted but currently behaves like `-O2`.
+
 ## Limitations
 
 - Only AArch64 is implemented.
-- No optimization is performed.
 - Calls with more than 8 arguments are supported via the AArch64
   stack-argument ABI (arguments beyond x7 are passed on the stack).
 - `sizeof` reports the real size of scalars, pointers, arrays, and structs.
@@ -60,8 +74,9 @@ compiler emits `.loc` line directives for basic debug information.
 - Struct member loads and stores are width-aware by declared type; they are
   not fixed at eight bytes. Array members are addressed with the element
   stride of the array base.
-- `switch` cases do not fall through; each case body branches to the end of
-  the switch.
+- `switch` bodies compile to sequential code with natural fall-through;
+  there is no jump table.
 - `scanf`/`scanfs` honour only the first `%d` or `%s` conversion.
-- `-g`, `-Werror`, and `-O` are accepted on the command line but are not yet
-  acted on by the compiler.
+- `-Werror` promotes warnings to errors. `-g` is accepted but adds no
+  debug information beyond the `.loc` line directives that are always
+  emitted.
