@@ -15,14 +15,14 @@ static void cg_emit_member_store(struct tracey_codegen_ctx *ctx, int base, size_
     int address = base + (int)off;
 
     if (type == TRACEY_TYPE_CHAR || type == TRACEY_TYPE_BOOL)
-        cg_emitf(ctx, "strb w0, [x29, #%d]", address);
+        cg_emit_local_store(ctx, "strb", "w0", address);
     else if (type == TRACEY_TYPE_SHORT || type == TRACEY_TYPE_UNSIGNED_SHORT)
-        cg_emitf(ctx, "strh w0, [x29, #%d]", address);
+        cg_emit_local_store(ctx, "strh", "w0", address);
     else if (type == TRACEY_TYPE_INT || type == TRACEY_TYPE_UNSIGNED_INT ||
              type == TRACEY_TYPE_FLOAT)
-        cg_emitf(ctx, "str w0, [x29, #%d]", address);
+        cg_emit_local_store(ctx, "str", "w0", address);
     else
-        cg_emitf(ctx, "str x0, [x29, #%d]", address);
+        cg_emit_local_store(ctx, "str", "x0", address);
 }
 
 void cg_gen_stmt(struct tracey_codegen_ctx *ctx, const struct tracey_stmt *s, const char *fn_name)
@@ -88,13 +88,10 @@ void cg_gen_stmt(struct tracey_codegen_ctx *ctx, const struct tracey_stmt *s, co
                     cg_gen_expr(ctx, s->as.var_decl_stmt.init);
                     cg_emit(ctx, "sub sp, sp, #16");
                     cg_emit(ctx, "str x0, [sp]");
-                    if (o < 0)
-                        cg_emitf(ctx, "sub x1, x29, #%d", -o);
-                    else
-                        cg_emitf(ctx, "add x1, x29, #%d", o);
+                    cg_emit_local_addr(ctx, "x1", o);
                     cg_emit(ctx, "ldr x0, [sp]");
                     cg_emit(ctx, "add sp, sp, #16");
-                    cg_emitf(ctx, "mov x2, #%zu", sz);
+                    cg_emit_load_imm_reg(ctx, "x2", (uint64_t)sz);
                     {
                         char *loop = cg_new_label(ctx, ".Lcopyloopv");
                         char *done = cg_new_label(ctx, ".Lcopydonev");
@@ -115,7 +112,7 @@ void cg_gen_stmt(struct tracey_codegen_ctx *ctx, const struct tracey_stmt *s, co
                 else
                 {
                     cg_gen_expr(ctx, s->as.var_decl_stmt.init);
-                    cg_emitf(ctx, "str x0, [x29, #%d]", o);
+                    cg_emit_local_store(ctx, "str", "x0", o);
                 }
             }
             return;
@@ -298,7 +295,7 @@ void cg_gen_stmt(struct tracey_codegen_ctx *ctx, const struct tracey_stmt *s, co
             for (_ci = 0; _ci < ncase; _ci++)
             {
                 cg_emit(ctx, "ldr x0, [sp]");
-                cg_emitf(ctx, "mov x1, #%ld", s->as.switch_stmt.cases[_ci].value);
+                cg_emit_load_imm_reg(ctx, "x1", (uint64_t)s->as.switch_stmt.cases[_ci].value);
                 cg_emit(ctx, "cmp x0, x1");
                 cg_emitf(ctx, "b.eq %s", bodyL[_ci]);
             }
@@ -530,10 +527,10 @@ void cg_gen_stmt(struct tracey_codegen_ctx *ctx, const struct tracey_stmt *s, co
                     /* x0 = source address; copy into *(__ret). */
                     cg_emit(ctx, "sub sp, sp, #16");
                     cg_emit(ctx, "str x0, [sp]");
-                    cg_emitf(ctx, "ldr x1, [x29, #%d]", cg_local_offset(ctx, "__ret"));
+                    cg_emit_local_load(ctx, "ldr", "x1", cg_local_offset(ctx, "__ret"));
                     cg_emit(ctx, "ldr x0, [sp]");
                     cg_emit(ctx, "add sp, sp, #16");
-                    cg_emitf(ctx, "mov x2, #%zu", _sz);
+                    cg_emit_load_imm_reg(ctx, "x2", (uint64_t)_sz);
                     {
                         char *loop = cg_new_label(ctx, ".Lretcopyloop");
                         char *done = cg_new_label(ctx, ".Lretcopydone");

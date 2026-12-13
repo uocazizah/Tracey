@@ -651,18 +651,125 @@ void cg_collect_vars_stmt(const struct tracey_stmt *s, struct tracey_codegen_ctx
 
 
 /*
- * cg_emit_load_immediate - load a full 64-bit immediate into x0.
+ * cg_emit_load_imm_reg - load a full 64-bit immediate into a register.
  *
- * AArch64 "mov x0, #imm" only accepts a 16-bit immediate, so the value is
+ * AArch64 "mov reg, #imm" only accepts a 16-bit immediate, so the value is
  * built with movz/movk. Negative integers are loaded through their
  * two's-complement bit pattern.
  */
+void cg_emit_load_imm_reg(struct tracey_codegen_ctx *ctx, const char *reg, uint64_t bits)
+{
+    cg_emitf(ctx, "mov %s, #%llu", reg, (unsigned long long)(bits & 0xFFFFULL));
+    cg_emitf(ctx, "movk %s, #%llu, lsl #16", reg,
+             (unsigned long long)((bits >> 16) & 0xFFFFULL));
+    cg_emitf(ctx, "movk %s, #%llu, lsl #32", reg,
+             (unsigned long long)((bits >> 32) & 0xFFFFULL));
+    cg_emitf(ctx, "movk %s, #%llu, lsl #48", reg,
+             (unsigned long long)((bits >> 48) & 0xFFFFULL));
+}
+
+
+/*
+ * cg_emit_load_immediate - load a full 64-bit immediate into x0.
+ */
 void cg_emit_load_immediate(struct tracey_codegen_ctx *ctx, uint64_t bits)
 {
-    cg_emitf(ctx, "mov x0, #%llu", (unsigned long long)(bits & 0xFFFFULL));
-    cg_emitf(ctx, "movk x0, #%llu, lsl #16", (unsigned long long)((bits >> 16) & 0xFFFFULL));
-    cg_emitf(ctx, "movk x0, #%llu, lsl #32", (unsigned long long)((bits >> 32) & 0xFFFFULL));
-    cg_emitf(ctx, "movk x0, #%llu, lsl #48", (unsigned long long)((bits >> 48) & 0xFFFFULL));
+    cg_emit_load_imm_reg(ctx, "x0", bits);
+}
+
+
+/*
+ * cg_emit_add_imm - add a non-negative constant to a register.
+ *
+ * The immediate form of ADD only encodes 12 bits. Larger constants are
+ * materialized into the scratch register x16 and added with the register
+ * form so that a large member offset is never truncated.
+ */
+void cg_emit_add_imm(struct tracey_codegen_ctx *ctx, const char *reg, uint64_t imm)
+{
+    if (imm <= 4095)
+    {
+        cg_emitf(ctx, "add %s, %s, #%llu", reg, reg, (unsigned long long)imm);
+        return;
+    }
+    cg_emit_load_imm_reg(ctx, "x16", imm);
+    cg_emitf(ctx, "add %s, %s, x16", reg, reg);
+}
+
+
+/*
+ * cg_emit_local_addr - compute the address x29 + off into reg.
+ *
+ * Frame offsets can be negative and larger than the 12-bit unsigned
+ * immediate of SUB/ADD. Values outside that range are materialized into the
+ * scratch register x16 and applied with the register form.
+ */
+void cg_emit_local_addr(struct tracey_codegen_ctx *ctx, const char *reg, int off)
+{
+    if (off < 0)
+    {
+        uint64_t magnitude = (uint64_t)(-(int64_t)off);
+
+        if (magnitude <= 4095)
+        {
+            cg_emitf(ctx, "sub %s, x29, #%llu", reg, (unsigned long long)magnitude);
+            return;
+        }
+        cg_emit_load_imm_reg(ctx, "x16", magnitude);
+        cg_emitf(ctx, "sub %s, x29, x16", reg);
+        return;
+    }
+    if ((uint64_t)off <= 4095)
+    {
+        cg_emitf(ctx, "add %s, x29, #%d", reg, off);
+        return;
+    }
+    cg_emit_load_imm_reg(ctx, "x16", (uint64_t)off);
+    cg_emitf(ctx, "add %s, x29, x16", reg);
+}
+
+
+/*
+ * cg_local_imm9_fits - true when off fits the signed 9-bit load/store field.
+ */
+static bool cg_local_imm9_fits(int off)
+{
+    return off >= -256 && off <= 255;
+}
+
+
+/*
+ * cg_emit_local_load - load from [x29, #off] with an arbitrary offset.
+ *
+ * When the displacement does not fit the 9-bit signed field the address is
+ * first computed into x16 and the load uses that register.
+ */
+void cg_emit_local_load(struct tracey_codegen_ctx *ctx, const char *mnemonic, const char *reg,
+                        int off)
+{
+    if (cg_local_imm9_fits(off))
+    {
+        cg_emitf(ctx, "%s %s, [x29, #%d]", mnemonic, reg, off);
+        return;
+    }
+    cg_emit_local_addr(ctx, "x16", off);
+    cg_emitf(ctx, "%s %s, [x16]", mnemonic, reg);
+}
+
+
+/*
+ * cg_emit_local_store - store to [x29, #off] with an arbitrary offset.
+ */
+void cg_emit_local_store(struct tracey_codegen_ctx *ctx, const char *mnemonic, const char *reg,
+                         int off)
+{
+    if (cg_local_imm9_fits(off))
+    {
+        cg_emitf(ctx, "%s %s, [x29, #%d]", mnemonic, reg, off);
+        return;
+    }
+    cg_emit_local_addr(ctx, "x16", off);
+    cg_emitf(ctx, "%s %s, [x16]", mnemonic, reg);
 }
 
 

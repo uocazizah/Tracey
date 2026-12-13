@@ -142,13 +142,10 @@ void cg_gen_addr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
 
             if (idx >= 0 && ctx->locals[idx].type == TRACEY_TYPE_STRUCT_PTR)
             {
-                cg_emitf(ctx, "ldr x0, [x29, #%d]", o);
+                cg_emit_local_load(ctx, "ldr", "x0", o);
                 return;
             }
-            if (o < 0)
-                cg_emitf(ctx, "sub x0, x29, #%d", -o);
-            else
-                cg_emitf(ctx, "add x0, x29, #%d", o);
+            cg_emit_local_addr(ctx, "x0", o);
             return;
         }
         case TRACEY_EXPR_MEMBER:
@@ -160,7 +157,7 @@ void cg_gen_addr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
 
             cg_gen_addr(ctx, e->as.member_expr.base);
             if (off != 0)
-                cg_emitf(ctx, "add x0, x0, #%zu", off);
+                cg_emit_add_imm(ctx, "x0", off);
             return;
         }
         case TRACEY_EXPR_INDEX:
@@ -197,7 +194,7 @@ void cg_gen_addr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
             cg_emit(ctx, "mov x1, x0");
             cg_emit(ctx, "ldr x0, [sp]");
             cg_emit(ctx, "add sp, sp, #16");
-            cg_emitf(ctx, "mov x2, #%d", stride);
+            cg_emit_load_imm_reg(ctx, "x2", (uint64_t)stride);
             cg_emit(ctx, "mul x3, x1, x2");
             cg_emit(ctx, "add x0, x0, x3");
             return;
@@ -442,16 +439,9 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
             }
 
             if (is_array)
-            {
-                if (o < 0)
-                    cg_emitf(ctx, "sub x0, x29, #%d", -o);
-                else
-                    cg_emitf(ctx, "add x0, x29, #%d", o);
-            }
+                cg_emit_local_addr(ctx, "x0", o);
             else
-            {
-                cg_emitf(ctx, "ldr x0, [x29, #%d]", o);
-            }
+                cg_emit_local_load(ctx, "ldr", "x0", o);
             return;
         }
         case TRACEY_EXPR_INDEX:
@@ -468,7 +458,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
             cg_emit(ctx, "mov x1, x0");
             cg_emit(ctx, "ldr x0, [sp]");
             cg_emit(ctx, "add sp, sp, #16");
-            cg_emitf(ctx, "mov x2, #%d", stride);
+            cg_emit_load_imm_reg(ctx, "x2", (uint64_t)stride);
             cg_emit(ctx, "mul x3, x1, x2");
             cg_emit(ctx, "add x0, x0, x3");
             if (bt == TRACEY_TYPE_CHAR_PTR)
@@ -483,10 +473,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
             {
                 int o = cg_local_offset(ctx, e->as.addr_expr.operand->as.ident_expr.name);
 
-                if (o < 0)
-                    cg_emitf(ctx, "sub x0, x29, #%d", -o);
-                else
-                    cg_emitf(ctx, "add x0, x29, #%d", o);
+                cg_emit_local_addr(ctx, "x0", o);
                 return;
             }
             if (e->as.addr_expr.operand->kind == TRACEY_EXPR_MEMBER ||
@@ -572,7 +559,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                 {
                     int o = cg_local_offset(ctx, op->as.ident_expr.name);
                     /* load old */
-                    cg_emitf(ctx, "ldr x1, [x29, #%d]", o);
+                    cg_emit_local_load(ctx, "ldr", "x1", o);
                     cg_emit(ctx, "str x1, [sp]"); /* save old on temp stack */
                     /* compute new */
                     cg_emit(ctx, "mov x0, x1");
@@ -581,7 +568,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                     else
                         cg_emit(ctx, "sub x0, x0, #1");
                     /* store new */
-                    cg_emitf(ctx, "str x0, [x29, #%d]", o);
+                    cg_emit_local_store(ctx, "str", "x0", o);
                     if (is_post)
                         cg_emit(ctx, "ldr x0, [sp]"); /* old value */
                     /* cleanup (no sp change needed) */
@@ -610,7 +597,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                         cg_emit(ctx, "mov x1, x0");
                         cg_emit(ctx, "ldr x0, [sp]");
                         cg_emit(ctx, "add sp, sp, #16");
-                        cg_emitf(ctx, "mov x2, #%d", stride);
+                        cg_emit_load_imm_reg(ctx, "x2", (uint64_t)stride);
                         cg_emit(ctx, "mul x1, x1, x2");
                         cg_emit(ctx, "add x0, x0, x1");
                     }
@@ -847,7 +834,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                     {
                         int _o = cg_local_offset(ctx, callee);
 
-                        cg_emitf(ctx, "ldr x9, [x29, #%d]", _o);
+                        cg_emit_local_load(ctx, "ldr", "x9", _o);
                         cg_emit(ctx, "blr x9");
                     }
                     else
@@ -933,13 +920,10 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                         cg_gen_expr(ctx, e->as.binary_expr.right);
                         cg_emit(ctx, "sub sp, sp, #16");
                         cg_emit(ctx, "str x0, [sp]");
-                        if (o < 0)
-                            cg_emitf(ctx, "sub x1, x29, #%d", -o);
-                        else
-                            cg_emitf(ctx, "add x1, x29, #%d", o);
+                        cg_emit_local_addr(ctx, "x1", o);
                         cg_emit(ctx, "ldr x0, [sp]");
                         cg_emit(ctx, "add sp, sp, #16");
-                        cg_emitf(ctx, "mov x2, #%zu", sz);
+                        cg_emit_load_imm_reg(ctx, "x2", (uint64_t)sz);
                         {
                             char *loop = cg_new_label(ctx, ".Lcopyloop");
                             char *done = cg_new_label(ctx, ".Lcopydone");
@@ -960,7 +944,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                     }
 
                     cg_gen_expr(ctx, e->as.binary_expr.right);
-                    cg_emitf(ctx, "str x0, [x29, #%d]", o);
+                    cg_emit_local_store(ctx, "str", "x0", o);
                     return;
                 }
                 if (e->as.binary_expr.left->kind == TRACEY_EXPR_INDEX)
@@ -990,7 +974,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                     cg_emit(ctx, "mov x1, x0");
                     cg_emit(ctx, "ldr x0, [sp]");
                     cg_emit(ctx, "add sp, sp, #16");
-                    cg_emitf(ctx, "mov x2, #%d", stride);
+                    cg_emit_load_imm_reg(ctx, "x2", (uint64_t)stride);
                     cg_emit(ctx, "mul x3, x1, x2");
                     cg_emit(ctx, "add x0, x0, x3");
                     cg_emit(ctx, "sub sp, sp, #16");
@@ -1144,7 +1128,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                 if (e->as.binary_expr.left->kind == TRACEY_EXPR_IDENT)
                 {
                     int o = cg_local_offset(ctx, e->as.binary_expr.left->as.ident_expr.name);
-                    cg_emitf(ctx, "ldr x0, [x29, #%d]", o);
+                    cg_emit_local_load(ctx, "ldr", "x0", o);
                     cg_emit(ctx, "sub sp, sp, #16");
                     cg_emit(ctx, "str x0, [sp]");
                     cg_gen_expr(ctx, e->as.binary_expr.right);
@@ -1207,7 +1191,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                         default:
                             break;
                     }
-                    cg_emitf(ctx, "str x0, [x29, #%d]", o);
+                    cg_emit_local_store(ctx, "str", "x0", o);
                     return;
                 }
                 return;

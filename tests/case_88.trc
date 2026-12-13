@@ -1,0 +1,20 @@
+// case_88.trc: large member array offsets
+// expect_exit: 0
+// expect_stdout: 1234
+
+struct Big
+{
+    int a[600];
+    int b;
+};
+
+int main()
+{
+    struct Big s;
+
+    s.a[0] = 1;
+    s.a[599] = 1000;
+    s.b = 233;
+    print(s.a[0] + s.a[599] + s.b);
+    return 0;
+}
