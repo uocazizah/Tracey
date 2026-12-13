@@ -9,6 +9,78 @@ void tracey_codegen_init(struct tracey_code_generator *cg, enum tracey_target_ar
 }
 
 /*
+ * emit_load_imm_reg - materialize a 64-bit constant into a register.
+ *
+ * The prologue is written directly to the output file rather than through
+ * the expression emitter, so it needs its own movz/movk sequence.
+ */
+static void emit_load_imm_reg(FILE *out, const char *reg, uint64_t bits)
+{
+    fprintf(out, "    mov %s, #%llu\n", reg, (unsigned long long)(bits & 0xFFFFULL));
+    fprintf(out, "    movk %s, #%llu, lsl #16\n", reg,
+            (unsigned long long)((bits >> 16) & 0xFFFFULL));
+    fprintf(out, "    movk %s, #%llu, lsl #32\n", reg,
+            (unsigned long long)((bits >> 32) & 0xFFFFULL));
+    fprintf(out, "    movk %s, #%llu, lsl #48\n", reg,
+            (unsigned long long)((bits >> 48) & 0xFFFFULL));
+}
+
+/*
+ * emit_local_addr - compute x29 + off into a register.
+ */
+static void emit_local_addr(FILE *out, const char *reg, int off)
+{
+    if (off < 0)
+    {
+        uint64_t magnitude = (uint64_t)(-(int64_t)off);
+
+        if (magnitude <= 4095)
+        {
+            fprintf(out, "    sub %s, x29, #%llu\n", reg, (unsigned long long)magnitude);
+            return;
+        }
+        emit_load_imm_reg(out, "x16", magnitude);
+        fprintf(out, "    sub %s, x29, x16\n", reg);
+        return;
+    }
+    if ((uint64_t)off <= 4095)
+    {
+        fprintf(out, "    add %s, x29, #%d\n", reg, off);
+        return;
+    }
+    emit_load_imm_reg(out, "x16", (uint64_t)off);
+    fprintf(out, "    add %s, x29, x16\n", reg);
+}
+
+/*
+ * emit_local_load_x - load an eight-byte value with an arbitrary offset.
+ */
+static void emit_local_load_x(FILE *out, const char *reg, int off)
+{
+    if (off >= -256 && off <= 255)
+    {
+        fprintf(out, "    ldr %s, [x29, #%d]\n", reg, off);
+        return;
+    }
+    emit_local_addr(out, "x16", off);
+    fprintf(out, "    ldr %s, [x16]\n", reg);
+}
+
+/*
+ * emit_local_store_x - store an eight-byte value with an arbitrary offset.
+ */
+static void emit_local_store_x(FILE *out, const char *reg, int off)
+{
+    if (off >= -256 && off <= 255)
+    {
+        fprintf(out, "    str %s, [x29, #%d]\n", reg, off);
+        return;
+    }
+    emit_local_addr(out, "x16", off);
+    fprintf(out, "    str %s, [x16]\n", reg);
+}
+
+/*
  * emit_struct_param_copy - copy a by-value struct argument into a local.
  *
  * The caller passes struct arguments by address. The callee must copy the
@@ -21,9 +93,9 @@ static void emit_struct_param_copy(FILE *out, const char *fn_name, size_t index,
 {
     if (size <= 0)
         return;
-    fprintf(out, "    sub x10, x29, #%d\n", -dst_off);
+    emit_local_addr(out, "x10", dst_off);
     fprintf(out, "    mov x11, %s\n", src);
-    fprintf(out, "    mov x12, #%d\n", size);
+    emit_load_imm_reg(out, "x12", (uint64_t)size);
     fprintf(out, ".Lpcopy_%s_%zu:\n", fn_name, index);
     fprintf(out, "    cbz x12, .Lpcopy_done_%s_%zu\n", fn_name, index);
     fprintf(out, "    ldrb w13, [x11]\n");
@@ -148,8 +220,18 @@ void tracey_codegen_generate(struct tracey_code_generator *cg, const struct trac
         fprintf(out, "%s:\n", fn->name);
         fprintf(out, "    stp x29, x30, [sp, #-16]!\n");
         fprintf(out, "    mov x29, sp\n");
-        if (frame_size > 0)
-            fprintf(out, "    sub sp, sp, #%d\n", frame_size);
+        /*
+         * The register form of ADD/SUB cannot name the stack pointer: its
+         * register number 31 denotes XZR there. Allocate a frame larger than
+         * the 12-bit immediate range in several immediate subtractions.
+         */
+        for (int _remaining = frame_size; _remaining > 0;)
+        {
+            int _chunk = _remaining > 4095 ? 4095 : _remaining;
+
+            fprintf(out, "    sub sp, sp, #%d\n", _chunk);
+            _remaining -= _chunk;
+        }
         for (i = 0; i < fn->param_count && i < 8; i++)
         {
             int _off = cg_local_offset(&ctx, fn->params[i].name);
@@ -163,7 +245,10 @@ void tracey_codegen_generate(struct tracey_code_generator *cg, const struct trac
             }
             else
             {
-                fprintf(out, "    str x%zu, [x29, #%d]\n", i, _off);
+                char _reg[8];
+
+                snprintf(_reg, sizeof(_reg), "x%zu", i);
+                emit_local_store_x(out, _reg, _off);
             }
         }
         /*
@@ -175,7 +260,7 @@ void tracey_codegen_generate(struct tracey_code_generator *cg, const struct trac
         for (i = 8; i < fn->param_count; i++)
         {
             int _off = cg_local_offset(&ctx, fn->params[i].name);
-            fprintf(out, "    ldr x9, [x29, #%d]\n", 16 + (int)((i - 8) * 8));
+            emit_local_load_x(out, "x9", 16 + (int)((i - 8) * 8));
             if (fn->params[i].type == TRACEY_TYPE_STRUCT)
             {
                 int _li = cg_find_local(&ctx, fn->params[i].name);
@@ -184,7 +269,7 @@ void tracey_codegen_generate(struct tracey_code_generator *cg, const struct trac
             }
             else
             {
-                fprintf(out, "    str x9, [x29, #%d]\n", _off);
+                emit_local_store_x(out, "x9", _off);
             }
         }
         {
@@ -198,7 +283,7 @@ void tracey_codegen_generate(struct tracey_code_generator *cg, const struct trac
                         ctx.program->functions[_fi]->return_type == TRACEY_TYPE_STRUCT)
                         _rs = true;
             if (_rs)
-                fprintf(out, "    str x8, [x29, #%d]\n", cg_local_offset(&ctx, "__ret"));
+                emit_local_store_x(out, "x8", cg_local_offset(&ctx, "__ret"));
         }
         if (fn->loc.line > 0)
             fprintf(out, "    .loc %zu\n", fn->loc.line);

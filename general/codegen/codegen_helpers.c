@@ -313,6 +313,42 @@ cg_member(struct tracey_codegen_ctx *ctx, int base_sid, const char *field)
 }
 
 
+/*
+ * cg_decay_array_type - map an array element type to its pointer type.
+ *
+ * Mirrors the local-array decay performed by cg_collect_vars_stmt so that
+ * member arrays produce the same pointer types as local arrays.
+ */
+enum tracey_type_kind cg_decay_array_type(enum tracey_type_kind type)
+{
+    switch (type)
+    {
+        case TRACEY_TYPE_INT:
+        case TRACEY_TYPE_UNSIGNED_INT:
+            return TRACEY_TYPE_INT_PTR;
+        case TRACEY_TYPE_CHAR:
+            return TRACEY_TYPE_CHAR_PTR;
+        case TRACEY_TYPE_SHORT:
+        case TRACEY_TYPE_UNSIGNED_SHORT:
+            return TRACEY_TYPE_SHORT_PTR;
+        case TRACEY_TYPE_LONG:
+        case TRACEY_TYPE_UNSIGNED_LONG:
+            return TRACEY_TYPE_LONG_PTR;
+        case TRACEY_TYPE_LONG_LONG:
+        case TRACEY_TYPE_UNSIGNED_LONG_LONG:
+            return TRACEY_TYPE_LONG_LONG_PTR;
+        case TRACEY_TYPE_SIZE_T:
+            return TRACEY_TYPE_SIZE_T_PTR;
+        case TRACEY_TYPE_FLOAT:
+            return TRACEY_TYPE_FLOAT_PTR;
+        case TRACEY_TYPE_DOUBLE:
+            return TRACEY_TYPE_DOUBLE_PTR;
+        default:
+            return type;
+    }
+}
+
+
 enum tracey_type_kind cg_infer_type(struct tracey_codegen_ctx *ctx,
                                            const struct tracey_expr *e)
 {
@@ -490,20 +526,15 @@ enum tracey_type_kind cg_infer_type(struct tracey_codegen_ctx *ctx,
             return TRACEY_TYPE_INT;
         case TRACEY_EXPR_MEMBER:
         {
-            int sid = cg_infer_struct_id(ctx, e);
-            if (sid >= 0 && ctx->program != NULL && (size_t)sid < ctx->program->struct_count)
-            {
-                const struct tracey_struct_def *def = &ctx->program->structs[sid];
-                size_t i;
+            int base_sid = cg_infer_struct_id(ctx, e->as.member_expr.base);
+            const struct tracey_struct_member *m =
+                cg_member(ctx, base_sid, e->as.member_expr.field);
 
-                for (i = 0; i < def->member_count; i++)
-                {
-                    if (def->members[i].name != NULL &&
-                        strcmp(def->members[i].name, e->as.member_expr.field) == 0)
-                        return def->members[i].type;
-                }
-            }
-            return TRACEY_TYPE_INT;
+            if (m == NULL)
+                return TRACEY_TYPE_INT;
+            if (m->is_array)
+                return cg_decay_array_type(m->type);
+            return m->type;
         }
         default:
             return TRACEY_TYPE_INT;
@@ -587,30 +618,7 @@ void cg_collect_vars_stmt(const struct tracey_stmt *s, struct tracey_codegen_ctx
             }
             else if (s->as.var_decl_stmt.array_size > 0)
             {
-                if (t == TRACEY_TYPE_INT)
-                    t = TRACEY_TYPE_INT_PTR;
-                else if (t == TRACEY_TYPE_UNSIGNED_INT)
-                    t = TRACEY_TYPE_INT_PTR;
-                else if (t == TRACEY_TYPE_CHAR)
-                    t = TRACEY_TYPE_CHAR_PTR;
-                else if (t == TRACEY_TYPE_SHORT)
-                    t = TRACEY_TYPE_SHORT_PTR;
-                else if (t == TRACEY_TYPE_UNSIGNED_SHORT)
-                    t = TRACEY_TYPE_SHORT_PTR;
-                else if (t == TRACEY_TYPE_LONG)
-                    t = TRACEY_TYPE_LONG_PTR;
-                else if (t == TRACEY_TYPE_UNSIGNED_LONG)
-                    t = TRACEY_TYPE_LONG_PTR;
-                else if (t == TRACEY_TYPE_LONG_LONG)
-                    t = TRACEY_TYPE_LONG_LONG_PTR;
-                else if (t == TRACEY_TYPE_UNSIGNED_LONG_LONG)
-                    t = TRACEY_TYPE_LONG_LONG_PTR;
-                else if (t == TRACEY_TYPE_SIZE_T)
-                    t = TRACEY_TYPE_SIZE_T_PTR;
-                else if (t == TRACEY_TYPE_FLOAT)
-                    t = TRACEY_TYPE_FLOAT_PTR;
-                else if (t == TRACEY_TYPE_DOUBLE)
-                    t = TRACEY_TYPE_DOUBLE_PTR;
+                t = cg_decay_array_type(t);
             }
             cg_add_local(ctx, s->as.var_decl_stmt.name, sz,
                          s->as.var_decl_stmt.array_size > 0, t, sid,
@@ -643,18 +651,164 @@ void cg_collect_vars_stmt(const struct tracey_stmt *s, struct tracey_codegen_ctx
 
 
 /*
- * cg_emit_load_immediate - load a full 64-bit immediate into x0.
+ * cg_emit_load_imm_reg - load a full 64-bit immediate into a register.
  *
- * AArch64 "mov x0, #imm" only accepts a 16-bit immediate, so the value is
+ * AArch64 "mov reg, #imm" only accepts a 16-bit immediate, so the value is
  * built with movz/movk. Negative integers are loaded through their
  * two's-complement bit pattern.
  */
+void cg_emit_load_imm_reg(struct tracey_codegen_ctx *ctx, const char *reg, uint64_t bits)
+{
+    cg_emitf(ctx, "mov %s, #%llu", reg, (unsigned long long)(bits & 0xFFFFULL));
+    cg_emitf(ctx, "movk %s, #%llu, lsl #16", reg,
+             (unsigned long long)((bits >> 16) & 0xFFFFULL));
+    cg_emitf(ctx, "movk %s, #%llu, lsl #32", reg,
+             (unsigned long long)((bits >> 32) & 0xFFFFULL));
+    cg_emitf(ctx, "movk %s, #%llu, lsl #48", reg,
+             (unsigned long long)((bits >> 48) & 0xFFFFULL));
+}
+
+
+/*
+ * cg_emit_load_immediate - load a full 64-bit immediate into x0.
+ */
 void cg_emit_load_immediate(struct tracey_codegen_ctx *ctx, uint64_t bits)
 {
-    cg_emitf(ctx, "mov x0, #%llu", (unsigned long long)(bits & 0xFFFFULL));
-    cg_emitf(ctx, "movk x0, #%llu, lsl #16", (unsigned long long)((bits >> 16) & 0xFFFFULL));
-    cg_emitf(ctx, "movk x0, #%llu, lsl #32", (unsigned long long)((bits >> 32) & 0xFFFFULL));
-    cg_emitf(ctx, "movk x0, #%llu, lsl #48", (unsigned long long)((bits >> 48) & 0xFFFFULL));
+    cg_emit_load_imm_reg(ctx, "x0", bits);
+}
+
+
+/*
+ * cg_emit_add_imm - add a non-negative constant to a register.
+ *
+ * The immediate form of ADD only encodes 12 bits. Larger constants are
+ * materialized into the scratch register x16 and added with the register
+ * form so that a large member offset is never truncated.
+ */
+void cg_emit_add_imm(struct tracey_codegen_ctx *ctx, const char *reg, uint64_t imm)
+{
+    if (imm <= 4095)
+    {
+        cg_emitf(ctx, "add %s, %s, #%llu", reg, reg, (unsigned long long)imm);
+        return;
+    }
+    cg_emit_load_imm_reg(ctx, "x16", imm);
+    cg_emitf(ctx, "add %s, %s, x16", reg, reg);
+}
+
+
+/*
+ * cg_emit_local_addr - compute the address x29 + off into reg.
+ *
+ * Frame offsets can be negative and larger than the 12-bit unsigned
+ * immediate of SUB/ADD. Values outside that range are materialized into the
+ * scratch register x16 and applied with the register form.
+ */
+void cg_emit_local_addr(struct tracey_codegen_ctx *ctx, const char *reg, int off)
+{
+    if (off < 0)
+    {
+        uint64_t magnitude = (uint64_t)(-(int64_t)off);
+
+        if (magnitude <= 4095)
+        {
+            cg_emitf(ctx, "sub %s, x29, #%llu", reg, (unsigned long long)magnitude);
+            return;
+        }
+        cg_emit_load_imm_reg(ctx, "x16", magnitude);
+        cg_emitf(ctx, "sub %s, x29, x16", reg);
+        return;
+    }
+    if ((uint64_t)off <= 4095)
+    {
+        cg_emitf(ctx, "add %s, x29, #%d", reg, off);
+        return;
+    }
+    cg_emit_load_imm_reg(ctx, "x16", (uint64_t)off);
+    cg_emitf(ctx, "add %s, x29, x16", reg);
+}
+
+
+/*
+ * cg_local_imm9_fits - true when off fits the signed 9-bit load/store field.
+ */
+static bool cg_local_imm9_fits(int off)
+{
+    return off >= -256 && off <= 255;
+}
+
+
+/*
+ * cg_emit_local_load - load from [x29, #off] with an arbitrary offset.
+ *
+ * When the displacement does not fit the 9-bit signed field the address is
+ * first computed into x16 and the load uses that register.
+ */
+void cg_emit_local_load(struct tracey_codegen_ctx *ctx, const char *mnemonic, const char *reg,
+                        int off)
+{
+    if (cg_local_imm9_fits(off))
+    {
+        cg_emitf(ctx, "%s %s, [x29, #%d]", mnemonic, reg, off);
+        return;
+    }
+    cg_emit_local_addr(ctx, "x16", off);
+    cg_emitf(ctx, "%s %s, [x16]", mnemonic, reg);
+}
+
+
+/*
+ * cg_emit_local_store - store to [x29, #off] with an arbitrary offset.
+ */
+void cg_emit_local_store(struct tracey_codegen_ctx *ctx, const char *mnemonic, const char *reg,
+                         int off)
+{
+    if (cg_local_imm9_fits(off))
+    {
+        cg_emitf(ctx, "%s %s, [x29, #%d]", mnemonic, reg, off);
+        return;
+    }
+    cg_emit_local_addr(ctx, "x16", off);
+    cg_emitf(ctx, "%s %s, [x16]", mnemonic, reg);
+}
+
+
+/*
+ * cg_emit_adjust_sp - move the stack pointer by an arbitrary amount.
+ *
+ * The register form of add/sub cannot name the stack pointer, so amounts
+ * above the 12-bit immediate range are applied as several immediate
+ * adjustments. mnemonic is either "add" or "sub".
+ */
+void cg_emit_adjust_sp(struct tracey_codegen_ctx *ctx, const char *mnemonic, size_t amount)
+{
+    while (amount > 0)
+    {
+        size_t chunk = amount > 4095 ? 4095 : amount;
+
+        cg_emitf(ctx, "%s sp, sp, #%zu", mnemonic, chunk);
+        amount -= chunk;
+    }
+}
+
+
+/*
+ * cg_emit_sp_plus - compute sp + amount into an arbitrary register.
+ */
+void cg_emit_sp_plus(struct tracey_codegen_ctx *ctx, const char *reg, size_t amount)
+{
+    size_t remaining;
+
+    /* MOV of SP is the immediate ADD form, which does allow the stack
+     * pointer; the register form below then only names ordinary registers. */
+    cg_emitf(ctx, "mov %s, sp", reg);
+    for (remaining = amount; remaining > 0;)
+    {
+        size_t chunk = remaining > 4095 ? 4095 : remaining;
+
+        cg_emitf(ctx, "add %s, %s, #%zu", reg, reg, chunk);
+        remaining -= chunk;
+    }
 }
 
 

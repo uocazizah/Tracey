@@ -1,5 +1,22 @@
 #include "parser_internal.h"
 
+#include <stdint.h>
+
+/*
+ * Backend size limits.
+ *
+ * An array member occupies eight bytes per scalar element slot, so its
+ * total size can grow quickly. The code generator materializes offsets with
+ * a small number of instructions and the runtime frame is a single
+ * subtraction sequence; bounding a member and a whole struct to one
+ * mebibyte keeps every offset comfortably inside the encoded fields and
+ * prevents pathological frame sizes. Both limits are deliberately checked
+ * before the member is added so a rejected declaration never leaves a
+ * partially updated struct layout behind.
+ */
+#define TRACEY_MAX_MEMBER_BYTES (1024u * 1024u)
+#define TRACEY_MAX_STRUCT_BYTES (1024u * 1024u)
+
 /*
  * typedef_is_pointer_kind - true when the type kind names a pointer.
  *
@@ -314,6 +331,36 @@ enum tracey_type_kind tracey_parse_type_full(struct tracey_parser *parser,
 }
 
 
+/*
+ * member_type_is_pointer - true when a struct member type names a pointer.
+ *
+ * Array members may not have pointer elements, so the declarator parser
+ * rejects the suffix as soon as the parsed element type is a pointer.
+ */
+static bool member_type_is_pointer(enum tracey_type_kind type)
+{
+    switch (type)
+    {
+        case TRACEY_TYPE_CHAR_PTR:
+        case TRACEY_TYPE_INT_PTR:
+        case TRACEY_TYPE_SHORT_PTR:
+        case TRACEY_TYPE_UNSIGNED_SHORT_PTR:
+        case TRACEY_TYPE_LONG_PTR:
+        case TRACEY_TYPE_UNSIGNED_LONG_PTR:
+        case TRACEY_TYPE_LONG_LONG_PTR:
+        case TRACEY_TYPE_UNSIGNED_LONG_LONG_PTR:
+        case TRACEY_TYPE_SIZE_T_PTR:
+        case TRACEY_TYPE_FLOAT_PTR:
+        case TRACEY_TYPE_DOUBLE_PTR:
+        case TRACEY_TYPE_STRUCT_PTR:
+        case TRACEY_TYPE_FUNC_PTR:
+        case TRACEY_TYPE_PTR_PTR:
+            return true;
+        default:
+            return false;
+    }
+}
+
 bool tracey_parse_struct_definition(struct tracey_parser *parser)
 {
     char *tag;
@@ -361,8 +408,10 @@ bool tracey_parse_struct_definition(struct tracey_parser *parser)
         {
             struct tracey_token name_tok = parser->current;
             char *mname = tracey_token_strdup(&name_tok);
+            size_t mcount = 1;
             size_t msize = 8;
             size_t malign = 8;
+            bool marray = false;
 
             switch (mt)
             {
@@ -398,8 +447,117 @@ bool tracey_parse_struct_definition(struct tracey_parser *parser)
                     break;
             }
 
+            tracey_parser_advance(parser); /* member name */
+            if (tracey_parser_check(parser, TRACEY_TOKEN_LBRACKET))
+            {
+                unsigned long long count = 0;
+                unsigned long long limit;
+
+                tracey_parser_advance(parser);
+                if (!tracey_parser_check(parser, TRACEY_TOKEN_INTEGER) ||
+                    !tracey_parse_int_literal(&parser->current, &count) || count == 0)
+                {
+                    tracey_parser_error(parser, "Expected array size", &parser->current);
+                    free(mname);
+                    tracey_parser_recover(parser);
+                    continue;
+                }
+                tracey_parser_advance(parser);
+                if (!tracey_parser_expect(parser, TRACEY_TOKEN_RBRACKET,
+                                          "expected ']' after array size"))
+                {
+                    free(mname);
+                    tracey_parser_recover(parser);
+                    continue;
+                }
+                if (mt == TRACEY_TYPE_BOOL)
+                {
+                    /*
+                     * Neither array-decay helper maps a bool element to a
+                     * pointer kind, so an indexed bool member is unusable.
+                     * Reject the declaration instead of accepting a member
+                     * that no expression can access.
+                     */
+                    tracey_parser_error(parser, "bool array members are not supported", &name_tok);
+                    free(mname);
+                    tracey_parser_recover(parser);
+                    continue;
+                }
+                if (member_type_is_pointer(mt))
+                {
+                    tracey_parser_error(parser, "Array members cannot have pointer elements",
+                                        &name_tok);
+                    free(mname);
+                    tracey_parser_recover(parser);
+                    continue;
+                }
+                limit = (unsigned long long)(SIZE_MAX / 8);
+                if (count > limit)
+                {
+                    tracey_parser_error(parser, "Array size is too large", &name_tok);
+                    free(mname);
+                    tracey_parser_recover(parser);
+                    continue;
+                }
+                mcount = (size_t)count;
+                marray = true;
+                if (mt == TRACEY_TYPE_STRUCT)
+                {
+                    if (msize == 0 || count > (unsigned long long)(SIZE_MAX / msize))
+                    {
+                        tracey_parser_error(parser, "Array size is too large", &name_tok);
+                        free(mname);
+                        tracey_parser_recover(parser);
+                        continue;
+                    }
+                    msize *= mcount;
+                }
+                else
+                {
+                    msize = 8 * mcount;
+                    malign = 8;
+                }
+            }
+
+            if (msize > TRACEY_MAX_MEMBER_BYTES)
+            {
+                tracey_parser_error(parser, "Struct member is too large", &name_tok);
+                free(mname);
+                tracey_parser_recover(parser);
+                continue;
+            }
+
+            {
+                const struct tracey_struct_def *p_def = &parser->program->structs[sid];
+                size_t new_alignment =
+                    p_def->alignment > malign ? p_def->alignment : malign;
+                size_t member_offset = p_def->size;
+                size_t new_size;
+
+                if (member_offset % malign != 0)
+                    member_offset += malign - (member_offset % malign);
+                if (msize > SIZE_MAX - member_offset ||
+                    member_offset + msize > SIZE_MAX - (new_alignment - 1))
+                {
+                    tracey_parser_error(parser, "Struct is too large", &name_tok);
+                    free(mname);
+                    tracey_parser_recover(parser);
+                    continue;
+                }
+                new_size = member_offset + msize;
+                if (new_size % new_alignment != 0)
+                    new_size += new_alignment - (new_size % new_alignment);
+                if (new_size > TRACEY_MAX_STRUCT_BYTES)
+                {
+                    tracey_parser_error(parser, "Struct is too large", &name_tok);
+                    free(mname);
+                    tracey_parser_recover(parser);
+                    continue;
+                }
+            }
+
             if (!tracey_struct_add_member(&parser->program->structs[sid], mname, mt,
-                                          member_sid, msize, malign))
+                                          member_sid, marray, mcount, msize, malign))
             {
                 char buf[256];
                 snprintf(buf, sizeof(buf), "Duplicate struct member '%s'", mname ? mname : "");
@@ -407,7 +565,6 @@ bool tracey_parse_struct_definition(struct tracey_parser *parser)
             }
             free(mname);
         }
-        tracey_parser_advance(parser);
         if (!tracey_parser_expect(parser, TRACEY_TOKEN_SEMICOLON, "expected ';' after member"))
             tracey_parser_recover(parser);
     }

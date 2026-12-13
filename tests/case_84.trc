@@ -1,0 +1,26 @@
+// case_84.trc: struct member struct array
+// expect_exit: 0
+// expect_stdout: 33
+
+struct Pair
+{
+    int x;
+    int y;
+};
+
+struct Row
+{
+    struct Pair pairs[2];
+};
+
+int main()
+{
+    struct Row r;
+
+    r.pairs[0].x = 10;
+    r.pairs[0].y = 20;
+    r.pairs[1].x = 1;
+    r.pairs[1].y = 2;
+    print(r.pairs[0].x + r.pairs[0].y + r.pairs[1].x + r.pairs[1].y);
+    return 0;
+}

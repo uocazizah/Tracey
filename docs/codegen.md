@@ -1,51 +1,59 @@
-# Semantic Analysis
+# Code Generation
 
-## Overview
+## Target
 
-The semantic analyzer (`include/tracey/semantic.h`, `general/semantic/semantic.c`) validates the AST before code generation.
+AArch64 Linux (System V-like AAPCS64). The generated code is AArch64
+regardless of the host the compiler runs on.
 
-## Symbol Table
+## Conventions
 
-A stack of scopes is maintained. Each scope maps names to symbols. A symbol records its type, whether it is a function, and its arity when it is a function.
+- Return value: `x0`.
+- Arguments: `x0`..`x7`.
+- Frame pointer: `x29`.
+- Link register: `x30`.
+- Stack pointer is 16-byte aligned.
 
-## Types
+## Strategy
 
-Integer types: `int`, `unsigned int`, `short`, `unsigned short`, `long`, `unsigned long`, `long long`, `unsigned long long`, `char`, and `size_t`. Floating-point types: `float` and `double`. In addition there are `bool`, `void`, and pointers to `int`, `char`, `float`, `double`, and the other integer types. Arrays are represented as pointers to their element type. `typedef` aliases are resolved by the parser to one of these types before analysis; array aliases preserve their element count, struct aliases preserve the struct index, and nested pointer aliases lower to the generic pointer-to-pointer type. A file-scope `struct` definition introduces a struct value type; a symbol of that type records the index of the resolved definition, which member access uses to find member types. A function pointer type records the pointee's return type and parameter types in a `tracey_func_sig`.
+- Each function gets a stack frame holding local variables (8 bytes each,
+  or the full storage for arrays and structs).
+- Expressions are evaluated with a stack-based temporary scheme; results are
+  left in `x0`.
+- `if`/`while`/`do`/`for` are lowered with labels and conditional branches.
+- `switch` is lowered to a chain of comparisons against each case value.
+  Case bodies fall through into the following case unless a `break` exits
+  the switch.
+- Prefix and postfix `++`/`--` load the operand, adjust it, store it back,
+  and leave the new value (prefix) or the old value (postfix) in `x0`.
+- Shifts are lowered to `lsl` (left) and `lsr` (right) with the amount in a
+  register. Bitwise NOT is lowered to `mvn`.
+- `return` branches to a function epilogue label.
+- Floating-point values use the `s`/`d` registers and `fadd`, `fsub`,
+  `fmul`, `fdiv`.
+- Pointers and arrays use `ldr`/`str` with byte or word strides.
+- Struct locals reserve `struct_def.size` bytes (or `N * size` for an array).
+  Member access computes the member address through `cg_gen_addr`, honouring
+  the struct size as the array stride, and then loads or stores at the
+  declared member width (`ldrb`/`strb` for `char` and scalar `bool`,
+  `ldrh`/`strh` for `short`, and `ldr`/`str` with a `w` or `x` register
+  otherwise). An array member address uses the same eight-byte
+  scalar-element or nested-struct-size stride as a local array. `bool`
+  array members are rejected by the parser.
+- Frame displacements and member offsets are encoded exactly: offsets that
+  do not fit the signed 9-bit load/store field are reached through a scratch
+  address, and offsets above the 12-bit add/sub immediate are materialized
+  with `movz`/`movk` and applied with the register form. Frames larger than
+  4095 bytes are allocated with several immediate subtractions because the
+  register form of add/sub cannot name the stack pointer.
+- Positional brace initializers evaluate each item and store it at the
+  corresponding member offset.
+- Function-pointer variables occupy eight bytes. A bare function name lowers
+  to its address (`adr`), and a call through a pointer uses `blr`.
 
-## Checks Performed
+## Output
 
-- Variable redeclaration in the same scope.
-- Undefined identifiers.
-- Function calls: existence and arity.
-- Type checking for:
-  - Arithmetic: numeric operands, with the result following the wider operand (double > float > long long > long > size_t > int).
-  - Comparisons: numeric operands, with a `bool` result.
-  - Logical: `bool` operands, with a `bool` result.
-  - Bitwise and shifts: integer operands.
-  - Equality: same types.
-  - Assignment: matching types, with integer-to-integer assignment allowed (including possible narrowing). Implicit float-to-int and long-to-int conversions are permitted but emit a `-Wnarrowing` warning by default (suppress with `-Wno=narrowing`, promote with `-Werror`), and a fix-it tip is shown with `-Wtips`.
-  - Unary `-`: numeric; `!`: `bool`; `~`: integer.
-- `if`/`while`/`do`/`for` conditions must be `bool`.
-- `switch` conditions must be an integer type, and case values must be unique.
-- `return` value must match the function return type exactly.
-- `void` functions must not return a value.
-- `break` must be inside a loop or a `switch`; `continue` must be inside a loop.
-- `goto` labels must be declared and used (within a function).
-- Array indices must be `int`.
-- Struct member access requires a struct value and resolves the member name in the corresponding struct definition. Fixed-size arrays of structs and positional brace initializers are supported; compound assignment to a struct member is rejected. Struct parameters are passed by address and copied into the callee's frame, so writes stay local. Struct return values are copied through the hidden `x8` result pointer. Struct pointers are supported; `->` lowers to `(*base).field`.
-- A bare function name decays to a function pointer value. Calls through a function-pointer variable check arity and parameter types against the recorded signature.
-
-## Global Functions
-
-All top-level functions are declared in the global scope before analysis, so forward references are allowed.
-
-## Built-ins
-
-`print(...)` accepts any argument and prints it (`int`/`char` as a number, strings and `char*` as text). `printf(fmt, ...)` formats a literal format string with `%d` and `%s`. `puts(s)` writes a `char*` followed by a newline, `putchar(c)` writes one character, and `getchar()` returns the next byte (-1 at end of input). `fget(buf)` reads a line into a `char*` buffer with no size limit; `fgets(buf, size)` reads a bounded line. `scanf(fmt, ...)` reads one value according to a `char*` format string: a leading `%d` reads an integer and any other conversion is treated as a string. `scanfs(fmt, ...)` is the bounded variant and takes the destination buffer size after the pointer. Neither `scanf` variant handles more than the first conversion. `input_int()` returns an `int` (0 on EOF or error). `input_str(buf, size)` reads a line into a `char*` buffer and returns the number of bytes read.
-
-## Diagnostics
-
-Semantic errors are reported as `path:line:column: message`.
+Assembly text using GNU assembler syntax (`.text`, `.globl`, labels). The
+compiler emits `.loc` line directives for basic debug information.
 
 ## Optimization
 
@@ -61,3 +69,21 @@ plumbed from the command line through the pipeline into the codegen context.
   condition folds to a constant. The untaken branch is not emitted.
 
 `-O3` is accepted but currently behaves like `-O2`.
+
+## Limitations
+
+- Only AArch64 is implemented.
+- Calls with more than 8 arguments are supported via the AArch64
+  stack-argument ABI (arguments beyond x7 are passed on the stack).
+- `sizeof` reports the real size of scalars, pointers, arrays, and structs.
+  A local or member array reports its full storage, and a struct reports the
+  size recorded in its definition.
+- Struct member loads and stores are width-aware by declared type; they are
+  not fixed at eight bytes. Array members are addressed with the element
+  stride of the array base.
+- `switch` bodies compile to sequential code with natural fall-through;
+  there is no jump table.
+- `scanf`/`scanfs` honour only the first `%d` or `%s` conversion.
+- `-Werror` promotes warnings to errors. `-g` is accepted but adds no
+  debug information beyond the `.loc` line directives that are always
+  emitted.

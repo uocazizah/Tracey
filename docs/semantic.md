@@ -16,7 +16,9 @@ Integer types: `int`, `unsigned int`, `short`, `unsigned short`, `long`,
 `unsigned long`, `long long`, `unsigned long long`, `char`, `size_t`.
 Floating-point types: `float`, `double`. Plus `bool`, `void`, and pointers
 to `int`, `char`, `float`, `double` (and the other integer types). Arrays
-are represented as pointers to their element type. `typedef` aliases are
+are represented as pointers to their element type. A struct member declared
+as a fixed-size array decays to a pointer to its element type when used as a
+value; assigning to the whole member is rejected. `typedef` aliases are
 resolved by the parser to one of these types before analysis; array aliases
 also carry their element count, struct aliases carry the struct index, and
 nested pointer aliases use the generic pointer-to-pointer type. A file-scope
@@ -56,8 +58,9 @@ pointer type records the pointee's return type and parameter types in a
 - Struct member access requires a struct value and resolves the member name in
   the corresponding struct definition. Fixed-size arrays of structs and
   positional brace initializers are supported; compound assignment to a struct
-  member is rejected. Struct parameters, return values, and pointers are
-  supported.
+  member is supported; fixed-size array members are indexed like local arrays;
+  assigning to a whole array member is an error. Struct parameters, return
+  values, and pointers are supported.
 - A bare function name decays to a function pointer value. Calls through a
   function-pointer variable check arity and parameter types against the
   recorded signature.

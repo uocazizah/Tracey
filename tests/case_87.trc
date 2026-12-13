@@ -1,0 +1,20 @@
+// case_87.trc: sizeof a struct member struct array
+// expect_exit: 16
+
+struct Pair
+{
+    int x;
+    int y;
+};
+
+struct Row
+{
+    struct Pair pairs[2];
+};
+
+int main()
+{
+    struct Row r;
+
+    return sizeof(r.pairs);
+}

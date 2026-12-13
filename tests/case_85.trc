@@ -1,0 +1,19 @@
+// case_85.trc: struct pointer member
+// expect_exit: 0
+// expect_stdout: 42
+
+struct Holder
+{
+    int *p;
+};
+
+int main()
+{
+    struct Holder h;
+    int x;
+
+    x = 42;
+    h.p = &x;
+    print(*h.p);
+    return 0;
+}

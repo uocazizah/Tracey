@@ -53,6 +53,13 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                 tracey_semantic_error(sa, "Array index must be int", e->loc);
             if (bt == TRACEY_TYPE_INT_PTR) return TRACEY_TYPE_INT;
             if (bt == TRACEY_TYPE_CHAR_PTR) return TRACEY_TYPE_CHAR;
+            if (bt == TRACEY_TYPE_SHORT_PTR) return TRACEY_TYPE_SHORT;
+            if (bt == TRACEY_TYPE_UNSIGNED_SHORT_PTR) return TRACEY_TYPE_SHORT;
+            if (bt == TRACEY_TYPE_LONG_PTR) return TRACEY_TYPE_LONG;
+            if (bt == TRACEY_TYPE_UNSIGNED_LONG_PTR) return TRACEY_TYPE_LONG;
+            if (bt == TRACEY_TYPE_LONG_LONG_PTR) return TRACEY_TYPE_LONG_LONG;
+            if (bt == TRACEY_TYPE_UNSIGNED_LONG_LONG_PTR) return TRACEY_TYPE_LONG_LONG;
+            if (bt == TRACEY_TYPE_SIZE_T_PTR) return TRACEY_TYPE_SIZE_T;
             if (bt == TRACEY_TYPE_FLOAT_PTR) return TRACEY_TYPE_FLOAT;
             if (bt == TRACEY_TYPE_STRUCT) return TRACEY_TYPE_STRUCT;
             if (bt == TRACEY_TYPE_DOUBLE_PTR) return TRACEY_TYPE_DOUBLE;
@@ -87,6 +94,8 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                 tracey_semantic_error(sa, buf, e->loc);
                 return TRACEY_TYPE_INT;
             }
+            if (m->is_array)
+                return tracey_semantic_decay_array_type(m->type);
             return m->type;
         }
         case TRACEY_EXPR_ADDR:
@@ -236,14 +245,14 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                     enum tracey_type_kind elem = TRACEY_TYPE_INT;
                     if (it != TRACEY_TYPE_INT)
                         tracey_semantic_error(sa, "Array index must be int", lhs->loc);
-                    if (bt == TRACEY_TYPE_CHAR_PTR) elem = TRACEY_TYPE_CHAR;
-                    else if (bt == TRACEY_TYPE_FLOAT_PTR) elem = TRACEY_TYPE_FLOAT;
-                    else if (bt == TRACEY_TYPE_DOUBLE_PTR) elem = TRACEY_TYPE_DOUBLE;
-                    else if (bt != TRACEY_TYPE_INT_PTR)
+                    if (!tracey_is_pointer(bt))
                         tracey_semantic_error(sa, "Subscript requires array or pointer", lhs->loc);
+                    else
+                        elem = tracey_pointer_element_type(bt);
                     {
                         enum tracey_type_kind rt = tracey_semantic_check_expr(sa, e->as.binary_expr.right, fn);
-                        if (rt != elem && !tracey_semantic_is_narrowing_conversion(elem, rt))
+                        if (!tracey_types_assignable(elem, rt) &&
+                            !tracey_semantic_is_narrowing_conversion(elem, rt))
                             tracey_semantic_error(sa, "Type mismatch in assignment", e->loc);
                         else if (tracey_semantic_is_narrowing_conversion(elem, rt))
                             {
@@ -276,6 +285,17 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                 }
                 if (lhs && lhs->kind == TRACEY_EXPR_MEMBER)
                 {
+                    int msid = tracey_semantic_expr_struct_id(sa, lhs->as.member_expr.base);
+                    const struct tracey_struct_member *am =
+                        tracey_semantic_member(sa, msid, lhs->as.member_expr.field);
+
+                    if (am != NULL && am->is_array)
+                    {
+                        tracey_semantic_error(sa, "Cannot assign to an array member", lhs->loc);
+                        (void)tracey_semantic_check_expr(sa, e->as.binary_expr.right, fn);
+                        return TRACEY_TYPE_INT;
+                    }
+
                     enum tracey_type_kind lhs_t = tracey_semantic_check_expr(sa, lhs, fn);
                     enum tracey_type_kind rt = tracey_semantic_check_expr(sa, e->as.binary_expr.right, fn);
                     if (!tracey_types_assignable(lhs_t, rt) &&
@@ -387,6 +407,18 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                         }
                         if (lhs && lhs->kind == TRACEY_EXPR_MEMBER)
                         {
+                            int msid = tracey_semantic_expr_struct_id(sa, lhs->as.member_expr.base);
+                            const struct tracey_struct_member *am =
+                                tracey_semantic_member(sa, msid, lhs->as.member_expr.field);
+
+                            if (am != NULL && am->is_array)
+                            {
+                                tracey_semantic_error(sa, "Cannot assign to an array member",
+                                                      lhs->loc);
+                                (void)tracey_semantic_check_expr(sa, e->as.binary_expr.right, fn);
+                                return TRACEY_TYPE_INT;
+                            }
+
                             enum tracey_type_kind lhs_t = tracey_semantic_check_expr(sa, lhs, fn);
                             enum tracey_type_kind rt = tracey_semantic_check_expr(sa, e->as.binary_expr.right, fn);
                             if (!tracey_types_assignable(lhs_t, rt) &&

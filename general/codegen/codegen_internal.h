@@ -76,6 +76,7 @@ void cg_emit(struct tracey_codegen_ctx *ctx, const char *s);
 void cg_emitf(struct tracey_codegen_ctx *ctx, const char *fmt, ...);
 char *cg_new_label(struct tracey_codegen_ctx *ctx, const char *prefix);
 int cg_infer_struct_id(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e);
+enum tracey_type_kind cg_decay_array_type(enum tracey_type_kind type);
 const struct tracey_struct_member *cg_member(struct tracey_codegen_ctx *ctx, int base_sid,
                                              const char *field);
 enum tracey_type_kind cg_infer_type(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e);
@@ -83,6 +84,15 @@ void cg_add_local(struct tracey_codegen_ctx *ctx, const char *name, int size, bo
                   enum tracey_type_kind type, int struct_id, struct tracey_func_sig *fn_sig);
 void cg_collect_vars_stmt(const struct tracey_stmt *s, struct tracey_codegen_ctx *ctx);
 void cg_emit_load_immediate(struct tracey_codegen_ctx *ctx, uint64_t bits);
+void cg_emit_load_imm_reg(struct tracey_codegen_ctx *ctx, const char *reg, uint64_t bits);
+void cg_emit_add_imm(struct tracey_codegen_ctx *ctx, const char *reg, uint64_t imm);
+void cg_emit_local_addr(struct tracey_codegen_ctx *ctx, const char *reg, int off);
+void cg_emit_local_load(struct tracey_codegen_ctx *ctx, const char *mnemonic, const char *reg,
+                        int off);
+void cg_emit_local_store(struct tracey_codegen_ctx *ctx, const char *mnemonic, const char *reg,
+                         int off);
+void cg_emit_adjust_sp(struct tracey_codegen_ctx *ctx, const char *mnemonic, size_t amount);
+void cg_emit_sp_plus(struct tracey_codegen_ctx *ctx, const char *reg, size_t amount);
 void cg_gen_printf(struct tracey_codegen_ctx *ctx, const struct tracey_call_expr *call);
 void cg_gen_addr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e);
 size_t cg_type_size(struct tracey_codegen_ctx *ctx, enum tracey_type_kind type, int struct_id);

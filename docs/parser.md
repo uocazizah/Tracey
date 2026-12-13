@@ -36,6 +36,20 @@ the unit tests in `test/test_parser.c` in the same change.
 - Function names decay to function pointers.
 - Struct parameters, return values, and pointers are supported; `->` is
   parsed as `(*base).field`.
+- A struct member may declare a fixed-size array (`int vals[3];`,
+  `char name[8];`, `struct Pair pairs[2];`). Scalar array members use the
+  same eight-byte element-slot model as local arrays; struct array members
+  use the nested struct's size and alignment. Array members are indexed
+  with `[]`.
+- `bool` array members are rejected with "bool array members are not
+  supported". Scalar `bool` members remain supported. Local `bool` arrays
+  are outside this restriction.
+- A single member may not exceed `TRACEY_MAX_MEMBER_BYTES` (1 MiB) of
+  storage, and a struct may not exceed `TRACEY_MAX_STRUCT_BYTES` (1 MiB)
+  after alignment padding. A member that is too large is rejected with
+  "Struct member is too large"; a cumulative overflow is rejected with
+  "Struct is too large". These limits keep member offsets and frame
+  displacements within the ranges the AArch64 backend encodes.
 - `typedef` supports arrays (`typedef int A[4];`), struct aliases, function
   pointers, and nested pointer aliases.
 - `sizeof` is resolved during code generation and reports the real size of

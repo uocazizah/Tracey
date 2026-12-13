@@ -34,11 +34,32 @@ static bool parse_source(const char *src)
     struct tracey_program program;
     bool ok;
 
-    tracey_lexer_init(&lexer, src, strlen(src));
+    tracey_lexer_init(&lexer, src, strlen(src)); /* flawfinder: ignore */
     tracey_parser_init(&parser, &lexer);
     ok = tracey_parser_parse(&parser, &program);
 
     tracey_program_free(&program);
+    tracey_parser_free(&parser);
+    return ok;
+}
+
+/*
+ * parse_into_program - parse a source string into a caller-owned program.
+ *
+ * Unlike parse_source, the caller receives the program so it can inspect
+ * the AST and must release it with tracey_program_free afterwards. Parser
+ * diagnostics are released here. Returns true when parsing reported no
+ * errors.
+ */
+static bool parse_into_program(const char *src, struct tracey_program *program)
+{
+    struct tracey_lexer lexer;
+    struct tracey_parser parser;
+    bool ok;
+
+    tracey_lexer_init(&lexer, src, strlen(src)); /* flawfinder: ignore */
+    tracey_parser_init(&parser, &lexer);
+    ok = tracey_parser_parse(&parser, program);
     tracey_parser_free(&parser);
     return ok;
 }
@@ -53,13 +74,41 @@ static size_t parse_error_count(const char *src)
     struct tracey_program program;
     size_t count;
 
-    tracey_lexer_init(&lexer, src, strlen(src));
+    tracey_lexer_init(&lexer, src, strlen(src)); /* flawfinder: ignore */
     tracey_parser_init(&parser, &lexer);
     (void)tracey_parser_parse(&parser, &program);
     count = parser.error_count;
     tracey_program_free(&program);
     tracey_parser_free(&parser);
     return count;
+}
+
+/*
+ * parse_reports_message - true when any diagnostic contains needle.
+ */
+static bool parse_reports_message(const char *src, const char *needle)
+{
+    struct tracey_lexer lexer;
+    struct tracey_parser parser;
+    struct tracey_program program;
+    bool found = false;
+    size_t i;
+
+    tracey_lexer_init(&lexer, src, strlen(src)); /* flawfinder: ignore */
+    tracey_parser_init(&parser, &lexer);
+    (void)tracey_parser_parse(&parser, &program);
+    for (i = 0; i < parser.error_count; i++)
+    {
+        if (parser.errors[i].message != NULL &&
+            strstr(parser.errors[i].message, needle) != NULL)
+        {
+            found = true;
+            break;
+        }
+    }
+    tracey_program_free(&program);
+    tracey_parser_free(&parser);
+    return found;
 }
 
 TEST_CASE(parser_empty_program)
@@ -171,6 +220,132 @@ TEST_CASE(parser_bitwise_not)
     CHECK(parse_source("int main() { return ~0 & 255; }"));
 }
 
+TEST_CASE(parser_struct_scalar_array_member)
+{
+    CHECK(parse_source("struct S { int vals[3]; };"));
+    CHECK(parse_source("struct S { char name[8]; };"));
+}
+
+TEST_CASE(parser_struct_struct_array_member)
+{
+    CHECK(parse_source("struct I { int a; }; struct S { struct I in[2]; };"));
+}
+
+TEST_CASE(parser_struct_array_member_requires_size)
+{
+    CHECK_FALSE(parse_source("struct S { int vals[]; };"));
+}
+
+TEST_CASE(parser_struct_array_member_rejects_zero)
+{
+    CHECK_FALSE(parse_source("struct S { int vals[0]; };"));
+}
+
+TEST_CASE(parser_struct_array_member_rejects_pointer_elements)
+{
+    CHECK_FALSE(parse_source("struct S { int *vals[3]; };"));
+}
+
+TEST_CASE(parser_struct_array_member_rejects_oversized_count)
+{
+    CHECK_FALSE(parse_source("struct S { int vals[18446744073709551615]; };"));
+}
+
+TEST_CASE(parser_struct_array_member_requires_bracket_close)
+{
+    CHECK_FALSE(parse_source("struct S { int vals[3; };"));
+}
+
+TEST_CASE(parser_struct_array_member_rejects_oversized_struct_count)
+{
+    CHECK_FALSE(parse_source("struct I { long a; long b; }; "
+                             "struct S { struct I in[2305843009213693951]; };"));
+}
+
+TEST_CASE(parser_struct_array_member_rejects_cumulative_overflow)
+{
+    CHECK_FALSE(parse_source("struct S { int a[2305843009213693951]; int b[2]; };"));
+    CHECK_FALSE(parse_source("struct S { int a[2305843009213693951]; int b; };"));
+    CHECK(parse_error_count("struct S { int a[2305843009213693951]; int b[2]; };") == 1);
+}
+
+TEST_CASE(parser_struct_array_member_rejects_oversized_member)
+{
+    CHECK_FALSE(parse_source("struct S { int a[131073]; };"));
+    CHECK(parse_reports_message("struct S { int a[131073]; };",
+                                "Struct member is too large"));
+}
+
+TEST_CASE(parser_struct_array_member_rejects_oversized_struct)
+{
+    CHECK_FALSE(parse_source("struct S { int a[131072]; int b[131072]; };"));
+    CHECK(parse_reports_message("struct S { int a[131072]; int b[131072]; };",
+                                "Struct is too large"));
+}
+
+TEST_CASE(parser_struct_bool_array_member_rejected)
+{
+    CHECK_FALSE(parse_source("struct S { bool flags[4]; };"));
+    CHECK(parse_source("struct S { bool flag; };"));
+    CHECK(parse_reports_message("struct S { bool flags[4]; };",
+                                "bool array members are not supported"));
+}
+
+TEST_CASE(parser_struct_array_member_layout)
+{
+    struct tracey_program program;
+    const struct tracey_struct_def *p_def = NULL;
+    size_t i;
+    bool ok = parse_into_program("struct S { char c; int vals[3]; };", &program);
+
+    CHECK(ok);
+    for (i = 0; i < program.struct_count; i++)
+    {
+        if (program.structs[i].name != NULL && strcmp(program.structs[i].name, "S") == 0)
+            p_def = &program.structs[i];
+    }
+    CHECK(p_def != NULL);
+    if (p_def != NULL)
+    {
+        CHECK(p_def->size == 32);
+        CHECK(p_def->member_count == 2);
+        if (p_def->member_count == 2)
+        {
+            CHECK(strcmp(p_def->members[0].name, "c") == 0);
+            CHECK(p_def->members[0].is_array == false);
+            CHECK(p_def->members[0].element_count == 1);
+            CHECK(strcmp(p_def->members[1].name, "vals") == 0);
+            CHECK(p_def->members[1].offset == 8);
+            CHECK(p_def->members[1].is_array == true);
+            CHECK(p_def->members[1].element_count == 3);
+        }
+    }
+    tracey_program_free(&program);
+}
+
+TEST_CASE(parser_struct_single_element_array_member)
+{
+    struct tracey_program program;
+    const struct tracey_struct_def *p_def = NULL;
+    size_t i;
+    bool ok = parse_into_program("struct S { int a[1]; };", &program);
+
+    CHECK(ok);
+    for (i = 0; i < program.struct_count; i++)
+    {
+        if (program.structs[i].name != NULL && strcmp(program.structs[i].name, "S") == 0)
+            p_def = &program.structs[i];
+    }
+    CHECK(p_def != NULL);
+    if (p_def != NULL && p_def->member_count == 1)
+    {
+        CHECK(strcmp(p_def->members[0].name, "a") == 0);
+        CHECK(p_def->members[0].is_array == true);
+        CHECK(p_def->members[0].element_count == 1);
+    }
+    tracey_program_free(&program);
+}
+
 TEST_MAIN_BEGIN("parser")
     TEST_RUN(parser_empty_program);
     TEST_RUN(parser_simple_function);
@@ -191,4 +366,18 @@ TEST_MAIN_BEGIN("parser")
     TEST_RUN(parser_shift_expressions);
     TEST_RUN(parser_hex_and_binary_literals);
     TEST_RUN(parser_bitwise_not);
+    TEST_RUN(parser_struct_scalar_array_member);
+    TEST_RUN(parser_struct_struct_array_member);
+    TEST_RUN(parser_struct_array_member_requires_size);
+    TEST_RUN(parser_struct_array_member_rejects_zero);
+    TEST_RUN(parser_struct_array_member_rejects_pointer_elements);
+    TEST_RUN(parser_struct_array_member_rejects_oversized_count);
+    TEST_RUN(parser_struct_array_member_requires_bracket_close);
+    TEST_RUN(parser_struct_array_member_rejects_oversized_struct_count);
+    TEST_RUN(parser_struct_array_member_rejects_cumulative_overflow);
+    TEST_RUN(parser_struct_array_member_rejects_oversized_member);
+    TEST_RUN(parser_struct_array_member_rejects_oversized_struct);
+    TEST_RUN(parser_struct_bool_array_member_rejected);
+    TEST_RUN(parser_struct_array_member_layout);
+    TEST_RUN(parser_struct_single_element_array_member);
 TEST_MAIN_END
