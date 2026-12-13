@@ -245,14 +245,14 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                     enum tracey_type_kind elem = TRACEY_TYPE_INT;
                     if (it != TRACEY_TYPE_INT)
                         tracey_semantic_error(sa, "Array index must be int", lhs->loc);
-                    if (bt == TRACEY_TYPE_CHAR_PTR) elem = TRACEY_TYPE_CHAR;
-                    else if (bt == TRACEY_TYPE_FLOAT_PTR) elem = TRACEY_TYPE_FLOAT;
-                    else if (bt == TRACEY_TYPE_DOUBLE_PTR) elem = TRACEY_TYPE_DOUBLE;
-                    else if (bt != TRACEY_TYPE_INT_PTR)
+                    if (!tracey_is_pointer(bt))
                         tracey_semantic_error(sa, "Subscript requires array or pointer", lhs->loc);
+                    else
+                        elem = tracey_pointer_element_type(bt);
                     {
                         enum tracey_type_kind rt = tracey_semantic_check_expr(sa, e->as.binary_expr.right, fn);
-                        if (rt != elem && !tracey_semantic_is_narrowing_conversion(elem, rt))
+                        if (!tracey_types_assignable(elem, rt) &&
+                            !tracey_semantic_is_narrowing_conversion(elem, rt))
                             tracey_semantic_error(sa, "Type mismatch in assignment", e->loc);
                         else if (tracey_semantic_is_narrowing_conversion(elem, rt))
                             {

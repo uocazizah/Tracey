@@ -186,6 +186,15 @@ TEST_CASE(semantic_struct_char_array_member_indexing)
                       " char c = s.buf[0]; return 0; }"));
 }
 
+TEST_CASE(semantic_struct_short_long_size_t_array_member_assignment)
+{
+    CHECK(semantic_ok("struct S { short vals[3]; long nums[2]; long long wide[2];"
+                      " size_t sizes[2]; unsigned short uv[2]; unsigned long ul[2]; };"
+                      "int main() { struct S s; s.vals[0] = 1; s.nums[0] = 2;"
+                      " s.wide[0] = 3; s.sizes[0] = 4; s.uv[0] = 5; s.ul[0] = 6;"
+                      " return 0; }"));
+}
+
 TEST_CASE(semantic_struct_struct_array_member_field_access)
 {
     CHECK(semantic_ok("struct I { int a; }; struct S { struct I in[2]; };"
@@ -248,6 +257,7 @@ TEST_MAIN_BEGIN("semantic")
     TEST_RUN(semantic_error_inside_switch_case_body);
     TEST_RUN(semantic_struct_array_member_indexing);
     TEST_RUN(semantic_struct_char_array_member_indexing);
+    TEST_RUN(semantic_struct_short_long_size_t_array_member_assignment);
     TEST_RUN(semantic_struct_struct_array_member_field_access);
     TEST_RUN(semantic_struct_array_member_assignment_rejected);
     TEST_RUN(semantic_struct_single_element_array_member);

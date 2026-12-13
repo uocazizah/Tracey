@@ -236,7 +236,6 @@ enum tracey_type_kind tracey_pointer_element_type(enum tracey_type_kind t)
     {
         case TRACEY_TYPE_CHAR_PTR: return TRACEY_TYPE_CHAR;
         case TRACEY_TYPE_INT_PTR: return TRACEY_TYPE_INT;
-        case TRACEY_TYPE_UNSIGNED_INT: return TRACEY_TYPE_UNSIGNED_INT;
         case TRACEY_TYPE_SHORT_PTR: return TRACEY_TYPE_SHORT;
         case TRACEY_TYPE_UNSIGNED_SHORT_PTR: return TRACEY_TYPE_UNSIGNED_SHORT;
         case TRACEY_TYPE_LONG_PTR: return TRACEY_TYPE_LONG;
@@ -246,6 +245,7 @@ enum tracey_type_kind tracey_pointer_element_type(enum tracey_type_kind t)
         case TRACEY_TYPE_SIZE_T_PTR: return TRACEY_TYPE_SIZE_T;
         case TRACEY_TYPE_FLOAT_PTR: return TRACEY_TYPE_FLOAT;
         case TRACEY_TYPE_DOUBLE_PTR: return TRACEY_TYPE_DOUBLE;
+        case TRACEY_TYPE_STRUCT_PTR: return TRACEY_TYPE_STRUCT;
         case TRACEY_TYPE_PTR_PTR: return TRACEY_TYPE_INT_PTR;
         default: return TRACEY_TYPE_INT;
     }
