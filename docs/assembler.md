@@ -51,6 +51,7 @@ ELF64 relocatable object (`ET_REL`) with sections:
 - Shift instructions support the register forms only: `lsl`, `lsr`, and `asr`
   take three registers, and `mvn` takes a destination and a source register.
 - The assembler does not interpret member layout. The code generator selects
-  the width-specific memory forms for member access, including array members
-  (`ldrb`/`strb` for `char` and `bool`, `ldrh`/`strh` for `short`, and
-  `ldr`/`str` otherwise).
+  the width-specific memory forms for member access (`ldrb`/`strb` for
+  `char` and scalar `bool`, `ldrh`/`strh` for `short`, and `ldr`/`str`
+  otherwise). `bool` array members are rejected by the parser and therefore
+  have no code generation form.

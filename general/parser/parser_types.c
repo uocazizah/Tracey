@@ -3,6 +3,21 @@
 #include <stdint.h>
 
 /*
+ * Backend size limits.
+ *
+ * An array member occupies eight bytes per scalar element slot, so its
+ * total size can grow quickly. The code generator materializes offsets with
+ * a small number of instructions and the runtime frame is a single
+ * subtraction sequence; bounding a member and a whole struct to one
+ * mebibyte keeps every offset comfortably inside the encoded fields and
+ * prevents pathological frame sizes. Both limits are deliberately checked
+ * before the member is added so a rejected declaration never leaves a
+ * partially updated struct layout behind.
+ */
+#define TRACEY_MAX_MEMBER_BYTES (1024u * 1024u)
+#define TRACEY_MAX_STRUCT_BYTES (1024u * 1024u)
+
+/*
  * typedef_is_pointer_kind - true when the type kind names a pointer.
  *
  * Used while parsing declarators so that a second '*' produces the generic
@@ -455,6 +470,19 @@ bool tracey_parse_struct_definition(struct tracey_parser *parser)
                     tracey_parser_recover(parser);
                     continue;
                 }
+                if (mt == TRACEY_TYPE_BOOL)
+                {
+                    /*
+                     * Neither array-decay helper maps a bool element to a
+                     * pointer kind, so an indexed bool member is unusable.
+                     * Reject the declaration instead of accepting a member
+                     * that no expression can access.
+                     */
+                    tracey_parser_error(parser, "bool array members are not supported", &name_tok);
+                    free(mname);
+                    tracey_parser_recover(parser);
+                    continue;
+                }
                 if (member_type_is_pointer(mt))
                 {
                     tracey_parser_error(parser, "Array members cannot have pointer elements",
@@ -491,13 +519,35 @@ bool tracey_parse_struct_definition(struct tracey_parser *parser)
                 }
             }
 
+            if (msize > TRACEY_MAX_MEMBER_BYTES)
+            {
+                tracey_parser_error(parser, "Struct member is too large", &name_tok);
+                free(mname);
+                tracey_parser_recover(parser);
+                continue;
+            }
+
             {
                 const struct tracey_struct_def *p_def = &parser->program->structs[sid];
                 size_t new_alignment =
                     p_def->alignment > malign ? p_def->alignment : malign;
+                size_t member_offset = p_def->size;
+                size_t new_size;
 
-                if (msize > SIZE_MAX - p_def->size ||
-                    p_def->size + msize > SIZE_MAX - (new_alignment - 1))
+                if (member_offset % malign != 0)
+                    member_offset += malign - (member_offset % malign);
+                if (msize > SIZE_MAX - member_offset ||
+                    member_offset + msize > SIZE_MAX - (new_alignment - 1))
+                {
+                    tracey_parser_error(parser, "Struct is too large", &name_tok);
+                    free(mname);
+                    tracey_parser_recover(parser);
+                    continue;
+                }
+                new_size = member_offset + msize;
+                if (new_size % new_alignment != 0)
+                    new_size += new_alignment - (new_size % new_alignment);
+                if (new_size > TRACEY_MAX_STRUCT_BYTES)
                 {
                     tracey_parser_error(parser, "Struct is too large", &name_tok);
                     free(mname);

@@ -34,10 +34,17 @@ regardless of the host the compiler runs on.
 - Struct locals reserve `struct_def.size` bytes (or `N * size` for an array).
   Member access computes the member address through `cg_gen_addr`, honouring
   the struct size as the array stride, and then loads or stores at the
-  declared member width (`ldrb`/`strb` for `char` and `bool`, `ldrh`/`strh`
-  for `short`, and `ldr`/`str` with a `w` or `x` register otherwise). An
-  array member address uses the same eight-byte scalar-element or
-  nested-struct-size stride as a local array.
+  declared member width (`ldrb`/`strb` for `char` and scalar `bool`,
+  `ldrh`/`strh` for `short`, and `ldr`/`str` with a `w` or `x` register
+  otherwise). An array member address uses the same eight-byte
+  scalar-element or nested-struct-size stride as a local array. `bool`
+  array members are rejected by the parser.
+- Frame displacements and member offsets are encoded exactly: offsets that
+  do not fit the signed 9-bit load/store field are reached through a scratch
+  address, and offsets above the 12-bit add/sub immediate are materialized
+  with `movz`/`movk` and applied with the register form. Frames larger than
+  4095 bytes are allocated with several immediate subtractions because the
+  register form of add/sub cannot name the stack pointer.
 - Positional brace initializers evaluate each item and store it at the
   corresponding member offset.
 - Function-pointer variables occupy eight bytes. A bare function name lowers

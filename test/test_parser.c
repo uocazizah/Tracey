@@ -83,6 +83,34 @@ static size_t parse_error_count(const char *src)
     return count;
 }
 
+/*
+ * parse_reports_message - true when any diagnostic contains needle.
+ */
+static bool parse_reports_message(const char *src, const char *needle)
+{
+    struct tracey_lexer lexer;
+    struct tracey_parser parser;
+    struct tracey_program program;
+    bool found = false;
+    size_t i;
+
+    tracey_lexer_init(&lexer, src, strlen(src));
+    tracey_parser_init(&parser, &lexer);
+    (void)tracey_parser_parse(&parser, &program);
+    for (i = 0; i < parser.error_count; i++)
+    {
+        if (parser.errors[i].message != NULL &&
+            strstr(parser.errors[i].message, needle) != NULL)
+        {
+            found = true;
+            break;
+        }
+    }
+    tracey_program_free(&program);
+    tracey_parser_free(&parser);
+    return found;
+}
+
 TEST_CASE(parser_empty_program)
 {
     CHECK(parse_source(""));
@@ -238,6 +266,29 @@ TEST_CASE(parser_struct_array_member_rejects_cumulative_overflow)
 {
     CHECK_FALSE(parse_source("struct S { int a[2305843009213693951]; int b[2]; };"));
     CHECK_FALSE(parse_source("struct S { int a[2305843009213693951]; int b; };"));
+    CHECK(parse_error_count("struct S { int a[2305843009213693951]; int b[2]; };") == 1);
+}
+
+TEST_CASE(parser_struct_array_member_rejects_oversized_member)
+{
+    CHECK_FALSE(parse_source("struct S { int a[131073]; };"));
+    CHECK(parse_reports_message("struct S { int a[131073]; };",
+                                "Struct member is too large"));
+}
+
+TEST_CASE(parser_struct_array_member_rejects_oversized_struct)
+{
+    CHECK_FALSE(parse_source("struct S { int a[131072]; int b[131072]; };"));
+    CHECK(parse_reports_message("struct S { int a[131072]; int b[131072]; };",
+                                "Struct is too large"));
+}
+
+TEST_CASE(parser_struct_bool_array_member_rejected)
+{
+    CHECK_FALSE(parse_source("struct S { bool flags[4]; };"));
+    CHECK(parse_source("struct S { bool flag; };"));
+    CHECK(parse_reports_message("struct S { bool flags[4]; };",
+                                "bool array members are not supported"));
 }
 
 TEST_CASE(parser_struct_array_member_layout)
@@ -324,6 +375,9 @@ TEST_MAIN_BEGIN("parser")
     TEST_RUN(parser_struct_array_member_requires_bracket_close);
     TEST_RUN(parser_struct_array_member_rejects_oversized_struct_count);
     TEST_RUN(parser_struct_array_member_rejects_cumulative_overflow);
+    TEST_RUN(parser_struct_array_member_rejects_oversized_member);
+    TEST_RUN(parser_struct_array_member_rejects_oversized_struct);
+    TEST_RUN(parser_struct_bool_array_member_rejected);
     TEST_RUN(parser_struct_array_member_layout);
     TEST_RUN(parser_struct_single_element_array_member);
 TEST_MAIN_END
