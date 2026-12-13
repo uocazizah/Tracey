@@ -62,11 +62,11 @@ int tracey_program_find_struct_id(const struct tracey_program *program, const ch
 
 bool tracey_struct_add_member(struct tracey_struct_def *def, const char *name,
                               enum tracey_type_kind type, int struct_id,
-                               size_t size, size_t alignment)
+                              size_t element_count, size_t size, size_t alignment)
 {
     size_t i;
 
-    if (def == NULL || name == NULL || size == 0 || alignment == 0)
+    if (def == NULL || name == NULL || element_count == 0 || size == 0 || alignment == 0)
         return false;
     for (i = 0; i < def->member_count; i++)
     {
@@ -85,6 +85,7 @@ bool tracey_struct_add_member(struct tracey_struct_def *def, const char *name,
     }
     def->members[def->member_count].type = type;
     def->members[def->member_count].struct_id = struct_id;
+    def->members[def->member_count].element_count = element_count;
     def->members[def->member_count].name = strdup(name);
     if (def->members[def->member_count].name == NULL)
         return false;

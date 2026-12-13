@@ -171,6 +171,37 @@ TEST_CASE(parser_bitwise_not)
     CHECK(parse_source("int main() { return ~0 & 255; }"));
 }
 
+TEST_CASE(parser_struct_scalar_array_member)
+{
+    CHECK(parse_source("struct S { int vals[3]; };"));
+    CHECK(parse_source("struct S { char name[8]; };"));
+}
+
+TEST_CASE(parser_struct_struct_array_member)
+{
+    CHECK(parse_source("struct I { int a; }; struct S { struct I in[2]; };"));
+}
+
+TEST_CASE(parser_struct_array_member_requires_size)
+{
+    CHECK_FALSE(parse_source("struct S { int vals[]; };"));
+}
+
+TEST_CASE(parser_struct_array_member_rejects_zero)
+{
+    CHECK_FALSE(parse_source("struct S { int vals[0]; };"));
+}
+
+TEST_CASE(parser_struct_array_member_rejects_pointer_elements)
+{
+    CHECK_FALSE(parse_source("struct S { int *vals[3]; };"));
+}
+
+TEST_CASE(parser_struct_array_member_rejects_oversized_count)
+{
+    CHECK_FALSE(parse_source("struct S { int vals[18446744073709551615]; };"));
+}
+
 TEST_MAIN_BEGIN("parser")
     TEST_RUN(parser_empty_program);
     TEST_RUN(parser_simple_function);
@@ -191,4 +222,10 @@ TEST_MAIN_BEGIN("parser")
     TEST_RUN(parser_shift_expressions);
     TEST_RUN(parser_hex_and_binary_literals);
     TEST_RUN(parser_bitwise_not);
+    TEST_RUN(parser_struct_scalar_array_member);
+    TEST_RUN(parser_struct_struct_array_member);
+    TEST_RUN(parser_struct_array_member_requires_size);
+    TEST_RUN(parser_struct_array_member_rejects_zero);
+    TEST_RUN(parser_struct_array_member_rejects_pointer_elements);
+    TEST_RUN(parser_struct_array_member_rejects_oversized_count);
 TEST_MAIN_END

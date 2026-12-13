@@ -210,17 +210,12 @@ struct tracey_stmt *tracey_parse_switch(struct tracey_parser *parser)
 }
 
 /*
- * tracey_parse_struct_definition - parse a file-scope struct declaration.
+ * tracey_parse_var_decl_as_stmt - parse a variable declaration statement.
  *
- * The current token must be the struct keyword. The function registers the
- * tag with parser->program, parses the brace-enclosed member list, and
- * consumes the trailing semicolon. Members are limited to scalar and struct
- * value types; a member may not be an array or a pointer.
- *
- * Returns true when the definition and its terminating semicolon were
- * consumed, or false after reporting an error. On failure the caller
- * synchronizes at the statement level; a partially built definition may
- * remain registered in the program.
+ * The current token starts the declaration's type specifier. The function
+ * parses the type, the optional pointer, array, or function-pointer
+ * declarator, and the name, and returns the corresponding declaration
+ * statement. Returns NULL after reporting an error.
  */
 
 struct tracey_stmt *tracey_parse_var_decl_as_stmt(struct tracey_parser *parser)
