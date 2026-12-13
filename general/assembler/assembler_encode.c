@@ -1,5 +1,25 @@
 #include "assembler_internal.h"
 
+/*
+ * asm_imm_in_range - reject an immediate that the encoding cannot represent.
+ *
+ * The AArch64 fields handled here are narrow and truncating them silently
+ * produces valid-looking instructions that address the wrong location. Every
+ * immediate or displacement encoder validates its value through this helper
+ * so an out-of-range value becomes an assembly error instead.
+ */
+static bool asm_imm_in_range(struct asm_emit *e, int value, int min_value, int max_value,
+                             const char *mnemonic, const char *field)
+{
+    if (value < min_value || value > max_value)
+    {
+        asm_set_error(e->p_result, "%s %s %d is out of range (%d..%d)", mnemonic, field, value,
+                      min_value, max_value);
+        return false;
+    }
+    return true;
+}
+
 enum asm_encode_status asm_encode_line(struct asm_emit *e, const char *mnemonic,
                                                struct asm_slice operands)
 {
@@ -41,6 +61,14 @@ enum asm_encode_status asm_encode_line(struct asm_emit *e, const char *mnemonic,
             if (hp != ASM_NPOS &&
                 !asm_parse_int(asm_slice_sub(ops[2], hp + 1, ASM_NPOS), &shift))
                 return asm_fail_operands(e, mnemonic);
+        }
+        if (!asm_imm_in_range(e, imm, 0, 65535, mnemonic, "immediate"))
+            return ASM_ENCODE_ERROR;
+        if (shift < 0 || shift > 48 || shift % 16 != 0)
+        {
+            asm_set_error(e->p_result, "%s shift %d is out of range (0, 16, 32, 48)", mnemonic,
+                          shift);
+            return ASM_ENCODE_ERROR;
         }
         insn = 0xF2800000u | (((uint32_t)(shift / 16) & 0x3u) << 21) |
                (((uint32_t)imm & 0xFFFFu) << 5) | ((uint32_t)rd & 0x1Fu);
@@ -283,7 +311,25 @@ enum asm_encode_status asm_encode_line(struct asm_emit *e, const char *mnemonic,
             rd = asm_regnum(ops[0]);
             if (!asm_parse_int(asm_slice_sub(ops[1], 1, ASM_NPOS), &imm))
                 return asm_fail_msg(e, "Invalid move instruction");
-            insn = 0xD2800000u | ((uint32_t)rd & 0x1Fu) | (((uint32_t)imm & 0xFFFFu) << 5);
+            if (imm < 0)
+            {
+                /*
+                 * A negative immediate is not representable by MOVZ. Emit
+                 * MOVN (move wide with NOT) instead so that a value such as
+                 * -1 becomes all ones rather than being truncated.
+                 */
+                if (!asm_imm_in_range(e, imm, -65536, -1, mnemonic, "immediate"))
+                    return ASM_ENCODE_ERROR;
+                insn = 0x92800000u | ((uint32_t)rd & 0x1Fu) |
+                       (((~(uint32_t)imm) & 0xFFFFu) << 5);
+            }
+            else
+            {
+                if (!asm_imm_in_range(e, imm, 0, 65535, mnemonic, "immediate"))
+                    return ASM_ENCODE_ERROR;
+                insn = 0xD2800000u | ((uint32_t)rd & 0x1Fu) |
+                       (((uint32_t)imm & 0xFFFFu) << 5);
+            }
         }
         else
         {
@@ -317,6 +363,8 @@ enum asm_encode_status asm_encode_line(struct asm_emit *e, const char *mnemonic,
             rn = asm_regnum(ops[1]);
             if (!asm_parse_int(asm_slice_sub(ops[2], 1, ASM_NPOS), &imm))
                 return asm_fail_msg(e, "Invalid add/subtract instruction");
+            if (!asm_imm_in_range(e, imm, 0, 4095, mnemonic, "immediate"))
+                return ASM_ENCODE_ERROR;
             insn = (is_sub ? 0xD1000000u : 0x91000000u) | ((uint32_t)rd & 0x1Fu) |
                    (((uint32_t)rn & 0x1Fu) << 5) | (((uint32_t)imm & 0xFFFu) << 10);
         }
@@ -401,6 +449,8 @@ enum asm_encode_status asm_encode_line(struct asm_emit *e, const char *mnemonic,
             rn = asm_regnum(ops[0]);
             if (!asm_parse_int(asm_slice_sub(ops[1], 1, ASM_NPOS), &imm))
                 return asm_fail_operands(e, mnemonic);
+            if (!asm_imm_in_range(e, imm, 0, 4095, mnemonic, "immediate"))
+                return ASM_ENCODE_ERROR;
             insn = 0xF100001Fu | (((uint32_t)rn & 0x1Fu) << 5) |
                    (((uint32_t)imm & 0xFFFu) << 10);
         }
@@ -508,13 +558,18 @@ enum asm_encode_status asm_encode_line(struct asm_emit *e, const char *mnemonic,
         }
         if (strcmp(mnemonic, "ldrb") == 0)
         {
+            if (!asm_imm_in_range(e, offset, 0, 4095, mnemonic, "offset"))
+                return ASM_ENCODE_ERROR;
             insn = 0x39400000u | (((uint32_t)offset & 0xFFFu) << 10) |
                    (((uint32_t)base & 0x1Fu) << 5) | ((uint32_t)rt & 0x1Fu);
         }
         else
         {
-            uint32_t uimm = (uint32_t)offset & 0x1FFu;
+            uint32_t uimm;
 
+            if (!asm_imm_in_range(e, offset, -256, 255, mnemonic, "offset"))
+                return ASM_ENCODE_ERROR;
+            uimm = (uint32_t)offset & 0x1FFu;
             insn = 0x38000000u | (uimm << 12) | (((uint32_t)base & 0x1Fu) << 5) |
                    ((uint32_t)rt & 0x1Fu);
         }
@@ -543,6 +598,8 @@ enum asm_encode_status asm_encode_line(struct asm_emit *e, const char *mnemonic,
         {
             base = asm_regnum(inside);
         }
+        if (!asm_imm_in_range(e, offset, -256, 255, mnemonic, "offset"))
+            return ASM_ENCODE_ERROR;
         if (strcmp(mnemonic, "ldrh") == 0)
         {
             insn = 0x78400000u | (((uint32_t)offset & 0x1FFu) << 12) |
@@ -640,11 +697,14 @@ enum asm_encode_status asm_encode_line(struct asm_emit *e, const char *mnemonic,
                 offset = 0;
         }
         /* imm7 is a signed multiple of eight in the range -64..63. */
+        if (offset % 8 != 0)
+        {
+            asm_set_error(e->p_result, "%s offset %d is not a multiple of 8", mnemonic, offset);
+            return ASM_ENCODE_ERROR;
+        }
         imm7 = offset / 8;
-        if (imm7 < -64)
-            imm7 = -64;
-        if (imm7 > 63)
-            imm7 = 63;
+        if (!asm_imm_in_range(e, imm7, -64, 63, mnemonic, "offset"))
+            return ASM_ENCODE_ERROR;
         uimm = (uint32_t)imm7 & 0x7Fu;
         if (strcmp(mnemonic, "stp") == 0)
         {
@@ -703,6 +763,8 @@ enum asm_encode_status asm_encode_line(struct asm_emit *e, const char *mnemonic,
         /* The 9-bit signed displacement is placed at bits 12..20. The
            original encoder used the same base for the pre-index and the
            plain signed-offset forms; that quirk is preserved here. */
+        if (!asm_imm_in_range(e, offset, -256, 255, mnemonic, "offset"))
+            return ASM_ENCODE_ERROR;
         imm9 = offset & 0x1FF;
         if (pre)
         {
@@ -746,6 +808,12 @@ enum asm_encode_status asm_encode_line(struct asm_emit *e, const char *mnemonic,
                 return ASM_ENCODE_ERROR;
             }
             delta = (int64_t)label->offset - (int64_t)e->off;
+        }
+        if (delta < -1048576 || delta > 1048575)
+        {
+            asm_set_error(e->p_result, "adr target is out of range: %lld",
+                          (long long)delta);
+            return ASM_ENCODE_ERROR;
         }
         /* ADR: immlo occupies bits 29..30, immhi bits 5..23. */
         insn = 0x10000000u | ((uint32_t)(delta & 0x3) << 29) |
