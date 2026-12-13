@@ -1,0 +1,22 @@
+// case_82.trc: struct member char array
+// expect_exit: 0
+// expect_stdout: hello
+
+struct Name
+{
+    char buf[8];
+};
+
+int main()
+{
+    struct Name n;
+
+    n.buf[0] = 'h';
+    n.buf[1] = 'e';
+    n.buf[2] = 'l';
+    n.buf[3] = 'l';
+    n.buf[4] = 'o';
+    n.buf[5] = '\0';
+    print(n.buf);
+    return 0;
+}

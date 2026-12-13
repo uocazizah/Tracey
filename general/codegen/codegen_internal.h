@@ -76,6 +76,7 @@ void cg_emit(struct tracey_codegen_ctx *ctx, const char *s);
 void cg_emitf(struct tracey_codegen_ctx *ctx, const char *fmt, ...);
 char *cg_new_label(struct tracey_codegen_ctx *ctx, const char *prefix);
 int cg_infer_struct_id(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e);
+enum tracey_type_kind cg_decay_array_type(enum tracey_type_kind type);
 const struct tracey_struct_member *cg_member(struct tracey_codegen_ctx *ctx, int base_sid,
                                              const char *field);
 enum tracey_type_kind cg_infer_type(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e);

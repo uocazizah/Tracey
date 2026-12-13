@@ -1,0 +1,19 @@
+// case_81.trc: struct member int array
+// expect_exit: 0
+// expect_stdout: 60
+
+struct S
+{
+    int vals[3];
+};
+
+int main()
+{
+    struct S s;
+
+    s.vals[0] = 10;
+    s.vals[1] = 20;
+    s.vals[2] = 30;
+    print(s.vals[0] + s.vals[1] + s.vals[2]);
+    return 0;
+}

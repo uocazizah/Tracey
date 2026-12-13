@@ -313,6 +313,42 @@ cg_member(struct tracey_codegen_ctx *ctx, int base_sid, const char *field)
 }
 
 
+/*
+ * cg_decay_array_type - map an array element type to its pointer type.
+ *
+ * Mirrors the local-array decay performed by cg_collect_vars_stmt so that
+ * member arrays produce the same pointer types as local arrays.
+ */
+enum tracey_type_kind cg_decay_array_type(enum tracey_type_kind type)
+{
+    switch (type)
+    {
+        case TRACEY_TYPE_INT:
+        case TRACEY_TYPE_UNSIGNED_INT:
+            return TRACEY_TYPE_INT_PTR;
+        case TRACEY_TYPE_CHAR:
+            return TRACEY_TYPE_CHAR_PTR;
+        case TRACEY_TYPE_SHORT:
+        case TRACEY_TYPE_UNSIGNED_SHORT:
+            return TRACEY_TYPE_SHORT_PTR;
+        case TRACEY_TYPE_LONG:
+        case TRACEY_TYPE_UNSIGNED_LONG:
+            return TRACEY_TYPE_LONG_PTR;
+        case TRACEY_TYPE_LONG_LONG:
+        case TRACEY_TYPE_UNSIGNED_LONG_LONG:
+            return TRACEY_TYPE_LONG_LONG_PTR;
+        case TRACEY_TYPE_SIZE_T:
+            return TRACEY_TYPE_SIZE_T_PTR;
+        case TRACEY_TYPE_FLOAT:
+            return TRACEY_TYPE_FLOAT_PTR;
+        case TRACEY_TYPE_DOUBLE:
+            return TRACEY_TYPE_DOUBLE_PTR;
+        default:
+            return type;
+    }
+}
+
+
 enum tracey_type_kind cg_infer_type(struct tracey_codegen_ctx *ctx,
                                            const struct tracey_expr *e)
 {
@@ -490,20 +526,15 @@ enum tracey_type_kind cg_infer_type(struct tracey_codegen_ctx *ctx,
             return TRACEY_TYPE_INT;
         case TRACEY_EXPR_MEMBER:
         {
-            int sid = cg_infer_struct_id(ctx, e);
-            if (sid >= 0 && ctx->program != NULL && (size_t)sid < ctx->program->struct_count)
-            {
-                const struct tracey_struct_def *def = &ctx->program->structs[sid];
-                size_t i;
+            int base_sid = cg_infer_struct_id(ctx, e->as.member_expr.base);
+            const struct tracey_struct_member *m =
+                cg_member(ctx, base_sid, e->as.member_expr.field);
 
-                for (i = 0; i < def->member_count; i++)
-                {
-                    if (def->members[i].name != NULL &&
-                        strcmp(def->members[i].name, e->as.member_expr.field) == 0)
-                        return def->members[i].type;
-                }
-            }
-            return TRACEY_TYPE_INT;
+            if (m == NULL)
+                return TRACEY_TYPE_INT;
+            if (m->is_array)
+                return cg_decay_array_type(m->type);
+            return m->type;
         }
         default:
             return TRACEY_TYPE_INT;
@@ -587,30 +618,7 @@ void cg_collect_vars_stmt(const struct tracey_stmt *s, struct tracey_codegen_ctx
             }
             else if (s->as.var_decl_stmt.array_size > 0)
             {
-                if (t == TRACEY_TYPE_INT)
-                    t = TRACEY_TYPE_INT_PTR;
-                else if (t == TRACEY_TYPE_UNSIGNED_INT)
-                    t = TRACEY_TYPE_INT_PTR;
-                else if (t == TRACEY_TYPE_CHAR)
-                    t = TRACEY_TYPE_CHAR_PTR;
-                else if (t == TRACEY_TYPE_SHORT)
-                    t = TRACEY_TYPE_SHORT_PTR;
-                else if (t == TRACEY_TYPE_UNSIGNED_SHORT)
-                    t = TRACEY_TYPE_SHORT_PTR;
-                else if (t == TRACEY_TYPE_LONG)
-                    t = TRACEY_TYPE_LONG_PTR;
-                else if (t == TRACEY_TYPE_UNSIGNED_LONG)
-                    t = TRACEY_TYPE_LONG_PTR;
-                else if (t == TRACEY_TYPE_LONG_LONG)
-                    t = TRACEY_TYPE_LONG_LONG_PTR;
-                else if (t == TRACEY_TYPE_UNSIGNED_LONG_LONG)
-                    t = TRACEY_TYPE_LONG_LONG_PTR;
-                else if (t == TRACEY_TYPE_SIZE_T)
-                    t = TRACEY_TYPE_SIZE_T_PTR;
-                else if (t == TRACEY_TYPE_FLOAT)
-                    t = TRACEY_TYPE_FLOAT_PTR;
-                else if (t == TRACEY_TYPE_DOUBLE)
-                    t = TRACEY_TYPE_DOUBLE_PTR;
+                t = cg_decay_array_type(t);
             }
             cg_add_local(ctx, s->as.var_decl_stmt.name, sz,
                          s->as.var_decl_stmt.array_size > 0, t, sid,

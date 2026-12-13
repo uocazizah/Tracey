@@ -850,6 +850,11 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                 cg_member(ctx, base_sid, e->as.member_expr.field);
             enum tracey_type_kind mt = (m != NULL) ? m->type : TRACEY_TYPE_INT;
 
+            if (m != NULL && m->is_array)
+            {
+                cg_gen_addr(ctx, e);
+                return;
+            }
             cg_gen_addr(ctx, e);
             if (mt == TRACEY_TYPE_CHAR || mt == TRACEY_TYPE_BOOL)
                 cg_emit(ctx, "ldrb w0, [x0]");
@@ -921,6 +926,22 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                 if (e->as.binary_expr.left->kind == TRACEY_EXPR_INDEX)
                 {
                     const struct tracey_expr *ix = e->as.binary_expr.left;
+                    enum tracey_type_kind bt =
+                        cg_infer_type(ctx, ix->as.index_expr.base);
+                    int stride = 8;
+
+                    if (bt == TRACEY_TYPE_CHAR_PTR)
+                        stride = 1;
+                    else if (bt == TRACEY_TYPE_STRUCT)
+                    {
+                        int sid = cg_infer_struct_id(ctx, ix->as.index_expr.base);
+
+                        if (sid >= 0 && ctx->program != NULL &&
+                            (size_t)sid < ctx->program->struct_count)
+                            stride = (int)ctx->program->structs[sid].size;
+                        if (stride <= 0)
+                            stride = 8;
+                    }
 
                     cg_gen_expr(ctx, ix->as.index_expr.base);
                     cg_emit(ctx, "sub sp, sp, #16");
@@ -929,7 +950,7 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                     cg_emit(ctx, "mov x1, x0");
                     cg_emit(ctx, "ldr x0, [sp]");
                     cg_emit(ctx, "add sp, sp, #16");
-                    cg_emit(ctx, "mov x2, #8");
+                    cg_emitf(ctx, "mov x2, #%d", stride);
                     cg_emit(ctx, "mul x3, x1, x2");
                     cg_emit(ctx, "add x0, x0, x3");
                     cg_emit(ctx, "sub sp, sp, #16");
@@ -937,7 +958,10 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                     cg_gen_expr(ctx, e->as.binary_expr.right);
                     cg_emit(ctx, "ldr x1, [sp]");
                     cg_emit(ctx, "add sp, sp, #16");
-                    cg_emit(ctx, "str x0, [x1]");
+                    if (bt == TRACEY_TYPE_CHAR_PTR)
+                        cg_emit(ctx, "strb w0, [x1]");
+                    else
+                        cg_emit(ctx, "str x0, [x1]");
                     return;
                 }
                 if (e->as.binary_expr.left->kind == TRACEY_EXPR_DEREF)
