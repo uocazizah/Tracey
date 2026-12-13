@@ -458,16 +458,19 @@ struct tracey_function_decl
  *
  * type is the member's element type and struct_id is the nested struct
  * definition when type is TRACEY_TYPE_STRUCT or TRACEY_TYPE_STRUCT_PTR;
- * it is -1 otherwise. element_count is 1 for scalar and pointer members
- * and N for a fixed-size array member. offset is the byte offset from the
- * start of the struct. Scalar array members use the compiler's eight-byte
- * element-slot model (size 8*N, alignment 8); struct array members use N
- * times the nested definition's size and alignment.
+ * it is -1 otherwise. is_array is true only for a fixed-size array member,
+ * so a scalar member and a one-element array member remain distinguishable.
+ * element_count is 1 for scalar and pointer members and N for a fixed-size
+ * array member. offset is the byte offset from the start of the struct.
+ * Scalar array members use the compiler's eight-byte element-slot model
+ * (size 8*N, alignment 8); struct array members use N times the nested
+ * definition's size and alignment.
  */
 struct tracey_struct_member
 {
     enum tracey_type_kind type;
     int struct_id;
+    bool is_array;
     size_t element_count;
     char *name;
     size_t offset;
@@ -540,9 +543,11 @@ int tracey_program_find_struct_id(const struct tracey_program *program, const ch
 /*
  * tracey_struct_add_member - append a member to a struct definition.
  *
- * The member name is copied. element_count is the number of elements in an
- * array member, or 1 for a scalar or pointer member; it must be greater
- * than zero. size is the member's total storage in bytes. offset is set to
+ * The member name is copied. is_array marks a fixed-size array member so it
+ * can be told apart from a scalar member with the same element_count.
+ * element_count is the number of elements in an array member, or 1 for a
+ * scalar or pointer member; it must be greater than zero. size is the
+ * member's total storage in bytes. offset is set to
  * the current size of the definition, aligned up to alignment, and the
  * definition's size grows by size, then rounds up to the definition's
  * alignment so that later members stay naturally aligned. Returns false on
@@ -552,7 +557,8 @@ int tracey_program_find_struct_id(const struct tracey_program *program, const ch
  */
 bool tracey_struct_add_member(struct tracey_struct_def *def, const char *name,
                               enum tracey_type_kind type, int struct_id,
-                              size_t element_count, size_t size, size_t alignment);
+                              bool is_array, size_t element_count, size_t size,
+                              size_t alignment);
 
 #ifdef __cplusplus
 }

@@ -94,7 +94,7 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                 tracey_semantic_error(sa, buf, e->loc);
                 return TRACEY_TYPE_INT;
             }
-            if (m->element_count > 1)
+            if (m->is_array)
                 return tracey_semantic_decay_array_type(m->type);
             return m->type;
         }
@@ -289,7 +289,7 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                     const struct tracey_struct_member *am =
                         tracey_semantic_member(sa, msid, lhs->as.member_expr.field);
 
-                    if (am != NULL && am->element_count > 1)
+                    if (am != NULL && am->is_array)
                     {
                         tracey_semantic_error(sa, "Cannot assign to an array member", lhs->loc);
                         (void)tracey_semantic_check_expr(sa, e->as.binary_expr.right, fn);
@@ -411,7 +411,7 @@ enum tracey_type_kind tracey_semantic_check_expr(struct tracey_semantic_analyzer
                             const struct tracey_struct_member *am =
                                 tracey_semantic_member(sa, msid, lhs->as.member_expr.field);
 
-                            if (am != NULL && am->element_count > 1)
+                            if (am != NULL && am->is_array)
                             {
                                 tracey_semantic_error(sa, "Cannot assign to an array member",
                                                       lhs->loc);

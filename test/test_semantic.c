@@ -199,6 +199,24 @@ TEST_CASE(semantic_struct_array_member_assignment_rejected)
                             "int main() { struct S s; s.vals = 0; return 0; }"));
 }
 
+TEST_CASE(semantic_struct_single_element_array_member)
+{
+    CHECK(semantic_ok("struct S { int a[1]; };"
+                      "int main() { struct S s; s.a[0] = 7; return s.a[0]; }"));
+}
+
+TEST_CASE(semantic_struct_single_element_array_assignment_rejected)
+{
+    CHECK_FALSE(semantic_ok("struct S { int a[1]; };"
+                            "int main() { struct S s; s.a = 0; return 0; }"));
+}
+
+TEST_CASE(semantic_struct_compound_array_member_assignment_rejected)
+{
+    CHECK_FALSE(semantic_ok("struct S { int vals[2]; };"
+                            "int main() { struct S s; s.vals += 1; return 0; }"));
+}
+
 TEST_CASE(semantic_struct_pointer_member)
 {
     CHECK(semantic_ok("struct S { int *p; };"
@@ -232,5 +250,8 @@ TEST_MAIN_BEGIN("semantic")
     TEST_RUN(semantic_struct_char_array_member_indexing);
     TEST_RUN(semantic_struct_struct_array_member_field_access);
     TEST_RUN(semantic_struct_array_member_assignment_rejected);
+    TEST_RUN(semantic_struct_single_element_array_member);
+    TEST_RUN(semantic_struct_single_element_array_assignment_rejected);
+    TEST_RUN(semantic_struct_compound_array_member_assignment_rejected);
     TEST_RUN(semantic_struct_pointer_member);
 TEST_MAIN_END

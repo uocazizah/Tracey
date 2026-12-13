@@ -396,6 +396,7 @@ bool tracey_parse_struct_definition(struct tracey_parser *parser)
             size_t mcount = 1;
             size_t msize = 8;
             size_t malign = 8;
+            bool marray = false;
 
             switch (mt)
             {
@@ -471,6 +472,7 @@ bool tracey_parse_struct_definition(struct tracey_parser *parser)
                     continue;
                 }
                 mcount = (size_t)count;
+                marray = true;
                 if (mt == TRACEY_TYPE_STRUCT)
                 {
                     if (msize == 0 || count > (unsigned long long)(SIZE_MAX / msize))
@@ -505,7 +507,7 @@ bool tracey_parse_struct_definition(struct tracey_parser *parser)
             }
 
             if (!tracey_struct_add_member(&parser->program->structs[sid], mname, mt,
-                                          member_sid, mcount, msize, malign))
+                                          member_sid, marray, mcount, msize, malign))
             {
                 char buf[256];
                 snprintf(buf, sizeof(buf), "Duplicate struct member '%s'", mname ? mname : "");
