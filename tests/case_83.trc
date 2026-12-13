@@ -1,0 +1,14 @@
+// case_83.trc: sizeof a struct member array
+// expect_exit: 24
+
+struct S
+{
+    int vals[3];
+};
+
+int main()
+{
+    struct S s;
+
+    return sizeof(s.vals);
+}

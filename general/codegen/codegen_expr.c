@@ -1,6 +1,41 @@
 #include "codegen_internal.h"
 
 /*
+ * cg_member_array_size - resolve the storage size of an array member.
+ *
+ * Returns true and stores the total byte size of the member array when e is
+ * a member access naming a fixed-size array member. Scalar arrays use the
+ * eight-byte element-slot model; struct arrays use the nested struct size.
+ */
+static bool cg_member_array_size(struct tracey_codegen_ctx *ctx,
+                                 const struct tracey_expr *e, size_t *p_size)
+{
+    int base_sid;
+    const struct tracey_struct_member *m;
+    size_t size;
+
+    if (ctx == NULL || e == NULL || p_size == NULL || e->kind != TRACEY_EXPR_MEMBER)
+        return false;
+    base_sid = cg_infer_struct_id(ctx, e->as.member_expr.base);
+    m = cg_member(ctx, base_sid, e->as.member_expr.field);
+    if (m == NULL || !m->is_array)
+        return false;
+    if (m->type == TRACEY_TYPE_STRUCT)
+    {
+        if (m->struct_id < 0 || ctx->program == NULL ||
+            (size_t)m->struct_id >= ctx->program->struct_count)
+            return false;
+        size = m->element_count * ctx->program->structs[m->struct_id].size;
+    }
+    else
+    {
+        size = 8 * m->element_count;
+    }
+    *p_size = size;
+    return true;
+}
+
+/*
  * cg_gen_printf - lower a printf call with a literal format string.
  *
  * Text segments are interned and printed with the string helper. %d and %s
@@ -204,6 +239,11 @@ bool cg_eval_const(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e, 
             size_t sz;
             if (e->as.sizeof_expr.is_type)
                 sz = cg_type_size(ctx, e->as.sizeof_expr.type, e->as.sizeof_expr.struct_id);
+            else if (e->as.sizeof_expr.operand != NULL &&
+                     cg_member_array_size(ctx, e->as.sizeof_expr.operand, &sz))
+            {
+                /* array member size already computed */
+            }
             else if (e->as.sizeof_expr.operand != NULL)
             {
                 enum tracey_type_kind t = cg_infer_type(ctx, e->as.sizeof_expr.operand);
@@ -1364,6 +1404,11 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
             size_t sz = 8;
             if (e->as.sizeof_expr.is_type)
                 sz = cg_type_size(ctx, e->as.sizeof_expr.type, e->as.sizeof_expr.struct_id);
+            else if (e->as.sizeof_expr.operand != NULL &&
+                     cg_member_array_size(ctx, e->as.sizeof_expr.operand, &sz))
+            {
+                /* array member size already computed */
+            }
             else if (e->as.sizeof_expr.operand != NULL)
             {
                 /* Arrays: sizeof the whole array, not one element. */
