@@ -810,7 +810,15 @@ void cg_gen_expr(struct tracey_codegen_ctx *ctx, const struct tracey_expr *e)
                         cg_gen_addr(ctx, e->as.call_expr.args[i]);
                     else
                         cg_gen_expr(ctx, e->as.call_expr.args[i]);
-                    cg_emitf(ctx, "str x0, [sp, #%zu]", i * 8);
+                    if (i * 8 <= 255)
+                        cg_emitf(ctx, "str x0, [sp, #%zu]", i * 8);
+                    else
+                    {
+                        /* x9 is not live here; the call target uses it only
+                         * after the argument registers have been loaded. */
+                        cg_emit_sp_plus(ctx, "x9", i * 8);
+                        cg_emit(ctx, "str x0, [x9]");
+                    }
                 }
 
                 _nreg = _n < 8 ? _n : 8;
