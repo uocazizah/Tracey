@@ -168,6 +168,44 @@ TEST_CASE(semantic_error_inside_switch_case_body)
     CHECK_FALSE(semantic_ok("int main() { switch (1) { case 1: { bool b = 1; } } return 0; }"));
 }
 
+TEST_CASE(semantic_struct_array_member_indexing)
+{
+    CHECK(semantic_ok("struct S { int vals[3]; };"
+                      "int main() { struct S s; s.vals[0] = 1; s.vals[1] = 2;"
+                      " return s.vals[1]; }"));
+}
+
+TEST_CASE(semantic_struct_char_array_member_indexing)
+{
+    /*
+     * The language requires an exact return type, so the indexed char is
+     * stored in a char local instead of being returned from int main.
+     */
+    CHECK(semantic_ok("struct S { char buf[4]; };"
+                      "int main() { struct S s; s.buf[0] = 'h';"
+                      " char c = s.buf[0]; return 0; }"));
+}
+
+TEST_CASE(semantic_struct_struct_array_member_field_access)
+{
+    CHECK(semantic_ok("struct I { int a; }; struct S { struct I in[2]; };"
+                      "int main() { struct S s; s.in[1].a = 5;"
+                      " return s.in[1].a; }"));
+}
+
+TEST_CASE(semantic_struct_array_member_assignment_rejected)
+{
+    CHECK_FALSE(semantic_ok("struct S { int vals[3]; };"
+                            "int main() { struct S s; s.vals = 0; return 0; }"));
+}
+
+TEST_CASE(semantic_struct_pointer_member)
+{
+    CHECK(semantic_ok("struct S { int *p; };"
+                      "int main() { struct S s; int x; x = 42; s.p = &x;"
+                      " return *s.p; }"));
+}
+
 TEST_MAIN_BEGIN("semantic")
     TEST_RUN(semantic_valid_program);
     TEST_RUN(semantic_undefined_variable);
@@ -190,4 +228,9 @@ TEST_MAIN_BEGIN("semantic")
     TEST_RUN(semantic_error_inside_for_loop_body);
     TEST_RUN(semantic_error_inside_do_while_loop_body);
     TEST_RUN(semantic_error_inside_switch_case_body);
+    TEST_RUN(semantic_struct_array_member_indexing);
+    TEST_RUN(semantic_struct_char_array_member_indexing);
+    TEST_RUN(semantic_struct_struct_array_member_field_access);
+    TEST_RUN(semantic_struct_array_member_assignment_rejected);
+    TEST_RUN(semantic_struct_pointer_member);
 TEST_MAIN_END

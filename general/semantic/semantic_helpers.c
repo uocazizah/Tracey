@@ -193,6 +193,43 @@ bool tracey_is_pointer(enum tracey_type_kind t)
     }
 }
 
+/*
+ * tracey_semantic_decay_array_type - map an array element type to a pointer.
+ *
+ * Scalar element types decay to the corresponding pointer kind. Struct and
+ * pointer types are returned unchanged: struct arrays keep their struct
+ * value kind so that indexing yields struct values, and pointer arrays are
+ * not supported by the language.
+ */
+enum tracey_type_kind tracey_semantic_decay_array_type(enum tracey_type_kind type)
+{
+    switch (type)
+    {
+        case TRACEY_TYPE_INT:
+        case TRACEY_TYPE_UNSIGNED_INT:
+            return TRACEY_TYPE_INT_PTR;
+        case TRACEY_TYPE_CHAR:
+            return TRACEY_TYPE_CHAR_PTR;
+        case TRACEY_TYPE_SHORT:
+        case TRACEY_TYPE_UNSIGNED_SHORT:
+            return TRACEY_TYPE_SHORT_PTR;
+        case TRACEY_TYPE_LONG:
+        case TRACEY_TYPE_UNSIGNED_LONG:
+            return TRACEY_TYPE_LONG_PTR;
+        case TRACEY_TYPE_LONG_LONG:
+        case TRACEY_TYPE_UNSIGNED_LONG_LONG:
+            return TRACEY_TYPE_LONG_LONG_PTR;
+        case TRACEY_TYPE_SIZE_T:
+            return TRACEY_TYPE_SIZE_T_PTR;
+        case TRACEY_TYPE_FLOAT:
+            return TRACEY_TYPE_FLOAT_PTR;
+        case TRACEY_TYPE_DOUBLE:
+            return TRACEY_TYPE_DOUBLE_PTR;
+        default:
+            return type;
+    }
+}
+
 enum tracey_type_kind tracey_pointer_element_type(enum tracey_type_kind t)
 {
     switch (t)

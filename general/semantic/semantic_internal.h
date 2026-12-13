@@ -29,6 +29,7 @@ void tracey_semantic_check_stmt(struct tracey_semantic_analyzer *sa, struct trac
 bool tracey_is_numeric(enum tracey_type_kind t);
 bool tracey_is_integer(enum tracey_type_kind t);
 bool tracey_is_pointer(enum tracey_type_kind t);
+enum tracey_type_kind tracey_semantic_decay_array_type(enum tracey_type_kind type);
 enum tracey_type_kind tracey_pointer_element_type(enum tracey_type_kind t);
 bool tracey_types_assignable(enum tracey_type_kind dst, enum tracey_type_kind src);
 bool tracey_semantic_is_narrowing_conversion(enum tracey_type_kind dst, enum tracey_type_kind src);
