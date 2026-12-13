@@ -34,7 +34,7 @@ static bool parse_source(const char *src)
     struct tracey_program program;
     bool ok;
 
-    tracey_lexer_init(&lexer, src, strlen(src));
+    tracey_lexer_init(&lexer, src, strlen(src)); /* flawfinder: ignore */
     tracey_parser_init(&parser, &lexer);
     ok = tracey_parser_parse(&parser, &program);
 
@@ -57,7 +57,7 @@ static bool parse_into_program(const char *src, struct tracey_program *program)
     struct tracey_parser parser;
     bool ok;
 
-    tracey_lexer_init(&lexer, src, strlen(src));
+    tracey_lexer_init(&lexer, src, strlen(src)); /* flawfinder: ignore */
     tracey_parser_init(&parser, &lexer);
     ok = tracey_parser_parse(&parser, program);
     tracey_parser_free(&parser);
@@ -74,7 +74,7 @@ static size_t parse_error_count(const char *src)
     struct tracey_program program;
     size_t count;
 
-    tracey_lexer_init(&lexer, src, strlen(src));
+    tracey_lexer_init(&lexer, src, strlen(src)); /* flawfinder: ignore */
     tracey_parser_init(&parser, &lexer);
     (void)tracey_parser_parse(&parser, &program);
     count = parser.error_count;
@@ -94,7 +94,7 @@ static bool parse_reports_message(const char *src, const char *needle)
     bool found = false;
     size_t i;
 
-    tracey_lexer_init(&lexer, src, strlen(src));
+    tracey_lexer_init(&lexer, src, strlen(src)); /* flawfinder: ignore */
     tracey_parser_init(&parser, &lexer);
     (void)tracey_parser_parse(&parser, &program);
     for (i = 0; i < parser.error_count; i++)
