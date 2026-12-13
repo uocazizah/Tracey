@@ -1,5 +1,7 @@
 #include "tracey/ast.h"
 
+#include <stdint.h>
+
 #include "ast_internal.h"
 
 int tracey_program_add_struct(struct tracey_program *program, const char *name)
@@ -65,6 +67,9 @@ bool tracey_struct_add_member(struct tracey_struct_def *def, const char *name,
                               size_t element_count, size_t size, size_t alignment)
 {
     size_t i;
+    size_t offset;
+    size_t new_size;
+    size_t new_alignment;
 
     if (def == NULL || name == NULL || element_count == 0 || size == 0 || alignment == 0)
         return false;
@@ -73,6 +78,35 @@ bool tracey_struct_add_member(struct tracey_struct_def *def, const char *name,
         if (def->members[i].name != NULL && strcmp(def->members[i].name, name) == 0)
             return false;
     }
+
+    /*
+     * Compute the full post-add layout before mutating anything so that an
+     * oversized member cannot leave stale metadata behind or wrap def->size.
+     */
+    offset = def->size;
+    if (offset % alignment != 0)
+    {
+        size_t pad = alignment - (offset % alignment);
+
+        if (pad > SIZE_MAX - offset)
+            return false;
+        offset += pad;
+    }
+    if (size > SIZE_MAX - offset)
+        return false;
+    new_size = offset + size;
+    new_alignment = def->alignment > alignment ? def->alignment : alignment;
+    if (new_alignment == 0)
+        new_alignment = 1;
+    if (new_size % new_alignment != 0)
+    {
+        size_t pad = new_alignment - (new_size % new_alignment);
+
+        if (pad > SIZE_MAX - new_size)
+            return false;
+        new_size += pad;
+    }
+
     if (def->member_count == def->member_cap)
     {
         size_t cap = def->member_cap ? def->member_cap * 2 : 8;
@@ -89,19 +123,9 @@ bool tracey_struct_add_member(struct tracey_struct_def *def, const char *name,
     def->members[def->member_count].name = strdup(name);
     if (def->members[def->member_count].name == NULL)
         return false;
-    {
-        size_t offset = def->size;
-        if (offset % alignment != 0)
-            offset += alignment - (offset % alignment);
-        def->members[def->member_count].offset = offset;
-        def->member_count++;
-        if (alignment > def->alignment)
-            def->alignment = alignment;
-        if (def->alignment == 0)
-            def->alignment = 1;
-        def->size = offset + size;
-        if (def->size % def->alignment != 0)
-            def->size += def->alignment - (def->size % def->alignment);
-    }
+    def->members[def->member_count].offset = offset;
+    def->member_count++;
+    def->alignment = new_alignment;
+    def->size = new_size;
     return true;
 }

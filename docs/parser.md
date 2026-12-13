@@ -37,8 +37,10 @@ the unit tests in `test/test_parser.c` in the same change.
 - Struct parameters, return values, and pointers are supported; `->` is
   parsed as `(*base).field`.
 - A struct member may declare a fixed-size array (`int vals[3];`,
-  `char name[8];`, `struct Pair pairs[2];`). Array members use the same
-  eight-byte element-slot model as local arrays and are indexed with `[]`.
+  `char name[8];`, `struct Pair pairs[2];`). Scalar array members use the
+  same eight-byte element-slot model as local arrays; struct array members
+  use the nested struct's size and alignment. Array members are indexed
+  with `[]`.
 - `typedef` supports arrays (`typedef int A[4];`), struct aliases, function
   pointers, and nested pointer aliases.
 - `sizeof` is resolved during code generation and reports the real size of

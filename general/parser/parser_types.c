@@ -489,6 +489,19 @@ bool tracey_parse_struct_definition(struct tracey_parser *parser)
                 }
             }
 
+            {
+                size_t def_size = parser->program->structs[sid].size;
+
+                if (msize > SIZE_MAX - def_size ||
+                    def_size + msize > SIZE_MAX - (malign - 1))
+                {
+                    tracey_parser_error(parser, "Struct is too large", &name_tok);
+                    free(mname);
+                    tracey_parser_recover(parser);
+                    continue;
+                }
+            }
+
             if (!tracey_struct_add_member(&parser->program->structs[sid], mname, mt,
                                           member_sid, mcount, msize, malign))
             {
