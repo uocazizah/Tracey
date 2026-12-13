@@ -237,6 +237,7 @@ TEST_CASE(parser_struct_array_member_rejects_oversized_struct_count)
 TEST_CASE(parser_struct_array_member_rejects_cumulative_overflow)
 {
     CHECK_FALSE(parse_source("struct S { int a[2305843009213693951]; int b[2]; };"));
+    CHECK_FALSE(parse_source("struct S { int a[2305843009213693951]; int b; };"));
 }
 
 TEST_CASE(parser_struct_array_member_layout)

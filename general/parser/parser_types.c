@@ -490,10 +490,12 @@ bool tracey_parse_struct_definition(struct tracey_parser *parser)
             }
 
             {
-                size_t def_size = parser->program->structs[sid].size;
+                const struct tracey_struct_def *p_def = &parser->program->structs[sid];
+                size_t new_alignment =
+                    p_def->alignment > malign ? p_def->alignment : malign;
 
-                if (msize > SIZE_MAX - def_size ||
-                    def_size + msize > SIZE_MAX - (malign - 1))
+                if (msize > SIZE_MAX - p_def->size ||
+                    p_def->size + msize > SIZE_MAX - (new_alignment - 1))
                 {
                     tracey_parser_error(parser, "Struct is too large", &name_tok);
                     free(mname);

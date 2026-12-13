@@ -546,8 +546,9 @@ int tracey_program_find_struct_id(const struct tracey_program *program, const ch
  * the current size of the definition, aligned up to alignment, and the
  * definition's size grows by size, then rounds up to the definition's
  * alignment so that later members stay naturally aligned. Returns false on
- * allocation failure, when size, alignment, or element_count is zero, or
- * when a member with the same name already exists.
+ * allocation failure, when size, alignment, or element_count is zero, when
+ * the resulting layout would overflow size_t, or when a member with the same
+ * name already exists.
  */
 bool tracey_struct_add_member(struct tracey_struct_def *def, const char *name,
                               enum tracey_type_kind type, int struct_id,
