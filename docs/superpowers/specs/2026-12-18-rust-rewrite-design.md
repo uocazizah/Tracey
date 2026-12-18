@@ -41,8 +41,12 @@ which the C tree is removed.
 ## Goals
 
 1. Behavioral equivalence with the C compiler: same CLI, same diagnostic
-   text, same emitted assembly/ELF semantics. All 89 e2e cases pass via
-   `tests/run.sh` against the Rust `traceyc`; ported unit tests pass.
+   text, same emitted assembly/ELF **semantics** — the final ELF need not
+   be byte-identical to the C compiler's output (decided: semantic
+   equivalence only; the e2e suite runs binaries, and the golden-diff
+   harness covers `-S` assembly text, not linked-binary bytes). All 89
+   e2e cases pass via `tests/run.sh` against the Rust `traceyc`; ported
+   unit tests pass.
 2. Rust edition 2024, single Cargo workspace in this repo.
 3. Zero `unsafe`: `#![forbid(unsafe_code)]` on the lib and every binary.
 4. Zero external dependencies (std only) — matches the repo's bootstrap
@@ -164,8 +168,17 @@ to promote it to the top level in the final phase is the builder's call
    full 89/89 green is the gate for C removal.
 3. Golden-diff harness (migration aid): compile every `tests/case_*.trc`
    with both C and Rust `traceyc`, diff `-S` assembly output and stderr;
-   any difference is investigated, expected differences: zero.
-4. `cargo test` runs unit + integration tests; the e2e runner stays the
+   any difference is investigated, expected differences: zero. Linked
+   binaries are not diffed byte-wise (semantic equivalence is the bar).
+4. Characterization tests for what the frozen suite does not cover
+   (decided: new tests are allowed alongside the frozen suite, which
+   stays unmodified):
+   - round-trip: `traceyc -S` → `traceyas` → `traceyld` produces a binary
+     that behaves like the full `traceyc` pipeline on representative cases;
+   - snapshot tests for `--help`/`--version` output and exit codes of all
+     three binaries, captured from the C drivers;
+   - these define the "green" state for phase 12 (`traceyas`/`traceyld`).
+5. `cargo test` runs unit + integration tests; the e2e runner stays the
    existing bash script.
 
 ### Phases
@@ -181,14 +194,18 @@ every commit; C stays untouched until phase 13.
 5. AST + parser (+ tests).
 6. Semantic (+ tests).
 7. Codegen (+ golden asm diffs).
-8. Assembler + ELF.
-9. Linker.
+8. Assembler + ELF (semantic equivalence; no byte-identity requirement).
+9. Linker (same bar as phase 8).
 10. Runtime helper emission.
 11. Pipeline + `traceyc` binary wired → e2e suite green.
 12. `traceyas` + `traceyld` binaries and drivers.
-13. C removal + docs: delete `general/`, `tools/`, `test/`, `mk/`,
-    `Kconfig`, `scripts/`, build configs; update `AGENTS.md`, `README`,
-    `docs/`, `ChangeLog`; keep `lib/`, `tests/`, `index.trc`, docs content.
+13. C removal + docs + CI (decided: CI stays green through this phase):
+    delete `general/`, `tools/`, `test/`, `mk/`, `Kconfig`, `scripts/`,
+    build configs; rewrite the GitHub workflows — the gcc/clang build
+    workflows become `cargo build`/`cargo test`/`cargo clippy`, and the
+    C-focused CodeQL/flawfinder C scanning is removed or repurposed for
+    Rust; update `AGENTS.md`, `README`, `docs/`, `ChangeLog`; keep `lib/`,
+    `tests/`, `index.trc`, docs content.
 
 ### Risks and mitigations
 
