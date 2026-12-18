@@ -1,0 +1,1 @@
+//! linker module (stub).

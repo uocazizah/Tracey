@@ -1,0 +1,1 @@
+//! assembler module (stub).
