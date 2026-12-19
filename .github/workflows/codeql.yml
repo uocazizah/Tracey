@@ -37,6 +37,10 @@ jobs:
         if: matrix.language == 'rust'
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Prepare C/C++ placeholder source
+        if: matrix.language == 'c-cpp'
+        run: printf 'int tracey_cpp_placeholder(void) { return 0; }\n' > cpp-placeholder.c
+
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4.39.5
         with:
