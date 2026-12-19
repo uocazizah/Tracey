@@ -107,9 +107,7 @@ fn infer_struct_id(program: &Program, locals: &[LocalVar], e: &Expr) -> i32 {
     match &e.kind {
         ExprKind::Ident { name } => match find_local(locals, name) {
             Some(idx) => match locals.get(idx) {
-                Some(local)
-                    if matches!(local.ty, TypeKind::Struct | TypeKind::StructPtr) =>
-                {
+                Some(local) if matches!(local.ty, TypeKind::Struct | TypeKind::StructPtr) => {
                     local.struct_id
                 }
                 _ => -1,
@@ -195,10 +193,7 @@ fn infer_type(program: &Program, locals: &[LocalVar], e: &Expr) -> TypeKind {
         ExprKind::String { .. } => TypeKind::CharPtr,
         ExprKind::Char { .. } => TypeKind::Char,
         ExprKind::Ident { name } => match find_local(locals, name) {
-            Some(idx) => locals
-                .get(idx)
-                .map(|l| l.ty)
-                .unwrap_or(TypeKind::Int),
+            Some(idx) => locals.get(idx).map(|l| l.ty).unwrap_or(TypeKind::Int),
             None => TypeKind::Int,
         },
         ExprKind::Index { base, .. } => {
@@ -808,9 +803,7 @@ impl<'a> Ctx<'a> {
                     .map(|l| l.is_array)
                     .unwrap_or(false);
                 let mut is_func = false;
-                if li.is_none()
-                    && self.program.functions.iter().any(|f| f.name == *name)
-                {
+                if li.is_none() && self.program.functions.iter().any(|f| f.name == *name) {
                     is_func = true;
                 }
                 if is_func {
@@ -888,10 +881,7 @@ impl<'a> Ctx<'a> {
                     UnaryOp::BitNot => {
                         self.emit("mvn x0, x0");
                     }
-                    UnaryOp::PreInc
-                    | UnaryOp::PreDec
-                    | UnaryOp::PostInc
-                    | UnaryOp::PostDec => {
+                    UnaryOp::PreInc | UnaryOp::PreDec | UnaryOp::PostInc | UnaryOp::PostDec => {
                         let is_inc = matches!(op, UnaryOp::PreInc | UnaryOp::PostInc);
                         let is_post = matches!(op, UnaryOp::PostInc | UnaryOp::PostDec);
                         if let ExprKind::Ident { name } = &operand.kind {
@@ -918,8 +908,7 @@ impl<'a> Ctx<'a> {
                                 }
                                 ExprKind::Index { base, index } => {
                                     let bt = infer_type(self.program, &self.locals, base);
-                                    let stride: i32 =
-                                        if bt == TypeKind::CharPtr { 1 } else { 8 };
+                                    let stride: i32 = if bt == TypeKind::CharPtr { 1 } else { 8 };
                                     self.gen_expr(base);
                                     self.emit("sub sp, sp, #16");
                                     self.emit("str x0, [sp]");
@@ -987,10 +976,7 @@ impl<'a> Ctx<'a> {
                     self.emit("ldrb w0, [x0]");
                 } else if matches!(mt, TypeKind::Short | TypeKind::UnsignedShort) {
                     self.emit("ldrh w0, [x0]");
-                } else if matches!(
-                    mt,
-                    TypeKind::Int | TypeKind::UnsignedInt | TypeKind::Float
-                ) {
+                } else if matches!(mt, TypeKind::Int | TypeKind::UnsignedInt | TypeKind::Float) {
                     self.emit("ldr w0, [x0]");
                 } else {
                     self.emit("ldr x0, [x0]");
@@ -1160,11 +1146,7 @@ impl<'a> Ctx<'a> {
         let mut ret_struct = false;
         let mut rsz: usize = 8;
         let n = argc;
-        let buf_size: usize = if n > 0 {
-            (n * 8 + 15) & !15usize
-        } else {
-            0
-        };
+        let buf_size: usize = if n > 0 { (n * 8 + 15) & !15usize } else { 0 };
         let mut asz: usize = 0;
         if let Some(f) = self
             .program
@@ -1235,8 +1217,7 @@ impl<'a> Ctx<'a> {
             self.emitf(format!("bl {callee}"));
         }
 
-        let add = (if ret_struct { buf_size } else { buf_size + asz })
-            - if n > 8 { 64 } else { 0 };
+        let add = (if ret_struct { buf_size } else { buf_size + asz }) - if n > 8 { 64 } else { 0 };
         if add > 0 {
             self.emit_adjust_sp("add", add);
         }
@@ -1256,9 +1237,7 @@ impl<'a> Ctx<'a> {
                         .map(|l| l.ty == TypeKind::Struct)
                         .unwrap_or(false);
                     let rhs_ty = infer_type(self.program, &self.locals, right);
-                    if is_struct
-                        && matches!(rhs_ty, TypeKind::Struct | TypeKind::StructPtr)
-                    {
+                    if is_struct && matches!(rhs_ty, TypeKind::Struct | TypeKind::StructPtr) {
                         let sid = li
                             .and_then(|idx| self.locals.get(idx))
                             .map(|l| l.struct_id)
@@ -1358,10 +1337,8 @@ impl<'a> Ctx<'a> {
                         self.emit("strb w0, [x1]");
                     } else if matches!(mt, TypeKind::Short | TypeKind::UnsignedShort) {
                         self.emit("strh w0, [x1]");
-                    } else if matches!(
-                        mt,
-                        TypeKind::Int | TypeKind::UnsignedInt | TypeKind::Float
-                    ) {
+                    } else if matches!(mt, TypeKind::Int | TypeKind::UnsignedInt | TypeKind::Float)
+                    {
                         self.emit("str w0, [x1]");
                     } else {
                         self.emit("str x0, [x1]");
@@ -1408,10 +1385,7 @@ impl<'a> Ctx<'a> {
                     self.emit("strb w0, [x2]");
                 } else if matches!(mt, TypeKind::Short | TypeKind::UnsignedShort) {
                     self.emit("strh w0, [x2]");
-                } else if matches!(
-                    mt,
-                    TypeKind::Int | TypeKind::UnsignedInt | TypeKind::Float
-                ) {
+                } else if matches!(mt, TypeKind::Int | TypeKind::UnsignedInt | TypeKind::Float) {
                     self.emit("str w0, [x2]");
                 } else {
                     self.emit("str x0, [x2]");
@@ -1457,10 +1431,8 @@ impl<'a> Ctx<'a> {
 
         let ltt = infer_type(self.program, &self.locals, left);
         let rtt = infer_type(self.program, &self.locals, right);
-        let floating = matches!(
-            ltt,
-            TypeKind::Float | TypeKind::Double
-        ) || matches!(rtt, TypeKind::Float | TypeKind::Double);
+        let floating = matches!(ltt, TypeKind::Float | TypeKind::Double)
+            || matches!(rtt, TypeKind::Float | TypeKind::Double);
         let use_double = ltt == TypeKind::Double || rtt == TypeKind::Double;
         if floating {
             if use_double {
@@ -1492,27 +1464,51 @@ impl<'a> Ctx<'a> {
                     "fdiv s0, s0, s1"
                 }),
                 BinaryOp::Eq => {
-                    self.emit(if use_double { "fcmp d0, d1" } else { "fcmp s0, s1" });
+                    self.emit(if use_double {
+                        "fcmp d0, d1"
+                    } else {
+                        "fcmp s0, s1"
+                    });
                     self.emit("cset x0, eq");
                 }
                 BinaryOp::Ne => {
-                    self.emit(if use_double { "fcmp d0, d1" } else { "fcmp s0, s1" });
+                    self.emit(if use_double {
+                        "fcmp d0, d1"
+                    } else {
+                        "fcmp s0, s1"
+                    });
                     self.emit("cset x0, ne");
                 }
                 BinaryOp::Lt => {
-                    self.emit(if use_double { "fcmp d0, d1" } else { "fcmp s0, s1" });
+                    self.emit(if use_double {
+                        "fcmp d0, d1"
+                    } else {
+                        "fcmp s0, s1"
+                    });
                     self.emit("cset x0, lt");
                 }
                 BinaryOp::Gt => {
-                    self.emit(if use_double { "fcmp d0, d1" } else { "fcmp s0, s1" });
+                    self.emit(if use_double {
+                        "fcmp d0, d1"
+                    } else {
+                        "fcmp s0, s1"
+                    });
                     self.emit("cset x0, gt");
                 }
                 BinaryOp::Le => {
-                    self.emit(if use_double { "fcmp d0, d1" } else { "fcmp s0, s1" });
+                    self.emit(if use_double {
+                        "fcmp d0, d1"
+                    } else {
+                        "fcmp s0, s1"
+                    });
                     self.emit("cset x0, le");
                 }
                 BinaryOp::Ge => {
-                    self.emit(if use_double { "fcmp d0, d1" } else { "fcmp s0, s1" });
+                    self.emit(if use_double {
+                        "fcmp d0, d1"
+                    } else {
+                        "fcmp s0, s1"
+                    });
                     self.emit("cset x0, ge");
                 }
                 _ => {}
@@ -1625,10 +1621,7 @@ impl<'a> Ctx<'a> {
             self.emit_local_store("strb", "w0", address);
         } else if matches!(ty, TypeKind::Short | TypeKind::UnsignedShort) {
             self.emit_local_store("strh", "w0", address);
-        } else if matches!(
-            ty,
-            TypeKind::Int | TypeKind::UnsignedInt | TypeKind::Float
-        ) {
+        } else if matches!(ty, TypeKind::Int | TypeKind::UnsignedInt | TypeKind::Float) {
             self.emit_local_store("str", "w0", address);
         } else {
             self.emit_local_store("str", "x0", address);

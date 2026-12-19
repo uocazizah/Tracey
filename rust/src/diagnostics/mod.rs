@@ -113,13 +113,7 @@ impl DiagnosticEngine {
     }
 
     /// Emit a diagnostic, applying suppression and promotion rules.
-    pub fn emit(
-        &mut self,
-        severity: Severity,
-        flag: Option<&str>,
-        span: Span,
-        message: &str,
-    ) {
+    pub fn emit(&mut self, severity: Severity, flag: Option<&str>, span: Span, message: &str) {
         if severity == Severity::Tip && !self.tips_enabled {
             return;
         }
@@ -302,11 +296,7 @@ impl DiagnosticEngine {
     fn format_body(&self, d: &Diagnostic, source: Option<&[u8]>) -> Option<Vec<u8>> {
         let mut out = Vec::new();
         let reset = if self.color { COLOR_RESET } else { "" };
-        let caret_color = if self.color {
-            d.severity.color()
-        } else {
-            ""
-        };
+        let caret_color = if self.color { d.severity.color() } else { "" };
 
         if let Some(src) = source
             && !src.is_empty()
@@ -405,9 +395,8 @@ impl DiagnosticEngine {
             } else {
                 ""
             };
-            let formatted = format!(
-                "    {tip_color}help:{reset} replace `{orig_text}` with `{replacement}`\n"
-            );
+            let formatted =
+                format!("    {tip_color}help:{reset} replace `{orig_text}` with `{replacement}`\n");
             if formatted.len() <= 1023 {
                 out.extend_from_slice(formatted.as_bytes());
             }
@@ -421,8 +410,7 @@ impl DiagnosticEngine {
 fn replace_first_percent_s(template: &str, value: &str) -> String {
     match template.find("%s") {
         Some(pos) => {
-            let mut result =
-                String::with_capacity(template.len() - 2 + value.len());
+            let mut result = String::with_capacity(template.len() - 2 + value.len());
             result.push_str(&template[..pos]);
             result.push_str(value);
             result.push_str(&template[pos + 2..]);

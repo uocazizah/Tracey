@@ -531,12 +531,7 @@ impl<'a> Lexer<'a> {
         self.make_token(kind, start_pos, length, start_line, start_column)
     }
 
-    fn scan_number(
-        &mut self,
-        start_pos: usize,
-        start_line: usize,
-        start_column: usize,
-    ) -> Token {
+    fn scan_number(&mut self, start_pos: usize, start_line: usize, start_column: usize) -> Token {
         let mut is_float = false;
         let mut is_hex = false;
         let mut is_bin = false;
@@ -647,12 +642,7 @@ impl<'a> Lexer<'a> {
         )
     }
 
-    fn scan_string(
-        &mut self,
-        start_pos: usize,
-        start_line: usize,
-        start_column: usize,
-    ) -> Token {
+    fn scan_string(&mut self, start_pos: usize, start_line: usize, start_column: usize) -> Token {
         let mut bad_escape_pos = 0usize;
         let mut bad_escape_line = 0usize;
         let mut bad_escape_column = 0usize;
@@ -824,9 +814,7 @@ impl<'a> Lexer<'a> {
             b'}' => self.make_token(TokenType::RBrace, start_pos, 1, start_line, start_column),
             b'[' => self.make_token(TokenType::LBracket, start_pos, 1, start_line, start_column),
             b']' => self.make_token(TokenType::RBracket, start_pos, 1, start_line, start_column),
-            b';' => {
-                self.make_token(TokenType::Semicolon, start_pos, 1, start_line, start_column)
-            }
+            b';' => self.make_token(TokenType::Semicolon, start_pos, 1, start_line, start_column),
             b',' => self.make_token(TokenType::Comma, start_pos, 1, start_line, start_column),
             b'.' => self.make_token(TokenType::Dot, start_pos, 1, start_line, start_column),
             b'+' => {
@@ -1037,13 +1025,7 @@ impl<'a> Lexer<'a> {
                         start_column,
                     );
                 }
-                self.make_token(
-                    TokenType::Ampersand,
-                    start_pos,
-                    1,
-                    start_line,
-                    start_column,
-                )
+                self.make_token(TokenType::Ampersand, start_pos, 1, start_line, start_column)
             }
             b'|' => {
                 if self.match_byte(b'|') {

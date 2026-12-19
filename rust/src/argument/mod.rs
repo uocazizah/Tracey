@@ -145,10 +145,7 @@ fn parse_opt_level_str(level: &str) -> Result<OptLevel, ArgsError> {
 }
 
 /// Parse command-line arguments (`argv[0]` is the program name).
-pub fn parse_args(
-    argv: &[String],
-    config: Option<&ArgsConfig<'_>>,
-) -> Result<Args, ArgsError> {
+pub fn parse_args(argv: &[String], config: Option<&ArgsConfig<'_>>) -> Result<Args, ArgsError> {
     let default_config = ArgsConfig::default();
     let cfg = config.unwrap_or(&default_config);
 

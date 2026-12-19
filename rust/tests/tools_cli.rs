@@ -139,7 +139,11 @@ fn round_trip_assembly_and_link_matches_full_compile() {
         traceyc(),
         &[case_str, "-o", full.to_str().expect("utf-8 path")],
     );
-    assert!(out.status.success(), "traceyc build failed: {}", stderr(&out));
+    assert!(
+        out.status.success(),
+        "traceyc build failed: {}",
+        stderr(&out)
+    );
 
     let out = run(
         traceyld(),
@@ -211,11 +215,7 @@ fn traceyld_rejects_unsafe_output_and_missing_objects() {
     let _ = std::fs::remove_file(&missing);
     let out = run(
         traceyld(),
-        &[
-            missing.to_str().expect("utf-8 path"),
-            "-o",
-            unsafe_out,
-        ],
+        &[missing.to_str().expect("utf-8 path"), "-o", unsafe_out],
     );
     assert_eq!(out.status.code(), Some(1));
     assert!(stderr(&out).contains("unsafe output path"));
@@ -288,11 +288,7 @@ fn traceyas_error_paths_and_missing_arguments() {
     std::fs::write(&valid_src, "    .text\n    ret\n").expect("write valid asm");
     let out = run(
         traceyas(),
-        &[
-            valid_src.to_str().expect("utf-8 path"),
-            "-o",
-            unsafe_obj,
-        ],
+        &[valid_src.to_str().expect("utf-8 path"), "-o", unsafe_obj],
     );
     let _ = std::fs::remove_file(&valid_src);
     assert_eq!(out.status.code(), Some(1));

@@ -77,7 +77,11 @@ impl fmt::Display for AssemblerError {
                 write!(f, "Error: cannot open output object '{}': {}", path, source)
             }
             AssemblerError::WriteFailed { path, source } => {
-                write!(f, "Error: failed to write ELF object '{}': {}", path, source)
+                write!(
+                    f,
+                    "Error: failed to write ELF object '{}': {}",
+                    path, source
+                )
             }
         }
     }
@@ -138,10 +142,7 @@ fn sub(s: &[u8], start: usize, count: Option<usize>) -> &[u8] {
 }
 
 fn trim(s: &[u8]) -> &[u8] {
-    let first = s
-        .iter()
-        .position(|&b| !is_trim(b))
-        .unwrap_or(s.len());
+    let first = s.iter().position(|&b| !is_trim(b)).unwrap_or(s.len());
     let last = s
         .iter()
         .rposition(|&b| !is_trim(b))
@@ -575,7 +576,7 @@ pub fn assemble_aarch64(source: &str) -> AsmResult {
                             continue;
                         }
                         /* Unknown escape: emit the backslash and re-examine
-                           the following byte on the next iteration. */
+                        the following byte on the next iteration. */
                         text.push(b'\\');
                     } else if let Some(&byte) = payload.get(k) {
                         text.push(byte);
@@ -803,7 +804,7 @@ pub fn write_elf_object(path: &str, r: &AsmResult) -> Result<(), AssemblerError>
     };
 
     /* One null symbol followed by the module symbols and any undefined
-       relocation targets. */
+    relocation targets. */
     let mut syms: Vec<elf::Sym> = Vec::new();
     syms.push(elf::Sym::default());
     let mut relas: Vec<elf::Rela> = Vec::with_capacity(r.relocs.len());
@@ -872,10 +873,8 @@ pub fn write_elf_object(path: &str, r: &AsmResult) -> Result<(), AssemblerError>
         end_off += r.debug_abbrev.len();
     }
     let shdr_off = align8(end_off);
-    let shnum = 6u16
-        + u16::from(has_debug_line)
-        + u16::from(has_debug_info)
-        + u16::from(has_debug_abbrev);
+    let shnum =
+        6u16 + u16::from(has_debug_line) + u16::from(has_debug_info) + u16::from(has_debug_abbrev);
 
     let mut out: Vec<u8> = Vec::new();
     let mut ehdr = elf::Ehdr::default();
@@ -1402,16 +1401,12 @@ fn encode_line(e: &mut Emit<'_>, mnemonic: &str, operands: &[u8]) -> Result<(), 
                 if !imm_in_range(e, imm, -65536, -1, mnemonic, "immediate") {
                     return Err(());
                 }
-                insn = 0x9280_0000
-                    | ((rd as u32) & 0x1F)
-                    | (((!(imm as u32)) & 0xFFFF) << 5);
+                insn = 0x9280_0000 | ((rd as u32) & 0x1F) | (((!(imm as u32)) & 0xFFFF) << 5);
             } else {
                 if !imm_in_range(e, imm, 0, 65535, mnemonic, "immediate") {
                     return Err(());
                 }
-                insn = 0xD280_0000
-                    | ((rd as u32) & 0x1F)
-                    | (((imm as u32) & 0xFFFF) << 5);
+                insn = 0xD280_0000 | ((rd as u32) & 0x1F) | (((imm as u32) & 0xFFFF) << 5);
             }
         } else {
             let rd = regnum(op0);
@@ -1572,10 +1567,7 @@ fn encode_line(e: &mut Emit<'_>, mnemonic: &str, operands: &[u8]) -> Result<(), 
         }
         let rd = regnum(ops.first().copied().unwrap_or(&[]));
         let rn = regnum(ops.get(1).copied().unwrap_or(&[]));
-        let insn = 0xCB00_0000
-            | ((rd as u32) & 0x1F)
-            | (31u32 << 5)
-            | (((rn as u32) & 0x1F) << 16);
+        let insn = 0xCB00_0000 | ((rd as u32) & 0x1F) | (31u32 << 5) | (((rn as u32) & 0x1F) << 16);
         e.emit_word(insn);
         return Ok(());
     }
@@ -1624,11 +1616,7 @@ fn encode_line(e: &mut Emit<'_>, mnemonic: &str, operands: &[u8]) -> Result<(), 
             0xB400_0000
         };
         let rn = regnum(rstr);
-        return e.emit_branch(
-            base | ((rn as u32) & 0x1F),
-            target,
-            ASM_RELOC_CONDBR19,
-        );
+        return e.emit_branch(base | ((rn as u32) & 0x1F), target, ASM_RELOC_CONDBR19);
     }
 
     if matches!(mnemonic, "ldrb" | "strb") {
@@ -1660,10 +1648,7 @@ fn encode_line(e: &mut Emit<'_>, mnemonic: &str, operands: &[u8]) -> Result<(), 
                 return Err(());
             }
             let uimm = (offset as u32) & 0x1FF;
-            0x3800_0000
-                | (uimm << 12)
-                | (((base as u32) & 0x1F) << 5)
-                | ((rt as u32) & 0x1F)
+            0x3800_0000 | (uimm << 12) | (((base as u32) & 0x1F) << 5) | ((rt as u32) & 0x1F)
         };
         e.emit_word(insn);
         return Ok(());
@@ -1803,9 +1788,7 @@ fn encode_line(e: &mut Emit<'_>, mnemonic: &str, operands: &[u8]) -> Result<(), 
             let rbp = find_from(operands, b']', rb);
             let after = rbp.map_or(0, |p| p + 1);
             let rest = trim(sub(operands, after, None));
-            if post
-                && let Some(post_offset) = parse_filtered_int(rest)
-            {
+            if post && let Some(post_offset) = parse_filtered_int(rest) {
                 offset = post_offset;
             }
         }

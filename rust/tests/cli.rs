@@ -109,20 +109,17 @@ fn unknown_option_and_unsafe_output_path_are_rejected() {
     let output = run(&["--definitely-not-an-option"]);
     assert_eq!(output.status.code(), Some(1));
     assert!(stderr(&output).contains("Invalid command-line argument"));
-    assert!(stderr(&output).contains("Review the command-line syntax")
-        || stderr(&output).contains("review the command-line syntax"));
+    assert!(
+        stderr(&output).contains("Review the command-line syntax")
+            || stderr(&output).contains("review the command-line syntax")
+    );
 
     let src = temp_path("unsafe.trc");
     std::fs::write(&src, "int main() { return 0; }\n").expect("write source");
     let out_path = "/tmp/opencode/../opencode/tracey_unsafe_output.s";
     let _ = std::fs::remove_file(out_path);
     let output = Command::new(traceyc())
-        .args([
-            "-S",
-            src.to_str().expect("utf-8 path"),
-            "-o",
-            out_path,
-        ])
+        .args(["-S", src.to_str().expect("utf-8 path"), "-o", out_path])
         .output()
         .expect("run traceyc");
     let _ = std::fs::remove_file(&src);
@@ -138,7 +135,11 @@ fn compiles_and_links_a_runnable_executable() {
     let exe = temp_path("build.elf");
     let _ = std::fs::remove_file(&exe);
     std::fs::write(&src, "int main() { return 7; }\n").expect("write source");
-    let output = run(&[src.to_str().expect("utf-8 path"), "-o", exe.to_str().expect("utf-8 path")]);
+    let output = run(&[
+        src.to_str().expect("utf-8 path"),
+        "-o",
+        exe.to_str().expect("utf-8 path"),
+    ]);
     let _ = std::fs::remove_file(&src);
     assert!(
         output.status.success(),

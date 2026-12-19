@@ -7,11 +7,8 @@ static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
 
 fn make_temp_file(content: &[u8]) -> std::path::PathBuf {
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!(
-        "tracey_source_test_{}_{}",
-        std::process::id(),
-        id
-    ));
+    let path =
+        std::env::temp_dir().join(format!("tracey_source_test_{}_{}", std::process::id(), id));
     std::fs::write(&path, content).expect("temp file must be writable");
     path
 }
@@ -59,7 +56,10 @@ fn source_missing_file_reports_open_failure() {
 
 #[test]
 fn source_rejects_invalid_paths() {
-    assert_eq!(read_source("").expect_err("empty path"), SourceError::InvalidPath);
+    assert_eq!(
+        read_source("").expect_err("empty path"),
+        SourceError::InvalidPath
+    );
     assert_eq!(
         read_source("bad\0path").expect_err("nul path"),
         SourceError::OpenFailed
@@ -109,7 +109,10 @@ fn source_preserves_raw_bytes_with_nul() {
 #[test]
 fn source_error_strings_are_stable() {
     assert_eq!(SourceError::Ok.message(), "No error");
-    assert_eq!(SourceError::OpenFailed.message(), "Failed to open source file");
+    assert_eq!(
+        SourceError::OpenFailed.message(),
+        "Failed to open source file"
+    );
     assert_eq!(
         SourceError::InvalidPath.message(),
         "Invalid source file path"

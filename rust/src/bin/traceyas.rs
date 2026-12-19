@@ -87,11 +87,7 @@ fn run() -> i32 {
     let source_text = String::from_utf8_lossy(&source);
     let result = assemble_aarch64(&source_text);
     if !result.ok {
-        let _ = writeln!(
-            io::stderr(),
-            "Error: assembly failed: {}",
-            result.error
-        );
+        let _ = writeln!(io::stderr(), "Error: assembly failed: {}", result.error);
         let _ = writeln!(
             io::stderr(),
             "\x1b[1;34mnote:\x1b[0m inspect the reported instruction and operands"

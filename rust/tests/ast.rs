@@ -31,24 +31,8 @@ fn program_duplicate_struct_tag_resolves_first() {
 #[test]
 fn struct_member_layout_matches_expected() {
     let mut def = StructDef::new("S");
-    assert!(def.add_member(
-        "c",
-        TypeKind::Char,
-        -1,
-        false,
-        1,
-        1,
-        1
-    ));
-    assert!(def.add_member(
-        "vals",
-        TypeKind::Int,
-        -1,
-        true,
-        3,
-        24,
-        8
-    ));
+    assert!(def.add_member("c", TypeKind::Char, -1, false, 1, 1, 1));
+    assert!(def.add_member("vals", TypeKind::Int, -1, true, 3, 24, 8));
     assert_eq!(def.members.len(), 2);
     assert_eq!(def.members[0].name, "c");
     assert_eq!(def.members[0].offset, 0);
@@ -71,15 +55,7 @@ fn struct_member_rejects_duplicate_zero_and_overflow() {
     assert!(def.add_member("x", TypeKind::Int, -1, false, 1, 4, 4));
     assert!(!def.add_member("x", TypeKind::Int, -1, false, 1, 4, 4));
     let before = def.size;
-    assert!(!def.add_member(
-        "huge",
-        TypeKind::Int,
-        -1,
-        false,
-        1,
-        usize::MAX,
-        4
-    ));
+    assert!(!def.add_member("huge", TypeKind::Int, -1, false, 1, usize::MAX, 4));
     assert_eq!(def.size, before);
     assert_eq!(def.members.len(), 1);
 }
@@ -175,10 +151,7 @@ fn unary_and_binary_op_variants_are_constructible() {
                 },
                 Span::point(1, 1),
             )),
-            right: Box::new(Expr::new(
-                ExprKind::Bool { value: true },
-                Span::point(1, 3),
-            )),
+            right: Box::new(Expr::new(ExprKind::Bool { value: true }, Span::point(1, 3))),
         },
         Span::point(1, 2),
     );

@@ -50,34 +50,29 @@ fn temp_dir() -> std::path::PathBuf {
 
 #[test]
 fn preprocessor_define_without_value_defaults_to_one() {
-    let (content, had_error, _) =
-        preprocess_with_defines("int x = VALUE;\n", &["VALUE"]);
+    let (content, had_error, _) = preprocess_with_defines("int x = VALUE;\n", &["VALUE"]);
     assert!(!had_error);
     assert!(content.contains("int x = 1;"));
 }
 
 #[test]
 fn preprocessor_define_with_value_is_substituted() {
-    let (content, had_error, _) =
-        preprocess_with_defines("int x = VALUE;\n", &["VALUE=42"]);
+    let (content, had_error, _) = preprocess_with_defines("int x = VALUE;\n", &["VALUE=42"]);
     assert!(!had_error);
     assert!(content.contains("int x = 42;"));
 }
 
 #[test]
 fn preprocessor_define_value_keeps_extra_equals() {
-    let (content, had_error, _) =
-        preprocess_with_defines("int x = EXPR;\n", &["EXPR=a=b"]);
+    let (content, had_error, _) = preprocess_with_defines("int x = EXPR;\n", &["EXPR=a=b"]);
     assert!(!had_error);
     assert!(content.contains("int x = a=b;"));
 }
 
 #[test]
 fn preprocessor_define_with_empty_value_is_still_defined() {
-    let (content, had_error, _) = preprocess_with_defines(
-        "#ifdef VALUE\nint y = 7;\n#endif\n",
-        &["VALUE="],
-    );
+    let (content, had_error, _) =
+        preprocess_with_defines("#ifdef VALUE\nint y = 7;\n#endif\n", &["VALUE="]);
     assert!(!had_error);
     assert!(content.contains("int y = 7;"));
 }
@@ -108,10 +103,8 @@ fn preprocessor_duplicate_define_last_wins() {
 
 #[test]
 fn preprocessor_source_define_overrides_command_line() {
-    let (content, had_error, _) = preprocess_with_defines(
-        "#define VALUE 9\nint x = VALUE;\n",
-        &["VALUE=1"],
-    );
+    let (content, had_error, _) =
+        preprocess_with_defines("#define VALUE 9\nint x = VALUE;\n", &["VALUE=1"]);
     assert!(!had_error);
     assert!(content.contains("int x = 9;"));
 }
@@ -140,17 +133,14 @@ fn preprocessor_malformed_define_does_not_stop_later_defines() {
 
 #[test]
 fn preprocessor_empty_value_expands_to_nothing() {
-    let (content, had_error, _) =
-        preprocess_with_defines("int x = 1;\nVALUE\n", &["VALUE="]);
+    let (content, had_error, _) = preprocess_with_defines("int x = 1;\nVALUE\n", &["VALUE="]);
     assert!(!had_error);
     assert_eq!(content, "int x = 1;\n\n");
 }
 
 #[test]
 fn preprocessor_function_macro_expands_arguments() {
-    let (content, had_error, _) = pp(
-        "#define ADD(a, b) ((a)+(b))\nint x = ADD(1, 2);\n",
-    );
+    let (content, had_error, _) = pp("#define ADD(a, b) ((a)+(b))\nint x = ADD(1, 2);\n");
     assert!(!had_error);
     assert!(content.contains("int x = ((1)+(2));"));
 }
@@ -179,9 +169,7 @@ fn preprocessor_variadic_macro() {
 
 #[test]
 fn preprocessor_if_elif_else_chain() {
-    let (content, had_error, _) = pp(
-        "#if 0\nint a;\n#elif 1\nint b;\n#else\nint c;\n#endif\n",
-    );
+    let (content, had_error, _) = pp("#if 0\nint a;\n#elif 1\nint b;\n#else\nint c;\n#endif\n");
     assert!(!had_error);
     assert!(!content.contains("int a;"));
     assert!(content.contains("int b;"));
@@ -190,9 +178,8 @@ fn preprocessor_if_elif_else_chain() {
 
 #[test]
 fn preprocessor_ifndef_and_undef() {
-    let (content, had_error, _) = pp(
-        "#define X 1\n#ifndef Y\nint y;\n#endif\n#undef X\n#ifdef X\nint x;\n#endif\n",
-    );
+    let (content, had_error, _) =
+        pp("#define X 1\n#ifndef Y\nint y;\n#endif\n#undef X\n#ifdef X\nint x;\n#endif\n");
     assert!(!had_error);
     assert!(content.contains("int y;"));
     assert!(!content.contains("int x;"));
@@ -200,9 +187,7 @@ fn preprocessor_ifndef_and_undef() {
 
 #[test]
 fn preprocessor_defined_builtin_and_defined_operator() {
-    let (content, had_error, _) = pp(
-        "#if defined(__GNUC__) && !defined(NOPE)\nint ok;\n#endif\n",
-    );
+    let (content, had_error, _) = pp("#if defined(__GNUC__) && !defined(NOPE)\nint ok;\n#endif\n");
     assert!(!had_error);
     assert!(content.contains("int ok;"));
 }
@@ -233,11 +218,7 @@ fn preprocessor_error_and_warning_directives() {
 fn preprocessor_include_local_and_guard() {
     let dir = temp_dir();
     let header = dir.join("header.h");
-    std::fs::write(
-        &header,
-        "#ifndef H\n#define H\nint h;\n#endif\n",
-    )
-    .expect("write header");
+    std::fs::write(&header, "#ifndef H\n#define H\nint h;\n#endif\n").expect("write header");
     let dir_str = dir.to_str().expect("utf8").to_string();
     let (result, err) = run_pp(
         "#include \"header.h\"\n#include \"header.h\"\n",
@@ -256,12 +237,7 @@ fn preprocessor_include_search_path_and_system_angle() {
     let dir = temp_dir();
     std::fs::write(dir.join("inc.h"), "int i;\n").expect("write");
     let paths = vec![dir.to_str().expect("utf8").to_string()];
-    let (result, err) = run_pp(
-        "#include <inc.h>\nfloat f;\n",
-        &paths,
-        None,
-        &[],
-    );
+    let (result, err) = run_pp("#include <inc.h>\nfloat f;\n", &paths, None, &[]);
     let content = String::from_utf8_lossy(&result.content);
     assert!(!result.had_error, "err={err}");
     assert!(content.contains("int i;"));

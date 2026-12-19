@@ -172,7 +172,10 @@ fn operators() {
     assert_eq!(dump_types("a==b"), "IDENTIFIER EQUAL_EQUAL IDENTIFIER EOF");
     assert_eq!(dump_types("a!=b"), "IDENTIFIER BANG_EQUAL IDENTIFIER EOF");
     assert_eq!(dump_types("a<=b"), "IDENTIFIER LESS_EQUAL IDENTIFIER EOF");
-    assert_eq!(dump_types("a>=b"), "IDENTIFIER GREATER_EQUAL IDENTIFIER EOF");
+    assert_eq!(
+        dump_types("a>=b"),
+        "IDENTIFIER GREATER_EQUAL IDENTIFIER EOF"
+    );
     assert_eq!(dump_types("a&&b"), "IDENTIFIER AMP_AMP IDENTIFIER EOF");
     assert_eq!(dump_types("a||b"), "IDENTIFIER PIPE_PIPE IDENTIFIER EOF");
 }
@@ -193,10 +196,7 @@ fn lone_pipe_is_bitwise_or_ampersand_is_address_of() {
 
 #[test]
 fn line_comments() {
-    assert_eq!(
-        dump_types("x // comment\ny"),
-        "IDENTIFIER IDENTIFIER EOF"
-    );
+    assert_eq!(dump_types("x // comment\ny"), "IDENTIFIER IDENTIFIER EOF");
     assert_eq!(dump_types("// just a comment"), "EOF");
     assert_eq!(dump_types("x//comment"), "IDENTIFIER EOF");
     let tokens = lex_all(b"x // comment\ny");
@@ -212,10 +212,7 @@ fn block_comments() {
         "IDENTIFIER IDENTIFIER EOF"
     );
     assert_eq!(dump_types("/**/"), "EOF");
-    assert_eq!(
-        dump_types("/* two /* is not nested */ x"),
-        "IDENTIFIER EOF"
-    );
+    assert_eq!(dump_types("/* two /* is not nested */ x"), "IDENTIFIER EOF");
     let tokens = lex_all(b"x /* one\ntwo */ y");
     assert_eq!(tokens.len(), 3);
     assert_eq!(tokens[1].line, 2);

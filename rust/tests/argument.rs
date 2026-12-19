@@ -1,8 +1,8 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use tracey::argument::{
-    Args, ArgsConfig, ArgsError, OptLevel, find_define, has_include_path, parse_args,
-    print_debug, print_help, print_version,
+    Args, ArgsConfig, ArgsError, OptLevel, find_define, has_include_path, parse_args, print_debug,
+    print_help, print_version,
 };
 
 fn argv(items: &[&str]) -> Vec<String> {

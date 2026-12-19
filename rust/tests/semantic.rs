@@ -26,7 +26,10 @@ fn semantic_ok(src: &str) -> bool {
     ok && !diag.had_error()
 }
 
-fn analyze_with(src: &str, configure: impl FnOnce(&mut DiagnosticEngine)) -> (bool, DiagnosticEngine) {
+fn analyze_with(
+    src: &str,
+    configure: impl FnOnce(&mut DiagnosticEngine),
+) -> (bool, DiagnosticEngine) {
     let mut program = parse_only(src).expect("source must parse");
     let mut diag = DiagnosticEngine::new();
     diag.color = false;
@@ -59,7 +62,9 @@ fn semantic_wrong_arity() {
 
 #[test]
 fn semantic_void_returns_value() {
-    assert!(!semantic_ok("void f() { return 1; } int main() { return 0; }"));
+    assert!(!semantic_ok(
+        "void f() { return 1; } int main() { return 0; }"
+    ));
 }
 
 #[test]
@@ -239,7 +244,11 @@ fn semantic_narrowing_warning_is_controlled_by_flag() {
     let (ok, diag) = analyze_with(src, |_| {});
     assert!(ok);
     assert!(diag.had_warning());
-    assert!(diag.diagnostics().iter().any(|d| d.message.contains("Narrowing")));
+    assert!(
+        diag.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("Narrowing"))
+    );
 
     let (ok, diag) = analyze_with(src, |d| d.werror = true);
     assert!(!ok);
@@ -268,13 +277,9 @@ fn semantic_break_and_continue_outside_loop_rejected() {
 
 #[test]
 fn semantic_goto_forward_only_and_labels_used() {
-    assert!(semantic_ok(
-        "int main() { goto done; done: return 0; }"
-    ));
+    assert!(semantic_ok("int main() { goto done; done: return 0; }"));
     assert!(!semantic_ok("int main() { goto missing; return 0; }"));
-    assert!(!semantic_ok(
-        "int main() { done: return 0; }"
-    ));
+    assert!(!semantic_ok("int main() { done: return 0; }"));
     assert!(!semantic_ok(
         "int main() {\n int i = 0;\nloop:\n i = i + 1;\n if (i < 1) {\n goto loop;\n }\n return i;\n}"
     ));

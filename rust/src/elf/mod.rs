@@ -58,7 +58,6 @@ pub struct Ehdr {
     pub e_shstrndx: u16,
 }
 
-
 /// ELF64 section header.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Shdr {

@@ -23,12 +23,7 @@ fn render(ctx: &DiagnosticEngine, path: &str, source: Option<&str>) -> String {
 fn diag_emits_error_header_and_caret() {
     let mut ctx = DiagnosticEngine::new();
     ctx.color = false;
-    ctx.emit(
-        Severity::Error,
-        None,
-        Span::point(5, 5),
-        "unexpected token",
-    );
+    ctx.emit(Severity::Error, None, Span::point(5, 5), "unexpected token");
     assert!(ctx.had_error());
     assert!(!ctx.had_warning());
 
@@ -53,9 +48,7 @@ fn diag_warning_carries_flag() {
     assert!(!ctx.had_error());
 
     let out = render(&ctx, "src.trc", Some(TEST_SOURCE));
-    assert!(out.contains(
-        "warning Narrowing conversion in assignment [-Wnarrowing]"
-    ));
+    assert!(out.contains("warning Narrowing conversion in assignment [-Wnarrowing]"));
 }
 
 #[test]
@@ -265,7 +258,10 @@ fn diag_fix_renders_replacement() {
     );
     ctx.fix("int %s");
     let out = render(&ctx, "src.trc", Some(TEST_SOURCE));
-    assert!(out.contains("help: replace `i` with `int i`"), "out={out:?}");
+    assert!(
+        out.contains("help: replace `i` with `int i`"),
+        "out={out:?}"
+    );
 }
 
 #[test]

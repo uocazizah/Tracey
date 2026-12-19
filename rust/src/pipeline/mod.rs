@@ -70,7 +70,12 @@ fn verbose_line(message: &str) {
 }
 
 fn verbose_done(stage: &str, start: Instant) {
-    let _ = writeln!(io::stderr(), "[{}] done ({:.3} ms)", stage, elapsed_ms(start));
+    let _ = writeln!(
+        io::stderr(),
+        "[{}] done ({:.3} ms)",
+        stage,
+        elapsed_ms(start)
+    );
 }
 
 fn mirrored_diag(options: &CompileOptions) -> DiagnosticEngine {
@@ -180,11 +185,7 @@ pub fn process_file(
         let mut err_writer = io::stderr();
         let _ = parse_diag.print_all(display_path, Some(&pre.content), &mut err_writer);
         if options.verbose {
-            let _ = writeln!(
-                io::stderr(),
-                "[parse] failed ({:.3} ms)",
-                elapsed_ms(start)
-            );
+            let _ = writeln!(io::stderr(), "[parse] failed ({:.3} ms)", elapsed_ms(start));
         }
         return FileResult {
             assembly: None,

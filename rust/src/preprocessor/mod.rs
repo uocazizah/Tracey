@@ -279,10 +279,7 @@ fn instantiate_function_macro(macro_def: &Macro, args: &[Vec<u8>]) -> Vec<u8> {
                     j += 1;
                 }
                 let pname = slice(repl, start, j);
-                let pidx = macro_def
-                    .params
-                    .iter()
-                    .position(|p| p.as_slice() == pname);
+                let pidx = macro_def.params.iter().position(|p| p.as_slice() == pname);
                 if let Some(pidx) = pidx {
                     out.push(b'"');
                     if let Some(arg) = argvals.get(pidx) {
@@ -326,10 +323,7 @@ fn instantiate_function_macro(macro_def: &Macro, args: &[Vec<u8>]) -> Vec<u8> {
                 k += 1;
             }
             let name = slice(repl, start, k);
-            let pidx = macro_def
-                .params
-                .iter()
-                .position(|p| p.as_slice() == name);
+            let pidx = macro_def.params.iter().position(|p| p.as_slice() == name);
             match pidx {
                 Some(pidx) => {
                     if let Some(arg) = argvals.get(pidx) {
@@ -1421,11 +1415,7 @@ fn handle_defined_directive(ctx: &mut Ctx<'_, '_>, line: &[u8]) -> bool {
 /* Recursive preprocessing                                            */
 /* ------------------------------------------------------------------ */
 
-fn apply_command_line_defines(
-    table: &mut MacroTable,
-    defines: &[String],
-    err: &mut dyn Write,
-) {
+fn apply_command_line_defines(table: &mut MacroTable, defines: &[String], err: &mut dyn Write) {
     for def in defines {
         let bytes = def.as_bytes();
         let eq = bytes.iter().position(|&b| b == b'=');

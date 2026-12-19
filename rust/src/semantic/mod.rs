@@ -186,11 +186,7 @@ fn expr_struct_id(program: &Program, analyzer: &Analyzer<'_>, expr: &Expr) -> i3
     }
 }
 
-fn find_member<'a>(
-    program: &'a Program,
-    base_sid: i32,
-    field: &str,
-) -> Option<&'a StructMember> {
+fn find_member<'a>(program: &'a Program, base_sid: i32, field: &str) -> Option<&'a StructMember> {
     if base_sid < 0 {
         return None;
     }
@@ -267,15 +263,14 @@ impl<'d> Analyzer<'d> {
         }
         let scope_index = self.scopes.len() - 1;
         let existing = match self.scopes.get(scope_index) {
-            Some(scope) => scope.iter().find(|b| b.name == name).map(|b| b.symbol.clone()),
+            Some(scope) => scope
+                .iter()
+                .find(|b| b.name == name)
+                .map(|b| b.symbol.clone()),
             None => None,
         };
         if let Some(old) = existing {
-            if old.is_function
-                && sym.is_function
-                && old.ty == sym.ty
-                && old.arity == sym.arity
-            {
+            if old.is_function && sym.is_function && old.ty == sym.ty && old.arity == sym.arity {
                 return true;
             }
             let msg = format!("Redeclaration of '{name}'");
@@ -432,18 +427,12 @@ impl<'d> Analyzer<'d> {
                         }
                         TypeKind::Bool
                     }
-                    UnaryOp::PreInc
-                    | UnaryOp::PreDec
-                    | UnaryOp::PostInc
-                    | UnaryOp::PostDec => {
+                    UnaryOp::PreInc | UnaryOp::PreDec | UnaryOp::PostInc | UnaryOp::PostDec => {
                         if !is_integer(t) {
                             self.error("Increment/decrement requires integer", expr.loc);
                         }
                         if !is_assignable_expr(operand) {
-                            self.error(
-                                "Increment/decrement requires assignable lvalue",
-                                expr.loc,
-                            );
+                            self.error("Increment/decrement requires assignable lvalue", expr.loc);
                         }
                         t
                     }
@@ -460,9 +449,7 @@ impl<'d> Analyzer<'d> {
             ExprKind::Binary { op, left, right } => {
                 self.check_binary(program, *op, left, right, expr.loc)
             }
-            ExprKind::Call { callee, args } => {
-                self.check_call(program, callee, args, expr.loc)
-            }
+            ExprKind::Call { callee, args } => self.check_call(program, callee, args, expr.loc),
             ExprKind::Ternary {
                 condition,
                 then_branch,
@@ -482,9 +469,7 @@ impl<'d> Analyzer<'d> {
             ExprKind::Sizeof {
                 is_type, operand, ..
             } => {
-                if !*is_type
-                    && let Some(inner) = operand
-                {
+                if !*is_type && let Some(inner) = operand {
                     let _ = self.check_expr(program, inner);
                 }
                 TypeKind::Int
@@ -492,17 +477,15 @@ impl<'d> Analyzer<'d> {
         }
     }
 
-    fn check_assignability(
-        &mut self,
-        dst: TypeKind,
-        src: TypeKind,
-        loc: Span,
-        warning_loc: Span,
-    ) {
+    fn check_assignability(&mut self, dst: TypeKind, src: TypeKind, loc: Span, warning_loc: Span) {
         if !types_assignable(dst, src) && !is_narrowing_conversion(dst, src) {
             self.error("Type mismatch in assignment", loc);
         } else if is_narrowing_conversion(dst, src) {
-            self.warning("Narrowing conversion in assignment", warning_loc, Some("narrowing"));
+            self.warning(
+                "Narrowing conversion in assignment",
+                warning_loc,
+                Some("narrowing"),
+            );
             self.tip("use an explicit cast to silence this warning");
         }
     }
@@ -551,11 +534,7 @@ impl<'d> Analyzer<'d> {
                 if !types_assignable(sym.ty, rt) && !is_narrowing_conversion(sym.ty, rt) {
                     self.error("Type mismatch in assignment", loc);
                 } else if is_narrowing_conversion(sym.ty, rt) {
-                    self.warning(
-                        "Narrowing conversion in assignment",
-                        loc,
-                        Some("narrowing"),
-                    );
+                    self.warning("Narrowing conversion in assignment", loc, Some("narrowing"));
                     self.tip("use an explicit cast to silence this warning");
                 }
                 return sym.ty;
@@ -576,11 +555,7 @@ impl<'d> Analyzer<'d> {
                 if !types_assignable(elem, rt) && !is_narrowing_conversion(elem, rt) {
                     self.error("Type mismatch in assignment", loc);
                 } else if is_narrowing_conversion(elem, rt) {
-                    self.warning(
-                        "Narrowing conversion in assignment",
-                        loc,
-                        Some("narrowing"),
-                    );
+                    self.warning("Narrowing conversion in assignment", loc, Some("narrowing"));
                     self.tip("use an explicit cast to silence this warning");
                 }
                 return elem;
@@ -624,11 +599,7 @@ impl<'d> Analyzer<'d> {
                 if !types_assignable(lhs_t, rt) && !is_narrowing_conversion(lhs_t, rt) {
                     self.error("Type mismatch in assignment", loc);
                 } else if is_narrowing_conversion(lhs_t, rt) {
-                    self.warning(
-                        "Narrowing conversion in assignment",
-                        loc,
-                        Some("narrowing"),
-                    );
+                    self.warning("Narrowing conversion in assignment", loc, Some("narrowing"));
                     self.tip("use an explicit cast to silence this warning");
                 }
                 return lhs_t;
@@ -685,9 +656,7 @@ impl<'d> Analyzer<'d> {
                         TypeKind::LongPtr => elem = TypeKind::Long,
                         TypeKind::UnsignedLongPtr => elem = TypeKind::UnsignedLong,
                         TypeKind::LongLongPtr => elem = TypeKind::LongLong,
-                        TypeKind::UnsignedLongLongPtr => {
-                            elem = TypeKind::UnsignedLongLong
-                        }
+                        TypeKind::UnsignedLongLongPtr => elem = TypeKind::UnsignedLongLong,
                         TypeKind::ShortPtr => elem = TypeKind::Short,
                         TypeKind::UnsignedShortPtr => elem = TypeKind::UnsignedShort,
                         TypeKind::SizeTPtr => elem = TypeKind::SizeT,
@@ -807,13 +776,7 @@ impl<'d> Analyzer<'d> {
         }
     }
 
-    fn check_call(
-        &mut self,
-        program: &Program,
-        name: &str,
-        args: &[Expr],
-        loc: Span,
-    ) -> TypeKind {
+    fn check_call(&mut self, program: &Program, name: &str, args: &[Expr], loc: Span) -> TypeKind {
         let argc = args.len();
         match name {
             "print" => {
@@ -949,10 +912,7 @@ impl<'d> Analyzer<'d> {
                             self.error("Type mismatch in function pointer call", loc);
                         }
                     }
-                    return sig
-                        .as_ref()
-                        .map(|s| s.return_type)
-                        .unwrap_or(TypeKind::Int);
+                    return sig.as_ref().map(|s| s.return_type).unwrap_or(TypeKind::Int);
                 }
                 let valid = match &sym {
                     Some(s) => s.is_function,
@@ -1009,9 +969,7 @@ impl<'d> Analyzer<'d> {
                         TypeKind::Char => TypeKind::CharPtr,
                         TypeKind::Short | TypeKind::UnsignedShort => TypeKind::ShortPtr,
                         TypeKind::Long | TypeKind::UnsignedLong => TypeKind::LongPtr,
-                        TypeKind::LongLong | TypeKind::UnsignedLongLong => {
-                            TypeKind::LongLongPtr
-                        }
+                        TypeKind::LongLong | TypeKind::UnsignedLongLong => TypeKind::LongLongPtr,
                         TypeKind::SizeT => TypeKind::SizeTPtr,
                         TypeKind::Float => TypeKind::FloatPtr,
                         TypeKind::Double => TypeKind::DoublePtr,
@@ -1220,16 +1178,12 @@ impl<'d> Analyzer<'d> {
                 }
             }
             StmtKind::Goto { label } => {
-                if !label.is_empty()
-                    && !self.goto_labels.iter().any(|(l, _)| l == label)
-                {
+                if !label.is_empty() && !self.goto_labels.iter().any(|(l, _)| l == label) {
                     self.goto_labels.push((label.clone(), stmt.loc.line));
                 }
             }
             StmtKind::Label { label, stmt: inner } => {
-                if !label.is_empty()
-                    && !self.declared_labels.iter().any(|(l, _)| l == label)
-                {
+                if !label.is_empty() && !self.declared_labels.iter().any(|(l, _)| l == label) {
                     self.declared_labels.push((label.clone(), stmt.loc.line));
                 }
                 if let Some(inner_stmt) = inner {
@@ -1267,9 +1221,7 @@ impl<'d> Analyzer<'d> {
                     if dlabel == glabel {
                         found = true;
                         if dline < gline {
-                            let msg = format!(
-                                "Backward goto to label '{glabel}' is not allowed"
-                            );
+                            let msg = format!("Backward goto to label '{glabel}' is not allowed");
                             self.error(&msg, fn_decl.loc);
                         }
                         break;

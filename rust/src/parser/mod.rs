@@ -760,9 +760,7 @@ impl<'a, 's> Parser<'a, 's> {
             }
 
             let added = match self.program.structs.get_mut(sid as usize) {
-                Some(def) => def.add_member(
-                    &mname, mt, member_sid, marray, mcount, msize, malign,
-                ),
+                Some(def) => def.add_member(&mname, mt, member_sid, marray, mcount, msize, malign),
                 None => false,
             };
             if !added {
@@ -777,10 +775,7 @@ impl<'a, 's> Parser<'a, 's> {
         if !self.expect(TokenType::RBrace, "expected '}'") {
             return false;
         }
-        if !self.expect(
-            TokenType::Semicolon,
-            "expected ';' after struct definition",
-        ) {
+        if !self.expect(TokenType::Semicolon, "expected ';' after struct definition") {
             return false;
         }
         true
@@ -1011,10 +1006,7 @@ impl<'a, 's> Parser<'a, 's> {
                     }
                 }
 
-                if pt == TypeKind::Void
-                    && !self.check(TokenType::Identifier)
-                    && psig.is_none()
-                {
+                if pt == TypeKind::Void && !self.check(TokenType::Identifier) && psig.is_none() {
                     if !params.is_empty() || variadic {
                         let tok = self.current.clone();
                         self.error("Void parameter must be the only parameter", &tok);

@@ -119,7 +119,10 @@ fn invalid_instructions_produce_errors_not_panics() {
 
     let bad_imm = assemble_aarch64("mov x0, #99999\n");
     assert!(!bad_imm.ok);
-    assert_eq!(bad_imm.error, "mov immediate 99999 is out of range (0..65535)");
+    assert_eq!(
+        bad_imm.error,
+        "mov immediate 99999 is out of range (0..65535)"
+    );
 
     let bad_operands = assemble_aarch64("mov x0\n");
     assert!(!bad_operands.ok);
@@ -131,7 +134,10 @@ fn invalid_instructions_produce_errors_not_panics() {
 
     let out_of_range = assemble_aarch64("add x0, x1, #5000\n");
     assert!(!out_of_range.ok);
-    assert_eq!(out_of_range.error, "add immediate 5000 is out of range (0..4095)");
+    assert_eq!(
+        out_of_range.error,
+        "add immediate 5000 is out of range (0..4095)"
+    );
 }
 
 #[test]
@@ -153,10 +159,7 @@ main_ret:
     let result = assemble_aarch64(source);
     assert!(result.ok, "assembly failed: {}", result.error);
 
-    let path = std::env::temp_dir().join(format!(
-        "tracey_assembler_test_{}.o",
-        std::process::id()
-    ));
+    let path = std::env::temp_dir().join(format!("tracey_assembler_test_{}.o", std::process::id()));
     let path_str = path.to_str().unwrap().to_string();
     let _ = std::fs::remove_file(&path);
     write_elf_object(&path_str, &result).expect("write_elf_object failed");

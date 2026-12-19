@@ -227,10 +227,7 @@ fn read_object(path: &str) -> Result<Object, LinkerError> {
         )));
     }
     if file.get(4) != Some(&2) || file.get(5) != Some(&1) {
-        return Err(fail(format!(
-            "{}: not a little-endian ELF64 object",
-            path
-        )));
+        return Err(fail(format!("{}: not a little-endian ELF64 object", path)));
     }
 
     let section_offset = read_u64(&file, 40).unwrap_or(0);
@@ -249,8 +246,7 @@ fn read_object(path: &str) -> Result<Object, LinkerError> {
             path
         )));
     }
-    if u64::from(section_count)
-        > (u64::MAX - section_offset) / LINK_SECTION_HEADER_SIZE
+    if u64::from(section_count) > (u64::MAX - section_offset) / LINK_SECTION_HEADER_SIZE
         || !range_ok(
             &file,
             section_offset,
@@ -458,8 +454,7 @@ fn read_object(path: &str) -> Result<Object, LinkerError> {
                     path, i, symbol_index
                 )));
             }
-            let name_index =
-                read_u32(&file, linked_hdr.offset + symbol_entry).unwrap_or(0);
+            let name_index = read_u32(&file, linked_hdr.offset + symbol_entry).unwrap_or(0);
             let name = if name_index != 0 {
                 let Some(name) = section_string(rela_strtab, name_index) else {
                     return Err(fail(format!(
@@ -559,10 +554,7 @@ fn patch_relocations(
     Ok(())
 }
 
-fn emit_startup_stub(
-    table: &mut [ResolvedSymbol],
-    text: &mut Vec<u8>,
-) -> Result<(), LinkerError> {
+fn emit_startup_stub(table: &mut [ResolvedSymbol], text: &mut Vec<u8>) -> Result<(), LinkerError> {
     for symbol in table.iter_mut() {
         symbol.address = symbol.address.wrapping_add(LINK_STARTUP_STUB_SIZE);
     }
@@ -572,9 +564,7 @@ fn emit_startup_stub(
         None => default_main,
     };
     let delta = main_address as i64 - LINK_CODE_BASE_VA as i64;
-    if (delta & 3) != 0
-        || !(LINK_JUMP26_MIN_DELTA..=LINK_JUMP26_MAX_DELTA).contains(&delta)
-    {
+    if (delta & 3) != 0 || !(LINK_JUMP26_MIN_DELTA..=LINK_JUMP26_MAX_DELTA).contains(&delta) {
         return Err(fail(format!(
             "startup stub cannot branch to 'main' (offset {} bytes); the program is too large",
             delta
@@ -964,12 +954,5 @@ pub fn link_elf_aarch64(objects: &[String], output: &str) -> Result<(), LinkerEr
         emit_startup_stub(&mut table, &mut text)?;
     }
 
-    write_output(
-        output,
-        &text,
-        &table,
-        debug_line,
-        debug_info,
-        debug_abbrev,
-    )
+    write_output(output, &text, &table, debug_line, debug_info, debug_abbrev)
 }

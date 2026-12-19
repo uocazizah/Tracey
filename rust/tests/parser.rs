@@ -24,7 +24,9 @@ fn parse_error_count(src: &str) -> usize {
 
 fn parse_reports_message(src: &str, needle: &str) -> bool {
     let (_, diag) = parse_into_program(src);
-    diag.diagnostics().iter().any(|d| d.message.contains(needle))
+    diag.diagnostics()
+        .iter()
+        .any(|d| d.message.contains(needle))
 }
 
 #[test]
@@ -173,7 +175,9 @@ fn parser_struct_array_member_rejects_pointer_elements() {
 
 #[test]
 fn parser_struct_array_member_rejects_oversized_count() {
-    assert!(!parse_source("struct S { int vals[18446744073709551615]; };"));
+    assert!(!parse_source(
+        "struct S { int vals[18446744073709551615]; };"
+    ));
 }
 
 #[test]
@@ -213,9 +217,7 @@ fn parser_struct_array_member_rejects_oversized_member() {
 
 #[test]
 fn parser_struct_array_member_rejects_oversized_struct() {
-    assert!(!parse_source(
-        "struct S { int a[131072]; int b[131072]; };"
-    ));
+    assert!(!parse_source("struct S { int a[131072]; int b[131072]; };"));
     assert!(parse_reports_message(
         "struct S { int a[131072]; int b[131072]; };",
         "Struct is too large"
@@ -298,11 +300,7 @@ fn parser_deeply_nested_expressions_terminate() {
 
 #[test]
 fn parser_deeply_nested_blocks_terminate() {
-    let src = format!(
-        "int main() {{ {} {} }}",
-        "{".repeat(5000),
-        "}".repeat(5000)
-    );
+    let src = format!("int main() {{ {} {} }}", "{".repeat(5000), "}".repeat(5000));
     let (_, diag) = parse_into_program(&src);
     assert!(diag.had_error());
 }

@@ -401,11 +401,7 @@ fn run() -> i32 {
                 let _ = writeln!(io::stderr());
             }
             let _ = writeln!(io::stderr(), "Source path: {}", source.path);
-            let _ = writeln!(
-                io::stderr(),
-                "Source size: {} bytes",
-                source.content.len()
-            );
+            let _ = writeln!(io::stderr(), "Source size: {} bytes", source.content.len());
         }
     }
 

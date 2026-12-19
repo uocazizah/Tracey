@@ -26,7 +26,11 @@ fn u64_at(bytes: &[u8], offset: usize) -> u64 {
 }
 
 fn temp_path(name: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("tracey_linker_test_{}_{}", std::process::id(), name))
+    std::env::temp_dir().join(format!(
+        "tracey_linker_test_{}_{}",
+        std::process::id(),
+        name
+    ))
 }
 
 fn assemble_object(name: &str, source: &str) -> PathBuf {
@@ -94,18 +98,22 @@ fn read_symbols(bytes: &[u8]) -> Vec<(String, u64, u8)> {
 
 #[test]
 fn safe_output_path_validation() {
-    for bad in [
-        "",
-        "a/../b",
-        "..",
-        "a/..",
-        "../out",
-        "/..",
-    ] {
+    for bad in ["", "a/../b", "..", "a/..", "../out", "/.."] {
         assert!(!is_safe_output_path(bad), "expected {bad:?} to be rejected");
     }
-    for good in ["out", "dir/out", "./out", "a/.../b", "a/.hidden", "a//b", "..hidden"] {
-        assert!(is_safe_output_path(good), "expected {good:?} to be accepted");
+    for good in [
+        "out",
+        "dir/out",
+        "./out",
+        "a/.../b",
+        "a/.hidden",
+        "a//b",
+        "..hidden",
+    ] {
+        assert!(
+            is_safe_output_path(good),
+            "expected {good:?} to be accepted"
+        );
     }
 }
 
