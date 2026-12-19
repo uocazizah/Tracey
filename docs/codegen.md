@@ -1,93 +1,54 @@
-# Code Generation
+# Code generation
 
-The code generator lives in `src/codegen/`. Its AArch64 output is
-assembled and linked by `src/assembler/` and `src/linker/`.
+The code generator lives in `src/codegen/`. It emits AArch64 assembly text, which `src/assembler/` and `src/linker/` consume when producing an executable.
 
-## Target
+## Target and conventions
 
-AArch64 Linux (System V-like AAPCS64). The generated code is AArch64
-regardless of the host the compiler runs on; unsupported architectures are
-rejected with an error.
-
-## Conventions
-
+- Target: AArch64 Linux, using System V-like AAPCS64 conventions.
 - Return value: `x0`.
-- Arguments: `x0`..`x7`.
+- Integer arguments: `x0` through `x7`; further arguments use the stack.
 - Frame pointer: `x29`.
 - Link register: `x30`.
-- Stack pointer is 16-byte aligned.
+- Stack pointer: 16-byte aligned.
+- Unsupported architectures return `CodegenError::UnsupportedArch`.
+
+Generated code is AArch64 regardless of the host that runs `traceyc`.
 
 ## Strategy
 
-- Each function gets a stack frame holding local variables (8 bytes each,
-  or the full storage for arrays and structs).
-- Expressions are evaluated with a stack-based temporary scheme; results are
-  left in `x0`.
-- `if`/`while`/`do`/`for` are lowered with labels and conditional branches.
-- `switch` is lowered to a chain of comparisons against each case value.
-  Case bodies fall through into the following case unless a `break` exits
-  the switch.
-- Prefix and postfix `++`/`--` load the operand, adjust it, store it back,
-  and leave the new value (prefix) or the old value (postfix) in `x0`.
-- Shifts are lowered to `lsl` (left) and `lsr` (right) with the amount in a
-  register. Bitwise NOT is lowered to `mvn`.
-- `return` branches to a function epilogue label.
-- Floating-point values use the `s`/`d` registers and `fadd`, `fsub`,
-  `fmul`, `fdiv`.
-- Pointers and arrays use `ldr`/`str` with byte or word strides.
-- Struct locals reserve `struct_def.size` bytes (or `N * size` for an array).
-  Member access computes the member address through `cg_gen_addr`, honouring
-  the struct size as the array stride, and then loads or stores at the
-  declared member width (`ldrb`/`strb` for `char` and scalar `bool`,
-  `ldrh`/`strh` for `short`, and `ldr`/`str` with a `w` or `x` register
-  otherwise). An array member address uses the same eight-byte
-  scalar-element or nested-struct-size stride as a local array. `bool`
-  array members are rejected by the parser.
-- Frame displacements and member offsets are encoded exactly: offsets that
-  do not fit the signed 9-bit load/store field are reached through a scratch
-  address, and offsets above the 12-bit add/sub immediate are materialized
-  with `movz`/`movk` and applied with the register form. Frames larger than
-  4095 bytes are allocated with several immediate subtractions because the
-  register form of add/sub cannot name the stack pointer.
-- Positional brace initializers evaluate each item and store it at the
-  corresponding member offset.
-- Function-pointer variables occupy eight bytes. A bare function name lowers
-  to its address (`adr`), and a call through a pointer uses `blr`.
+- Each function gets a stack frame. Locals use eight-byte slots for scalars and full storage for arrays and structs.
+- Expressions leave results in `x0`; temporaries use scratch registers and stack slots where needed.
+- `if`, `while`, `do`/`while`, and `for` use labels and conditional branches.
+- `switch` lowers to a comparison chain. Case bodies fall through into the next case unless `break` exits the switch.
+- Prefix and postfix `++`/`--` load the operand, adjust it, store it back, and leave the new value for prefix or the old value for postfix in `x0`.
+- Shifts lower to `lsl` and `lsr` with a register shift amount. Bitwise NOT lowers to `mvn`.
+- `return` branches to the function epilogue label.
+- Floating-point values use `s` and `d` registers with `fadd`, `fsub`, `fmul`, and `fdiv`.
+- Pointers and arrays use `ldr`/`str` with byte or element strides.
+- Struct locals reserve `StructDef::size` bytes, or `N * size` for an array. Member access computes the member address through the `gen_addr` helper and uses the declared width: `ldrb`/`strb` for `char` and scalar `bool`, `ldrh`/`strh` for `short`, and `ldr`/`str` with `w` or `x` registers otherwise. Array member addresses use the eight-byte scalar stride or nested struct size. `bool` array members are rejected by the parser.
+- Frame displacements and member offsets are encoded without silent truncation. Offsets outside the signed 9-bit load/store field go through a scratch address. Offsets above the 12-bit add/sub immediate use `movz`/`movk` and a register add. Frames larger than 4095 bytes use several immediate stack adjustments.
+- Positional brace initializers evaluate each item and store it at the matching member offset.
+- Function pointer variables occupy eight bytes. A bare function name lowers to its address with `adr`; an indirect call uses `blr`.
+- Every local allocation is checked. Overflowing array sizes or frame totals return `CodegenError::FrameTooLarge`.
 
 ## Output
 
-Assembly text using GNU assembler syntax (`.text`, `.globl`, labels). The
-compiler emits `.loc` line directives for basic debug information.
+Assembly text uses GNU assembler syntax (`.text`, `.file`, `.globl`, labels, `.loc`). String data is emitted in `.data` with `.asciz`. The compiler appends the runtime helper routines from `src/runtime/` when requested.
 
 ## Optimization
 
-The code generator accepts `-O0` through `-O3`. The optimization level is
-plumbed from the command line through the pipeline into the codegen context.
+The code generator accepts `-O0` through `-O3`.
 
 - `-O0`: no optimization.
-- `-O1` and above: constant folding of integer-only expressions
-  (arithmetic, comparisons, logical/bitwise operators, shifts, unary
-  operators, and `sizeof`). Non-constant or side-effecting expressions are
-  emitted normally.
-- `-O2` and above: dead-branch elimination for `if` statements whose
-  condition folds to a constant. The untaken branch is not emitted.
-
-`-O3` is accepted but currently behaves like `-O2`.
+- `-O1` and above: constant folding for integer-only expressions, including arithmetic, comparisons, logical and bitwise operators, shifts, unary operators, and `sizeof`. Side-effecting or non-constant expressions are emitted normally.
+- `-O2` and above: dead-branch elimination for `if` statements whose condition folds to a constant. The untaken branch is not emitted.
+- `-O3` currently behaves like `-O2`.
 
 ## Limitations
 
-- Only AArch64 is implemented.
-- Calls with more than 8 arguments are supported via the AArch64
-  stack-argument ABI (arguments beyond x7 are passed on the stack).
-- `sizeof` reports the real size of scalars, pointers, arrays, and structs.
-  A local or member array reports its full storage, and a struct reports the
-  size recorded in its definition.
-- Struct member loads and stores are width-aware by declared type; they are
-  not fixed at eight bytes. Array members are addressed with the element
-  stride of the array base.
-- `switch` bodies compile to sequential code with natural fall-through;
-  there is no jump table.
-- `scanf`/`scanfs` honour only the first `%d` or `%s` conversion.
-- `-Werror` promotes warnings to errors. `-g` is accepted but adds no
-  debug information beyond the `.loc` line directives that are always
-  emitted.
+- AArch64 is the only implemented target.
+- `sizeof` reports real scalar, pointer, array, and struct sizes. A local or member array reports full storage; a struct reports the recorded definition size.
+- Struct member loads and stores are width-aware by declared type.
+- `switch` bodies compile to sequential code with fall-through; there is no jump table.
+- `scanf` and `scanfs` process only the first `%d` or `%s` conversion.
+- `-Werror` promotes warnings at the diagnostic layer. `-g` is accepted but adds no debug information beyond the `.loc` directives that are always emitted.

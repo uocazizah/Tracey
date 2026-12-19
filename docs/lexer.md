@@ -1,47 +1,33 @@
 # Lexer
 
-Specification and implementation notes for the bootstrap compiler's lexer
-(`src/lexer/`).
-
-This document is the reference for what the lexer currently accepts. The
-parser and later stages must agree with it; when a rule here changes, update
-the tests in `tests/lexer.rs` in the same change.
+The lexer lives in `src/lexer/`. This document defines the accepted tokens and lexical errors. When a rule changes, update `tests/lexer.rs` in the same commit.
 
 ## Model
 
-- Input is an in-memory byte buffer produced by the preprocessor. The lexer
-  is byte-oriented: a byte at or above 0x80 is an invalid character for now
-  (UTF-8 identifiers are future work).
-- Token lexemes are owned `Vec<u8>` values carried by each `Token`.
-- Positions are 1-based: `line` counts `\n`, `column` counts bytes on the
-  current line. A tab advances the column by one. `\r\n` works because `\r`
-  is whitespace.
-- Line/column are tracked incrementally: a token's start position is
-  snapshotted before its first byte is consumed, so locating a token is O(1).
-- `peek_token()` scans at most one token ahead and caches it;
-  `next_token()` consumes the cache before scanning. `is_at_end()` reports
-  "no bytes left" — not "the next token is EOF".
-- Blank lines are handled correctly: an empty line expands to an empty
-  string and is passed through to the lexer.
+- Input is a byte slice produced by the preprocessor. The lexer is byte-oriented: bytes at or above `0x80` are invalid characters; UTF-8 identifiers are not supported yet.
+- Each `Token` owns its lexeme as `Vec<u8>`.
+- Positions are 1-based. `line` counts `\n`; `column` counts bytes on the current line. Tabs advance the column by one. `\r` is whitespace, so CRLF input works.
+- A token start position is captured before its first byte is consumed.
+- `peek_token()` scans at most one token ahead and caches it. `next_token()` consumes the cache before scanning. `is_at_end()` reports whether bytes remain, not whether the next token is EOF.
+- An empty line produces no bytes and passes through as an empty line.
 
 ## Trivia
 
-Trivia produces no tokens; it is skipped while keeping positions accurate.
+Trivia produces no tokens, but positions remain accurate.
 
-| Item             | Rule                                                            |
-|------------------|-----------------------------------------------------------------|
-| Whitespace       | space, tab, LF, CR, VT (`\v`), FF (`\f`)                        |
-| Line comment     | `//` up to (not including) the end of the line                  |
-| Block comment    | `/*` ... `*/`; **not nested**; may span lines                   |
+| Item | Rule |
+|------|------|
+| Whitespace | Space, tab, LF, CR, VT (`\v`), FF (`\f`) |
+| Line comment | `//` through the end of the line |
+| Block comment | `/*` ... `*/`; not nested; may span lines |
 
-An unterminated block comment is a lexical error anchored at its opening
-`/*`, not at end-of-input.
+An unterminated block comment is an error anchored at its opening `/*`, not at end of input.
 
 ## Tokens
 
 ### Keywords
 
-```
+```text
 bool     break  case   char   continue default
 do       double else   false  float    for
 goto     if     int    long   return   short
@@ -49,120 +35,107 @@ signed   size_t sizeof struct switch   true
 typedef  unsigned void  while
 ```
 
-Only an exact match with an identifier's text is a keyword: `intx`,
-`return0`, and `_int` are identifiers. The lookup table is a linear scan
-(fine at this size); entries are kept sorted so a future binary search or
-switch-based dispatch is a mechanical change.
+A keyword must match the full identifier text. `intx`, `return0`, and `_int` are identifiers.
 
 ### Identifiers
 
-`[A-Za-z_][A-Za-z0-9_]*`
+Identifiers match `[A-Za-z_][A-Za-z0-9_]*`.
 
 ### Integers
 
-Decimal digits: `[0-9]+`. The lexer also recognises hexadecimal (`0x`/`0X`)
-and binary (`0b`/`0B`) prefixes. Leading zeros are accepted (`007` is one
-token). A letter or underscore immediately after the digits is an error
-(`invalid_number_suffix`), and the whole run is consumed so the diagnostic
-can show it — `123abc` is reported, never silently split into two tokens.
+Decimal literals match `[0-9]+`. The lexer also accepts hexadecimal (`0x`/`0X`) and binary (`0b`/`0B`) prefixes. Leading zeros are allowed (`007` is one token).
 
-Integer literals may carry a type suffix: `u`/`U` (unsigned), `l`/`L`
-(long), `ul`/`lu`/`UL`/... (unsigned long), `ll`/`LL` (long long), and
-`ull`/`llu`/... (unsigned long long). The suffix is part of the lexeme.
+A letter or underscore immediately after the digits is an error (`invalid_number_suffix`). The lexer consumes the full run so the diagnostic shows it; `123abc` is reported instead of splitting into `123` and `abc`.
 
-Note: the parser decodes decimal, hexadecimal (`0x`/`0X`), and binary
-(`0b`/`0B`) integer literals. The prefix stays part of the lexeme the parser
-receives, and the decoder selects the base from that prefix.
+Integer suffixes are part of the lexeme:
+
+- `u`/`U`: unsigned
+- `l`/`L`: long
+- `ul`, `lu`, `UL`, `LU`, and case variants: unsigned long
+- `ll`/`LL`: long long
+- `ull`, `llu`, and case variants: unsigned long long
+
+The parser decodes decimal, hexadecimal, and binary literals, selecting the base from the prefix.
 
 ### Floating point
 
-Decimal floating-point literals: `1.5`, `1e3`, `2.5f`. The `f`/`F` suffix
-marks a single-precision value.
+Decimal forms include `1.5`, `1e3`, and `2.5f`. The `f`/`F` suffix selects single precision.
 
 ### Characters
 
-Single-quoted, single-line (`'a'`). Escapes are the same as for strings.
-Multi-character constants are not specially handled.
+Character literals are single-quoted and single-line, for example `'a'`. Character escapes follow string escapes. Multi-character constants have no special handling.
 
 ### Strings
 
-Double-quoted, single-line (`"..."`). The raw lexeme includes both quotes;
-decoding escapes is the parser's job. Accepted escapes:
+String literals are double-quoted and single-line. The raw lexeme includes both quotes; the parser decodes escapes. Accepted escapes:
 
-```
+```text
 \n  \t  \r  \\  \"  \0  \'
 ```
 
-- An invalid escape is an error anchored at the offending backslash; the
-  string is still consumed to its closing quote so the rest of the file
-  lexes normally.
-- A newline or end of input before the closing quote is an
-  `unterminated_string` error anchored at the opening quote.
+An invalid escape is an error anchored at the offending backslash. The lexer still consumes through the closing quote so scanning can continue. A newline or end of input before the closing quote produces an `UnterminatedString` error anchored at the opening quote.
 
 ### Punctuation and operators
 
-| Lexeme | Token          | Lexeme | Token           |
-|--------|----------------|--------|-----------------|
-| `(`    | `lparen`       | `=`    | `assign`        |
-| `)`    | `rparen`       | `+`    | `plus`          |
-| `{`    | `lbrace`       | `-`    | `minus`         |
-| `}`    | `rbrace`       | `*`    | `star`          |
-| `[`    | `lbracket`     | `/`    | `slash`         |
-| `]`    | `rbracket`     | `%`    | `percent`       |
-| `;`    | `semicolon`    | `!`    | `bang`          |
-| `,`    | `comma`        | `<`    | `less`          |
-| `.`    | `dot`          | `>`    | `greater`       |
-| `==`   | `equal_equal`  | `<=`   | `less_equal`    |
-| `!=`   | `bang_equal`   | `>=`   | `greater_equal` |
-| `&&`   | `amp_amp`      | `\|\|` | `pipe_pipe`     |
-| `&`    | `ampersand`    | `\|`   | `pipe`          |
-| `^`    | `caret`        | `~`    | `tilde`         |
-| `++`   | `plus_plus`    | `--`   | `minus_minus`   |
-| `<<`   | `less_less`    | `>>`   | `greater_greater` |
-| `?`    | `question`     | `:`    | `colon`         |
-| `+=` `-=` `*=` `/=` `%=` | compound assign | `<<=` `>>=` `&=` `\|=` `^=` | compound assign |
+| Lexeme | Token kind | Lexeme | Token kind |
+|--------|------------|--------|------------|
+| `(` | `LPAREN` | `)` | `RPAREN` |
+| `{` | `LBRACE` | `}` | `RBRACE` |
+| `[` | `LBRACKET` | `]` | `RBRACKET` |
+| `;` | `SEMICOLON` | `,` | `COMMA` |
+| `.` | `DOT` | `->` | `ARROW` |
+| `=` | `ASSIGN` | `+` | `PLUS` |
+| `-` | `MINUS` | `*` | `STAR` |
+| `/` | `SLASH` | `%` | `PERCENT` |
+| `!` | `BANG` | `<` | `LESS` |
+| `>` | `GREATER` | `==` | `EQUAL_EQUAL` |
+| `!=` | `BANG_EQUAL` | `<=` | `LESS_EQUAL` |
+| `>=` | `GREATER_EQUAL` | `&&` | `AMP_AMP` |
+| `\|\|` | `PIPE_PIPE` | `&` | `AMPERSAND` |
+| `\|` | `PIPE` | `^` | `CARET` |
+| `~` | `TILDE` | `<<` | `LESS_LESS` |
+| `>>` | `GREATER_GREATER` | `?` | `QUESTION` |
+| `:` | `COLON` | `++` | `PLUS_PLUS` |
+| `--` | `MINUS_MINUS` | `+=` | `PLUS_EQUAL` |
+| `-=` | `MINUS_EQUAL` | `*=` | `STAR_EQUAL` |
+| `/=` | `SLASH_EQUAL` | `%=` | `PERCENT_EQUAL` |
+| `<<=` | `LESS_LESS_EQUAL` | `>>=` | `GREATER_GREATER_EQUAL` |
+| `&=` | `AMPERSAND_EQUAL` | `\|=` | `PIPE_EQUAL` |
+| `^=` | `CARET_EQUAL` | `#defined` | `DEFINED` |
 
-A slash is division unless it opens a comment. A lone `&` or `|` is the
-bitwise operator, not an error.
+A slash starts a comment when followed by `/` or `*`; otherwise it is division. A lone `&` or `|` is a bitwise operator.
 
-### Not yet implemented
+### Not implemented
 
-Character literals wider than one byte and hexadecimal floating-point
-literals.
+Character literals wider than one byte and hexadecimal floating-point literals are not supported.
 
 ## Errors and recovery
 
-The lexer never stops at the first error. An error is reported as a token
-with `type == token_type::error_` plus a `token_error` kind, and scanning
-continues. Every token (error or not) consumes at least one byte, which
-guarantees progress and termination.
+The lexer reports errors as tokens with `TokenType::Error` and a `TokenError` value. Scanning continues after every error. Each token consumes at least one byte, so the scan always terminates.
 
-| Error kind              | Reported at             | Lexeme                |
-|-------------------------|-------------------------|-----------------------|
-| `invalid_character`     | the offending byte      | that byte             |
-| `invalid_number_suffix` | first digit             | digits plus suffix    |
-| `invalid_escape`        | the backslash           | `\` + escaped byte    |
-| `invalid_char_escape`   | the backslash           | `\` + escaped byte    |
-| `unterminated_string`   | the opening quote       | quote up to line end  |
-| `unterminated_char`     | the opening quote       | quote up to line end  |
-| `unterminated_comment`  | the opening `/*`        | comment up to EOF     |
+| Error kind | Reported at | Lexeme |
+|------------|-------------|--------|
+| `InvalidCharacter` | Offending byte | That byte |
+| `InvalidNumberSuffix` | First digit | Digits and suffix |
+| `InvalidEscape` | Backslash | Backslash and escaped byte |
+| `InvalidCharEscape` | Backslash | Backslash and escaped byte |
+| `UnterminatedString` | Opening quote | Quote through line end |
+| `UnterminatedChar` | Opening quote | Quote through line end |
+| `UnterminatedComment` | Opening `/*` | Comment through EOF |
 
-The `traceyc` pipeline renders each error token through the shared
-diagnostic engine, for example:
+`traceyc` renders each error through the diagnostic engine:
 
-```
+```text
 path/to/file.trc:3:14: error Invalid character in source
     ...
     ^
 ```
 
-The driver reports at most 10 lexer errors per file and exits with status 1
-if any were seen.
+The driver stops after `MAX_LEXER_ERRORS` (10) errors per file and exits with status 1 if any lexical error was reported.
 
 ## Testing
 
-Tests live in `tests/lexer.rs`, including a deterministic fuzz-lite
-case that asserts lexeme bounds and progress on arbitrary bytes. Run:
+`tests/lexer.rs` covers token shapes, positions, errors, and a deterministic fuzz-lite case over arbitrary bytes.
 
 ```bash
 cargo test --test lexer

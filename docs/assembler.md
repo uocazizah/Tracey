@@ -1,10 +1,6 @@
-# Internal Assembler
+# Internal assembler
 
-## Overview
-
-`traceyas` is a minimal AArch64 assembler (`src/assembler/`). It parses
-the assembly text produced by the code generator and emits ELF64 relocatable
-objects.
+`traceyas` is a small AArch64 assembler in `src/assembler/`. It translates the assembly dialect emitted by the code generator into ELF64 relocatable objects with DWARF4 line and debug sections.
 
 ## Usage
 
@@ -15,36 +11,29 @@ traceyas --help
 traceyas --version
 ```
 
-The positional form matches the original tool. Input assembly is read as
-text; output paths are rejected if they are empty or contain a `..`
-component.
+Both positional and `-o` forms are accepted. Output paths that are empty or contain a `..` component are rejected. On error, `traceyas` prints `Error: ...` and a `note:` line and exits with status 1.
 
 ## Supported instructions
 
-Arithmetic and logical: `mov`, `movk`, `add`, `sub`, `mul`, `msub`,
-`udiv`, `sdiv`, `neg`, `cmp`, `cset`, `and`, `orr`, `eor`.
+- Arithmetic and logical: `mov`, `movk`, `mvn`, `add`, `sub`, `mul`, `msub`, `udiv`, `sdiv`, `neg`, `cmp`, `cset`, `and`, `orr`, `eor`, `lsl`, `lsr`, `asr`.
+- Floating point: `fmov`, `fneg`, `fcmp`, `fadd`, `fsub`, `fmul`, `fdiv`.
+- Control flow: `ret`, `b`, `bl`, `beq`, `b.<cond>`, `cbz`, `cbnz`, `br`, `blr`.
+- Memory: `stp`, `ldp`, `ldr`, `str`, `ldrb`, `strb`, `ldrh`, `strh`, `adr`.
+- System: `svc`.
 
-Floating point: `fmov`, `fneg`, `fcmp`, `fadd`, `fsub`, `fmul`, `fdiv`.
+## Directives and labels
 
-Control flow: `ret`, `b`, `beq`, `bl`, `b.<cond>`, `cbz`, `cbnz`.
+- `.text`, `.data`, `.globl name`, `.file`, `.loc`, `.asciz`.
+- A line whose last non-blank character is `:` defines a label.
+- Other directives are ignored.
 
-Memory: `stp`, `ldp`, `ldr`, `str`, `ldrb`, `strb`, `ldrh`, `strh`, `adr`.
-
-System: `svc`.
-
-## Directives
-
-- `.text`, `.data`
-- `.globl name`
-- `.file`, `.loc`
-- `.asciz`
-- `label:`
-
-Other directives are ignored.
+The assembler accepts the restricted dialect used by the code generator. It is not a general GNU assembler.
 
 ## Output format
 
-ELF64 relocatable object (`ET_REL`) with sections:
+Sections share one flat byte blob. Labels, symbols, and relocations use offsets into that blob.
+
+ELF64 relocatable object (`ET_REL`) sections:
 
 - `.text`
 - `.symtab`
@@ -61,12 +50,7 @@ ELF64 relocatable object (`ET_REL`) with sections:
 
 ## Limitations
 
-- Only the instruction forms used by the code generator are guaranteed.
-- No macro or advanced directive support.
-- `lsl`, `lsr`, and `asr` support both register and immediate shift forms;
-  `mvn` takes a destination and a source register.
-- The assembler does not interpret member layout. The code generator selects
-  the width-specific memory forms for member access (`ldrb`/`strb` for
-  `char` and scalar `bool`, `ldrh`/`strh` for `short`, and `ldr`/`str`
-  otherwise). `bool` array members are rejected by the parser and therefore
-  have no code generation form.
+- Only instruction forms used by the code generator are supported.
+- There is no macro support or advanced directive handling.
+- The assembler does not interpret struct member layout. The code generator selects width-specific memory instructions for member access. `bool` array members are rejected by the parser and have no code generation form.
+- `.asciz` supports `\n`, `\t`, `\r`, `\0`, `\\`, and `\"`. Unknown escapes emit the backslash and process the next byte normally.

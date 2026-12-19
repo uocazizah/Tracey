@@ -1,93 +1,61 @@
-# Semantic Analysis
+# Semantic analysis
 
-## Overview
+`src/semantic/mod.rs` checks the AST before code generation. `analyze(&mut Program, &mut DiagnosticEngine)` returns `true` when no error was recorded.
 
-The semantic analyzer (`src/semantic/mod.rs`) validates the AST
-before code generation. `analyze(&mut Program, &mut DiagnosticEngine)`
-returns true when no errors were produced.
+## Symbol table and types
 
-## Symbol table
+Scopes form a stack. Each scope maps names to symbols that record type, function or variable kind, arity for functions, and struct identity where applicable.
 
-A stack of scopes is maintained. Each scope maps names to symbols. Symbols
-record type, function-ness, and arity (for functions).
+Value types include:
 
-## Types
+- Integers: `int`, `unsigned int`, `short`, `unsigned short`, `long`, `unsigned long`, `long long`, `unsigned long long`, `char`, and `size_t`.
+- Floating point: `float` and `double`.
+- Other: `bool`, `void`, struct values, and pointers to scalar, struct, pointer, or function types.
+- Arrays are represented as pointers to their element type. A fixed-size array struct member decays to a pointer to its element type when read as a value; assigning to the whole member is rejected.
 
-Integer types: `int`, `unsigned int`, `short`, `unsigned short`, `long`,
-`unsigned long`, `long long`, `unsigned long long`, `char`, `size_t`.
-Floating-point types: `float`, `double`. Plus `bool`, `void`, and pointers
-to `int`, `char`, `float`, `double` (and the other integer types). Arrays
-are represented as pointers to their element type. A struct member declared
-as a fixed-size array decays to a pointer to its element type when used as a
-value; assigning to the whole member is rejected. `typedef` aliases are
-resolved by the parser to one of these types before analysis; array aliases
-also carry their element count, struct aliases carry the struct index, and
-nested pointer aliases use the generic pointer-to-pointer type. A file-scope
-`struct` definition introduces a struct value type; a symbol of that type
-records the index of the resolved definition, which member access uses to
-find member types. A function
-pointer type records the pointee's return type and parameter types in a
-`FuncSig`.
+The parser resolves `typedef` aliases before analysis. Array aliases keep their element count, struct aliases keep the struct index, and nested pointer aliases use `TypeKind::PtrPtr`. A file-scope struct definition introduces a struct value type with an index that member access uses to find member types. Function pointer types store a `FuncSig` with return and parameter types.
 
-## Checks performed
+## Checks
 
-- Variable redeclaration in the same scope.
-- Undefined identifiers.
-- Function calls: existence, arity.
-- Type checking for:
-  - arithmetic: numeric operands, result follows the wider operand
-    (double > float > long long > long > size_t > int).
-  - comparisons: numeric operands, `bool` result.
-  - logical: `bool` operands, `bool` result.
-  - bitwise and shifts: integer operands.
-  - equality: same types.
-  - assignment: matching types, with integer-to-integer assignment allowed
-    (including possible narrowing). Implicit float-to-int and long-to-int
-    conversions are permitted but emit a `-Wnarrowing` warning by default
-    (suppress with `-Wno=narrowing`, promote with `-Werror`), and a fix-it
-    tip is shown with `-Wtips`.
-  - unary `-`: numeric; `!`: `bool`; `~`: integer.
-- `if`/`while`/`do`/`for` conditions must be `bool`.
-- `switch` conditions must be an integer type, and case values must be
-  unique.
-- `return` value must match the function return type exactly.
-- `void` functions must not return a value.
-- `break` must be inside a loop or a `switch`; `continue` must be inside a
-  loop.
-- `goto` labels must be declared and used (within a function).
+- Redeclaration in the same scope and use of undefined identifiers.
+- Function calls: existence and arity. Calls through function pointers check arity and parameter types against the recorded signature.
+- Arithmetic: numeric operands; result follows the wider type (`double > float > long long > long > size_t > int`).
+- Comparisons: numeric operands producing `bool`.
+- Logical operators: `bool` operands producing `bool`.
+- Bitwise operators and shifts: integer operands.
+- Equality: matching operand types.
+- Assignment: matching types, with integer-to-integer conversions allowed. Implicit float-to-int and long-to-int conversions emit `-Wnarrowing`; suppress with `-Wno=narrowing`, promote with `-Werror`, and show a fix-it tip with `-Wtips`.
+- Unary operators: `-` requires numeric input, `!` requires `bool`, and `~` requires an integer.
+- `if`, `while`, `do`/`while`, and `for` conditions must be `bool`.
+- `switch` conditions must be integer types and case values must be unique.
+- `return` values must match the function return type. `void` functions must not return a value.
+- `break` must be inside a loop or `switch`; `continue` must be inside a loop.
+- `goto` labels must be declared and used inside the function.
 - Array indices must be `int`.
-- Struct member access requires a struct value and resolves the member name in
-  the corresponding struct definition. Fixed-size arrays of structs and
-  positional brace initializers are supported; compound assignment to a struct
-  member is supported; fixed-size array members are indexed like local arrays;
-  assigning to a whole array member is an error. Struct parameters, return
-  values, and pointers are supported.
-- A bare function name decays to a function pointer value. Calls through a
-  function-pointer variable check arity and parameter types against the
-  recorded signature.
+- Struct member access requires a struct value and a valid member name. Fixed-size struct arrays, positional brace initializers, and compound assignment to members are supported. Assigning to a whole array member is an error.
+- A bare function name decays to a function pointer.
 
-## Global functions
+## Global scope and built-ins
 
-All top-level functions are declared in the global scope before analysis, so
-forward references are allowed.
+All top-level functions are declared before function bodies are checked, so forward references work.
 
-## Built-ins
+Built-in functions:
 
-`print(...)` accepts any argument and prints it (`int`/`char` as a number,
-strings and `char*` as text). `printf(fmt, ...)` formats a literal format
-string with `%d` and `%s`. `puts(s)` writes a `char*` followed by a newline,
-`putchar(c)` writes one character, and `getchar()` returns the next byte
-(-1 at end of input). `fget(buf)` reads a line into a `char*` buffer with no
-size limit; `fgets(buf, size)` reads a bounded line. `scanf(fmt, ...)` reads
-one value according to a `char*` format string: a leading `%d` reads an
-integer and any other conversion is treated as a string. `scanfs(fmt, ...)`
-is the bounded variant and takes the destination buffer size after the
-pointer. Neither `scanf` variant handles more than the first conversion.
-`input_int()` returns an `int` (0 on EOF or error). `input_str(buf, size)`
-reads a line into a `char*` buffer and returns the number of bytes read.
+- `print(...)` accepts any argument and prints it. Integer and `char` values print as numbers; strings and `char*` values print as text. Only the first argument is lowered in this bootstrap stage.
+- `printf(fmt, ...)` formats a literal format string with `%d` and `%s`.
+- `puts(s)` writes a `char*` followed by a newline.
+- `putchar(c)` writes one byte.
+- `getchar()` returns the next input byte, or `-1` at end of input.
+- `fget(buf)` reads a line with no size limit. `fgets(buf, size)` reads a bounded line.
+- `scanf(fmt, ...)` reads one value: a leading `%d` reads an integer, and any other conversion reads a string.
+- `scanfs(fmt, ...)` is the bounded `scanf` variant and takes the destination size after the pointer.
+- `input_int()` returns an `int` and returns `0` on EOF or parse failure.
+- `input_str(buf, size)` reads a line into a bounded `char*` buffer and returns the byte count.
 
 ## Diagnostics
 
-Semantic errors are reported through the shared diagnostic engine in GCC
-style (`path:line:column: error message`) with source snippets and ranges.
-Tests live in `tests/semantic.rs` (`cargo test --test semantic`).
+Diagnostics render through the shared engine in GCC style with source snippets and ranges. The source snippet uses the original file text, not preprocessed output.
+
+```bash
+cargo test --test semantic
+```

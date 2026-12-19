@@ -2,36 +2,33 @@
 
 ## Requirements
 
-- A Rust toolchain supporting edition 2024 (Rust 1.85 or later)
-- Python 3 (for the end-to-end test runner)
+- Rust 1.85 or later (edition 2024)
+- Python 3 for the end-to-end test runner
 
-The crate uses only the Rust standard library; there are no external crate
-dependencies and no build script.
+The crate uses the Rust standard library only. There are no external crates and no build script.
 
 ## Building
 
 Run Cargo from the repository root:
 
 ```bash
-cargo build                 # build traceyc, traceyas, traceyld (debug)
-cargo build --release       # build optimized binaries
-cargo test                  # run the integration tests
+cargo build                 # debug binaries in target/debug/
+cargo build --release       # optimized binaries in target/release/
+cargo test                  # integration tests
 cargo clippy --all-targets  # lint check
+cargo fmt --check           # formatting check
 ```
 
-The compiler version is defined in `Cargo.toml`.
+The package version is defined in `Cargo.toml`.
 
-### Host architecture
+## Host and target
 
-The compiler itself builds on any POSIX host with a Rust toolchain. The code
-it generates is AArch64 Linux. The end-to-end language tests compile and run
-the generated binaries, so they only execute binaries on AArch64 hosts; on
-other hosts `tests/run.sh` skips execution instead of failing.
+Cargo builds the compiler for the host platform. Generated programs always target AArch64 Linux. The end-to-end runner executes compiled binaries only on AArch64 hosts; on other hosts it still checks compilation and diagnostics, then skips execution.
 
 ## Build outputs
 
-| File | What it is |
-|------|------------|
+| Path | Binary |
+|------|--------|
 | `target/debug/traceyc` | Debug compiler |
 | `target/debug/traceyas` | Debug assembler |
 | `target/debug/traceyld` | Debug linker |
@@ -39,18 +36,19 @@ other hosts `tests/run.sh` skips execution instead of failing.
 | `target/release/traceyas` | Release assembler |
 | `target/release/traceyld` | Release linker |
 
-The integration test binaries live under `target/debug/build/` and run
-via `cargo test`.
+The output table comes from Cargo's default target directory. `cargo test` builds integration-test binaries under `target/debug/`.
 
 ## End-to-end tests
 
-Build the release binaries, then run the language suite from the repository
-root:
+The runner defaults to `target/release/traceyc`:
 
 ```bash
 cargo build --release
 bash tests/run.sh
 ```
 
-You can also pass a specific compiler path, for example
-`bash tests/run.sh target/debug/traceyc`.
+Pass a compiler path to test another build:
+
+```bash
+bash tests/run.sh target/debug/traceyc
+```

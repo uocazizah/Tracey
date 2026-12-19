@@ -2,26 +2,24 @@
 
 ## Coding style
 
-All Rust code follows `AGENTS.md` at the repository root:
+Follow [AGENTS.md](../AGENTS.md) at the repository root:
 
-- `lowercase_with_underscores` for identifiers.
-- 4 spaces, no tabs.
-- `#![forbid(unsafe_code)]` on the library and all binaries.
-- No external crates; `std` only.
+- Use `lowercase_with_underscores` names.
+- Use 4 spaces, never tabs.
+- Keep `#![forbid(unsafe_code)]` on the library and every binary.
+- Use `std` only; do not add crates or build scripts.
 
 ## Formatting and lints
 
-Cargo Clippy enforces the project lint policy defined in `Cargo.toml`:
-`unwrap_used`, `expect_used`, and `indexing_slicing` are denied. Tests may
-locally allow them where ported assertions index fixed arrays. Run:
+`Cargo.toml` denies the Clippy lints `unwrap_used`, `expect_used`, and `indexing_slicing`. Tests may locally allow them where ported assertions index fixed arrays.
 
 ```bash
+cargo fmt
 cargo clippy --all-targets
 ```
 
-Format touched Rust files with `cargo fmt` when rustfmt is available.
+Keep library code free of `unwrap()`, `expect()`, and unchecked indexing on input-derived data. Return errors instead.
 
 ## Documentation
 
-Keep `docs/` in sync with code changes. When a public rule changes,
-update the relevant doc in the same change.
+Update `docs/` in the same change as a public rule, CLI flag, diagnostic format, or ABI change. Keep examples runnable from the repository root and use paths that match the current source tree.
