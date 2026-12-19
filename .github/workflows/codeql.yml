@@ -32,14 +32,11 @@ jobs:
         uses: github/codeql-action/init@v4.39.5
         with:
           languages: rust
-          build-mode: manual
+          build-mode: none
           queries: security-extended,security-and-quality
           config: |
             paths-ignore:
               - 'dependencies/**'
-
-      - name: Build
-        run: cargo build --manifest-path rust/Cargo.toml --all-targets
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4.39.5
