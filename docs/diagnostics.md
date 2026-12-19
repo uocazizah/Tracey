@@ -1,6 +1,6 @@
 # Diagnostics
 
-The compiler uses one diagnostic engine shared by the lexer (tokenizer), parser, and semantic stages. It is implemented in `rust/src/diagnostics/mod.rs`.
+The compiler uses one diagnostic engine shared by the lexer (tokenizer), parser, and semantic stages. It is implemented in `src/diagnostics/mod.rs`.
 
 ## Severities
 
@@ -57,7 +57,7 @@ ANSI color is applied to the severity label and the carets. Color is enabled aut
 
 ## Tests
 
-`rust/tests/diagnostics.rs` covers the formatter, severity promotion, flag
+`tests/diagnostics.rs` covers the formatter, severity promotion, flag
 filtering, note/tip rendering, and color behavior. End-to-end cases
 `tests/case_62.trc` through `case_66.trc` exercise `-Wno=`, `-Werror`,
 `-Werror=<flag>`, `-Wtips`, and `--color` through the real driver using the

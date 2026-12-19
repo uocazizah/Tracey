@@ -10,17 +10,16 @@ dependencies and no build script.
 
 ## Building
 
-Run Cargo from the `rust/` directory:
+Run Cargo from the repository root:
 
 ```bash
-cd rust
 cargo build                 # build traceyc, traceyas, traceyld (debug)
 cargo build --release       # build optimized binaries
 cargo test                  # run the integration tests
 cargo clippy --all-targets  # lint check
 ```
 
-The compiler version is defined in `rust/Cargo.toml`.
+The compiler version is defined in `Cargo.toml`.
 
 ### Host architecture
 
@@ -33,14 +32,14 @@ other hosts `tests/run.sh` skips execution instead of failing.
 
 | File | What it is |
 |------|------------|
-| `rust/target/debug/traceyc` | Debug compiler |
-| `rust/target/debug/traceyas` | Debug assembler |
-| `rust/target/debug/traceyld` | Debug linker |
-| `rust/target/release/traceyc` | Release compiler |
-| `rust/target/release/traceyas` | Release assembler |
-| `rust/target/release/traceyld` | Release linker |
+| `target/debug/traceyc` | Debug compiler |
+| `target/debug/traceyas` | Debug assembler |
+| `target/debug/traceyld` | Debug linker |
+| `target/release/traceyc` | Release compiler |
+| `target/release/traceyas` | Release assembler |
+| `target/release/traceyld` | Release linker |
 
-The integration test binaries live under `rust/target/debug/build/` and run
+The integration test binaries live under `target/debug/build/` and run
 via `cargo test`.
 
 ## End-to-end tests
@@ -49,9 +48,9 @@ Build the release binaries, then run the language suite from the repository
 root:
 
 ```bash
-cd rust && cargo build --release && cd ..
+cargo build --release
 bash tests/run.sh
 ```
 
 You can also pass a specific compiler path, for example
-`bash tests/run.sh rust/target/debug/traceyc`.
+`bash tests/run.sh target/debug/traceyc`.

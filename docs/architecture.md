@@ -38,29 +38,29 @@ linker (optional)     -- ELF64 executable
 
 ## Modules
 
-All modules live under `rust/src/`.
+All modules live under `src/`.
 
 | Module | Location | Responsibility |
 |--------|----------|----------------|
-| source | `rust/src/source/` | Loads a source file with security checks (symlink rejection, regular-file check, size limits). |
-| argument | `rust/src/argument/` | Command-line parser (`--help`, `--version`, `-W*`, `--color`, `-O0..-O3`, `-o`, `-I`, `-D`, `-S`). |
-| diagnostics | `rust/src/diagnostics/` | Unified diagnostic engine used by lexer, parser, and semantic stages. |
-| preprocessor | `rust/src/preprocessor/` | Textual preprocessor (`#include`, `#define`, `#undef`, `#error`, `#warning`, conditionals, `#defined`). |
-| lexer | `rust/src/lexer/` | Byte-oriented lexer producing tokens with line/column info. |
-| ast | `rust/src/ast/` | Owned AST types and construction helpers. |
-| parser | `rust/src/parser/` | Recursive-descent parser producing an AST. |
-| semantic | `rust/src/semantic/` | Scope-aware symbol table and type checker. |
-| codegen | `rust/src/codegen/` | Emits AArch64 assembly text. |
-| elf | `rust/src/elf/` | ELF64 constants, structures, and little-endian writers. |
-| assembler | `rust/src/assembler/` | Minimal AArch64 assembler producing ELF64 relocatable objects. |
-| linker | `rust/src/linker/` | Minimal ELF64 AArch64 linker producing executables. |
-| runtime | `rust/src/runtime/` | Emits syscall-based runtime helpers (print, input, etc.). |
-| pipeline | `rust/src/pipeline/` | Orchestrates the stages for one translation unit. |
-| drivers | `rust/src/bin/` | `traceyc`, `traceyas`, and `traceyld` binaries. |
+| source | `src/source/` | Loads a source file with security checks (symlink rejection, regular-file check, size limits). |
+| argument | `src/argument/` | Command-line parser (`--help`, `--version`, `-W*`, `--color`, `-O0..-O3`, `-o`, `-I`, `-D`, `-S`). |
+| diagnostics | `src/diagnostics/` | Unified diagnostic engine used by lexer, parser, and semantic stages. |
+| preprocessor | `src/preprocessor/` | Textual preprocessor (`#include`, `#define`, `#undef`, `#error`, `#warning`, conditionals, `#defined`). |
+| lexer | `src/lexer/` | Byte-oriented lexer producing tokens with line/column info. |
+| ast | `src/ast/` | Owned AST types and construction helpers. |
+| parser | `src/parser/` | Recursive-descent parser producing an AST. |
+| semantic | `src/semantic/` | Scope-aware symbol table and type checker. |
+| codegen | `src/codegen/` | Emits AArch64 assembly text. |
+| elf | `src/elf/` | ELF64 constants, structures, and little-endian writers. |
+| assembler | `src/assembler/` | Minimal AArch64 assembler producing ELF64 relocatable objects. |
+| linker | `src/linker/` | Minimal ELF64 AArch64 linker producing executables. |
+| runtime | `src/runtime/` | Emits syscall-based runtime helpers (print, input, etc.). |
+| pipeline | `src/pipeline/` | Orchestrates the stages for one translation unit. |
+| drivers | `src/bin/` | `traceyc`, `traceyas`, and `traceyld` binaries. |
 
 ## Data flow
 
-1. `rust/src/bin/traceyc.rs` reads all input files.
+1. `src/bin/traceyc.rs` reads all input files.
 2. Each file is preprocessed; preprocessor errors stop that file.
 3. Each file is lexed; lexer errors are reported and stop that file.
 4. Each file is parsed into a program AST.

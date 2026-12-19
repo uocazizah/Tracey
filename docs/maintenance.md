@@ -11,12 +11,11 @@ All Rust code follows `AGENTS.md` at the repository root:
 
 ## Formatting and lints
 
-Cargo Clippy enforces the project lint policy defined in `rust/Cargo.toml`:
+Cargo Clippy enforces the project lint policy defined in `Cargo.toml`:
 `unwrap_used`, `expect_used`, and `indexing_slicing` are denied. Tests may
 locally allow them where ported assertions index fixed arrays. Run:
 
 ```bash
-cd rust
 cargo clippy --all-targets
 ```
 

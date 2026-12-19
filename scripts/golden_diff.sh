@@ -2,18 +2,18 @@
 # Compare -S assembly output and stderr of the C and Rust traceyc binaries
 # on every tests/case_*.trc case.
 #
-# Usage: rust/scripts/golden_diff.sh [c_traceyc] [rust_traceyc]
+# Usage: scripts/golden_diff.sh [c_traceyc] [rust_traceyc]
 #   c_traceyc    defaults to build/traceyc
-#   rust_traceyc defaults to rust/target/debug/traceyc
+#   rust_traceyc defaults to target/debug/traceyc
 #
 # Exits 0 when every case matches (or when the C binary is unavailable and
 # the comparison is skipped), 1 when any difference is found.
 
 set -u
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 C_TRACYC="${1:-$ROOT/build/traceyc}"
-R_TRACYC="${2:-$ROOT/rust/target/debug/traceyc}"
+R_TRACYC="${2:-$ROOT/target/debug/traceyc}"
 
 if [ ! -x "$C_TRACYC" ]; then
     echo "[golden] skipped: C traceyc not found: $C_TRACYC"

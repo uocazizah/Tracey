@@ -14,14 +14,14 @@
 # value <empty> asserts that the compiler produced no diagnostics at all.
 #
 # Usage: ./tests/run.sh [traceyc_path]
-#   traceyc_path defaults to ./rust/target/release/traceyc
+#   traceyc_path defaults to ./target/release/traceyc
 #
 # On non-AArch64 hosts the compile/stderr checks still run, but executing the
 # generated AArch64 binaries is skipped.
 
 set -u
 
-TRACYC="${1:-./rust/target/release/traceyc}"
+TRACYC="${1:-./target/release/traceyc}"
 TESTS_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 if [ ! -x "$TRACYC" ]; then

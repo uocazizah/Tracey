@@ -53,10 +53,10 @@ reviewing every AI-assisted change and must reject "AI slop":
 - **Plausible but wrong code.** Check ownership, error paths, bounds,
   integer conversions, and ABI assumptions by hand.
 - **Test tampering.** Tests must not be weakened to make a patch pass.
-- **Generated-file edits.** Patches touching `rust/target/` or unrelated
+- **Generated-file edits.** Patches touching `target/` or unrelated
   lockfiles should be rejected.
 - **Unsafe code.** `unsafe` is forbidden; the Cargo Clippy lints in
-  `rust/Cargo.toml` must stay clean.
+  `Cargo.toml` must stay clean.
 - **Commit noise.** AI-generated commits must still be one logical change
   per commit, in English, following the existing Conventional Commit
   style.

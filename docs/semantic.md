@@ -2,7 +2,7 @@
 
 ## Overview
 
-The semantic analyzer (`rust/src/semantic/mod.rs`) validates the AST
+The semantic analyzer (`src/semantic/mod.rs`) validates the AST
 before code generation. `analyze(&mut Program, &mut DiagnosticEngine)`
 returns true when no errors were produced.
 
@@ -90,4 +90,4 @@ reads a line into a `char*` buffer and returns the number of bytes read.
 
 Semantic errors are reported through the shared diagnostic engine in GCC
 style (`path:line:column: error message`) with source snippets and ranges.
-Tests live in `rust/tests/semantic.rs` (`cd rust && cargo test --test semantic`).
+Tests live in `tests/semantic.rs` (`cargo test --test semantic`).

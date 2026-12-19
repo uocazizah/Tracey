@@ -1,7 +1,7 @@
 # Code Generation
 
-The code generator lives in `rust/src/codegen/`. Its AArch64 output is
-assembled and linked by `rust/src/assembler/` and `rust/src/linker/`.
+The code generator lives in `src/codegen/`. Its AArch64 output is
+assembled and linked by `src/assembler/` and `src/linker/`.
 
 ## Target
 

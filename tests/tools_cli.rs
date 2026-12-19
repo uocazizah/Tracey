@@ -6,9 +6,6 @@ use std::process::{Command, Output};
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .expect("rust/ has a parent")
-        .to_path_buf()
 }
 
 fn snapshot(name: &str) -> String {

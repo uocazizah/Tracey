@@ -2,7 +2,7 @@
 
 ## Overview
 
-`traceyld` is a minimal ELF64 AArch64 linker (`rust/src/linker/`). It combines relocatable objects produced by `traceyas` into a statically linked executable.
+`traceyld` is a minimal ELF64 AArch64 linker (`src/linker/`). It combines relocatable objects produced by `traceyas` into a statically linked executable.
 
 ## Usage
 

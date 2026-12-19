@@ -2,4 +2,4 @@ etc
 ===
 
 The former Kconfig configuration presets have been removed with the C build
-system. The project version is now authoritative in `rust/Cargo.toml`.
+system. The project version is now authoritative in `Cargo.toml`.

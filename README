@@ -19,11 +19,9 @@ Quick start
 Build the compiler, then compile and run a small program:
 
 ```bash
-cd rust
 cargo build --release
-cd ..
 printf 'int main() { return 42; }\n' > hello.trc
-./rust/target/release/traceyc hello.trc -o hello
+./target/release/traceyc hello.trc -o hello
 ./hello
 echo "exit=$?"   # 42
 ```
@@ -63,13 +61,13 @@ Repository layout
 
 | Path            | Contents                                         |
 |-----------------|--------------------------------------------------|
-| `rust/src/`     | Compiler library and modules                     |
-| `rust/src/bin/` | Compiler, assembler, and linker drivers          |
-| `rust/tests/`   | Rust integration tests and CLI snapshots         |
-| `docs/`         | Documentation                                    |
-| `lib/`          | Standard library headers and implementations     |
-| `runtime/`      | Mini runtime notes                               |
-| `tests/`        | End-to-end language tests                        |
+| `src/`            | Compiler library and modules                         |
+| `src/bin/`        | Compiler, assembler, and linker drivers              |
+| `tests/`          | Rust integration tests, CLI snapshots, and `.trc` cases |
+| `scripts/`        | Optional migration helpers                           |
+| `docs/`           | Documentation                                        |
+| `lib/`            | Standard library headers and implementations         |
+| `runtime/`        | Mini runtime notes                                   |
 
 The documentation index is at `docs/README`.
 
@@ -80,14 +78,12 @@ Requirements: a Rust toolchain supporting edition 2024 (Rust 1.85 or later).
 There are no external crate dependencies.
 
 ```bash
-cd rust
-cargo build                 # debug binaries in rust/target/debug/
-cargo build --release       # release binaries in rust/target/release/
+cargo build                 # debug binaries in target/debug/
+cargo build --release       # release binaries in target/release/
 cargo test                  # integration tests
 cargo clippy --all-targets  # lint check
-cd ..
 bash tests/run.sh           # end-to-end suite (release traceyc by default)
-bash tests/run.sh rust/target/debug/traceyc
+bash tests/run.sh target/debug/traceyc
 ```
 
 Full build and test instructions are in `docs/build.md` and

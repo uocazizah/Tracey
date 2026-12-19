@@ -2,5 +2,5 @@ runtime
 =======
 
 Notes on the mini runtime. The AArch64 runtime helpers (print, input, char,
-line, scanf, read) are emitted as assembly text by `rust/src/runtime/mod.rs`
+line, scanf, read) are emitted as assembly text by `src/runtime/mod.rs`
 as part of code generation.

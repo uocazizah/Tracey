@@ -1,11 +1,11 @@
 # Parser
 
 Specification and implementation notes for the bootstrap compiler's parser
-(`rust/src/parser/`, `rust/src/ast/`).
+(`src/parser/`, `src/ast/`).
 
 This document is the reference for what the parser currently accepts. The
 lexer and later stages must agree with it; when a rule here changes, update
-the tests in `rust/tests/parser.rs` in the same change.
+the tests in `tests/parser.rs` in the same change.
 
 ## Model
 
@@ -70,9 +70,8 @@ diagnostic so deeply nested hostile input cannot overflow the stack.
 
 ## Testing
 
-Tests live in `rust/tests/parser.rs`. Run:
+Tests live in `tests/parser.rs`. Run:
 
 ```bash
-cd rust
 cargo test --test parser
 ```

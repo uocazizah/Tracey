@@ -1,11 +1,11 @@
 # Lexer
 
 Specification and implementation notes for the bootstrap compiler's lexer
-(`rust/src/lexer/`).
+(`src/lexer/`).
 
 This document is the reference for what the lexer currently accepts. The
 parser and later stages must agree with it; when a rule here changes, update
-the tests in `rust/tests/lexer.rs` in the same change.
+the tests in `tests/lexer.rs` in the same change.
 
 ## Model
 
@@ -161,10 +161,9 @@ if any were seen.
 
 ## Testing
 
-Tests live in `rust/tests/lexer.rs`, including a deterministic fuzz-lite
+Tests live in `tests/lexer.rs`, including a deterministic fuzz-lite
 case that asserts lexeme bounds and progress on arbitrary bytes. Run:
 
 ```bash
-cd rust
 cargo test --test lexer
 ```

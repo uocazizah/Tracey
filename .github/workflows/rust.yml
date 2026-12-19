@@ -25,30 +25,30 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            rust/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('rust/Cargo.lock') }}
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
 
       - name: Check formatting
-        run: cargo fmt --manifest-path rust/Cargo.toml --check
+        run: cargo fmt --check
 
       - name: Build
-        run: cargo build --manifest-path rust/Cargo.toml --all-targets
+        run: cargo build --all-targets
 
       - name: Clippy
-        run: cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+        run: cargo clippy --all-targets -- -D warnings
 
       - name: Run tests
-        run: cargo test --manifest-path rust/Cargo.toml
+        run: cargo test
 
       - name: Run end-to-end suite
-        run: bash tests/run.sh rust/target/debug/traceyc
+        run: bash tests/run.sh target/debug/traceyc
 
       - name: Smoke test
         run: |
-          ./rust/target/debug/traceyc --version
-          ./rust/target/debug/traceyc --help
-          ./rust/target/debug/traceyc index.trc -o /tmp/tracey-smoke
+          ./target/debug/traceyc --version
+          ./target/debug/traceyc --help
+          ./target/debug/traceyc index.trc -o /tmp/tracey-smoke
           /tmp/tracey-smoke
           rm -f /tmp/tracey-smoke

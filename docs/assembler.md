@@ -2,7 +2,7 @@
 
 ## Overview
 
-`traceyas` is a minimal AArch64 assembler (`rust/src/assembler/`). It parses
+`traceyas` is a minimal AArch64 assembler (`src/assembler/`). It parses
 the assembly text produced by the code generator and emits ELF64 relocatable
 objects.
 
