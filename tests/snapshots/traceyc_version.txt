@@ -1,0 +1,17 @@
+traceyc version 1.0.0
+Target: native
+ABI: 64-bit
+Toolchain: rustc (edition 2024)
+Built: unknown
+Build configuration:
+  Debug trace: disabled
+  zlib: disabled
+  threads: enabled
+  max source size: 65536
+  stack size: 4096
+Modules:
+  parser: enabled
+  semantic: enabled
+  codegen: enabled
+  assembler: enabled
+  linker: enabled

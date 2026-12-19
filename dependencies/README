@@ -1,6 +1,7 @@
 dependencies
 ============
 
-External packages and sources. The compiler and its test suite are written
-in ISO C17 and use no external source dependencies. The tests use the small
-C harness in `test/test_harness.h`.
+The compiler, assembler, linker, and test suite are written in Rust
+(edition 2024) using only the standard library. There are no external crate
+dependencies and no build script, so this directory has no vendored
+packages.

@@ -1,0 +1,12 @@
+# Authoritative project version (previously synced with etc/version).
+[package]
+name = "tracey"
+version = "1.0.0"
+edition = "2024"
+
+[dependencies]
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"

@@ -1,0 +1,20 @@
+Usage: traceyc [options] [input_files...]
+Tracey compiler - compile .trc files
+
+Options:
+  -h, --help                 Show this help message
+  -V, --verbose              Enable verbose stage logging
+  -v, --version              Show detailed version information
+  -o, --output <file>        Specify output file
+  -I, --include <path>       Add include path (can be repeated)
+  -D, --define <macro>       Define a macro (can be repeated)
+  -O<level>                  Set optimization level (0-3)
+  --optimize <level>         Set optimization level (0-3)
+  -Werror                    Treat warnings as errors
+  -Werror=<flag>             Treat a specific warning as an error
+  -Wno=<flag>                Disable a specific warning
+  -Wall,-Wextra,-Wpedantic   Enable warning groups (default)
+  -Wtips                     Show fix-it tips for diagnostics
+  --color[=always|never]     Control diagnostic color output
+  --no-color                 Disable diagnostic color output
+  -g                         Generate debug information

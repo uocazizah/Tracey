@@ -1,5 +1,15 @@
 This project uses Git for detailed change history.
 
+2026-12-19
+----------
+
+- Rewrote the Tracey compiler, assembler, linker, runtime emission, and
+  drivers in Rust edition 2024 with no `unsafe` code and no external
+  dependencies, promoted to the repository root.
+- Removed the C17 implementation, Kconfig build system, and Makefiles;
+  build and test with Cargo. The end-to-end runner now defaults to
+  `target/release/traceyc`.
+
 See:
 
     git log --stat

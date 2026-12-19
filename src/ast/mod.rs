@@ -1,0 +1,388 @@
+//! Abstract syntax tree mirroring `include/tracey/ast.h`.
+
+use crate::diagnostics::Span;
+
+/// Source location attached to AST nodes (alias for the diagnostic span).
+pub type SourceLoc = Span;
+
+/// Built-in, pointer, aggregate and function-pointer type kinds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[allow(clippy::upper_case_acronyms)]
+pub enum TypeKind {
+    #[default]
+    Void,
+    Int,
+    UnsignedInt,
+    Bool,
+    Char,
+    Short,
+    UnsignedShort,
+    Long,
+    UnsignedLong,
+    LongLong,
+    UnsignedLongLong,
+    SizeT,
+    CharPtr,
+    IntPtr,
+    ShortPtr,
+    UnsignedShortPtr,
+    LongPtr,
+    UnsignedLongPtr,
+    LongLongPtr,
+    UnsignedLongLongPtr,
+    SizeTPtr,
+    Float,
+    Double,
+    FloatPtr,
+    DoublePtr,
+    Struct,
+    StructPtr,
+    FuncPtr,
+    PtrPtr,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnaryOp {
+    Neg,
+    LogNot,
+    BitNot,
+    PreInc,
+    PreDec,
+    PostInc,
+    PostDec,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BinaryOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Mod,
+    Eq,
+    Ne,
+    Lt,
+    Gt,
+    Le,
+    Ge,
+    LogAnd,
+    LogOr,
+    BitAnd,
+    BitOr,
+    BitXor,
+    ShiftLeft,
+    ShiftRight,
+    Assign,
+    AddAssign,
+    SubAssign,
+    MulAssign,
+    DivAssign,
+    ModAssign,
+    ShlAssign,
+    ShrAssign,
+    AndAssign,
+    OrAssign,
+    XorAssign,
+}
+
+/// Function signature used for function-pointer and sizeof(type) nodes.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FuncSig {
+    pub return_type: TypeKind,
+    pub param_types: Vec<TypeKind>,
+}
+
+/// Expression node with its kind and source location.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Expr {
+    pub kind: ExprKind,
+    pub loc: Span,
+}
+
+impl Expr {
+    pub fn new(kind: ExprKind, loc: Span) -> Self {
+        Expr { kind, loc }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ExprKind {
+    Int {
+        value: i64,
+        ty: TypeKind,
+    },
+    Bool {
+        value: bool,
+    },
+    Real {
+        value: f64,
+        is_float: bool,
+    },
+    String {
+        value: String,
+    },
+    Char {
+        value: i32,
+    },
+    Ident {
+        name: String,
+    },
+    Unary {
+        op: UnaryOp,
+        operand: Box<Expr>,
+    },
+    Binary {
+        op: BinaryOp,
+        left: Box<Expr>,
+        right: Box<Expr>,
+    },
+    Index {
+        base: Box<Expr>,
+        index: Box<Expr>,
+    },
+    Addr {
+        operand: Box<Expr>,
+    },
+    Deref {
+        operand: Box<Expr>,
+    },
+    Call {
+        callee: String,
+        args: Vec<Expr>,
+    },
+    Ternary {
+        condition: Box<Expr>,
+        then_branch: Box<Expr>,
+        else_branch: Box<Expr>,
+    },
+    Member {
+        base: Box<Expr>,
+        field: String,
+    },
+    InitList {
+        items: Vec<Expr>,
+    },
+    Sizeof {
+        is_type: bool,
+        ty: TypeKind,
+        struct_id: i32,
+        fn_sig: Option<Box<FuncSig>>,
+        operand: Option<Box<Expr>>,
+    },
+}
+
+/// Switch case arm.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SwitchCase {
+    pub value: i64,
+    pub has_value: bool,
+    pub body: Option<Box<Stmt>>,
+}
+
+/// Statement node with its kind and source location.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stmt {
+    pub kind: StmtKind,
+    pub loc: Span,
+}
+
+impl Stmt {
+    pub fn new(kind: StmtKind, loc: Span) -> Self {
+        Stmt { kind, loc }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum StmtKind {
+    Block {
+        statements: Vec<Stmt>,
+    },
+    VarDecl {
+        ty: TypeKind,
+        struct_id: i32,
+        fn_sig: Option<Box<FuncSig>>,
+        name: String,
+        array_size: usize,
+        init: Option<Box<Expr>>,
+    },
+    Expr {
+        expression: Box<Expr>,
+    },
+    If {
+        condition: Box<Expr>,
+        then_branch: Box<Stmt>,
+        else_branch: Option<Box<Stmt>>,
+    },
+    While {
+        condition: Box<Expr>,
+        body: Box<Stmt>,
+    },
+    Switch {
+        condition: Box<Expr>,
+        cases: Vec<SwitchCase>,
+        default_body: Option<Box<Stmt>>,
+    },
+    DoWhile {
+        body: Box<Stmt>,
+        condition: Box<Expr>,
+    },
+    For {
+        init: Option<Box<Stmt>>,
+        condition: Option<Box<Expr>>,
+        update: Option<Box<Expr>>,
+        body: Box<Stmt>,
+    },
+    Break,
+    Continue,
+    Goto {
+        label: String,
+    },
+    Label {
+        label: String,
+        stmt: Option<Box<Stmt>>,
+    },
+    Return {
+        value: Option<Box<Expr>>,
+    },
+}
+
+/// Function parameter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Param {
+    pub ty: TypeKind,
+    pub struct_id: i32,
+    pub fn_sig: Option<Box<FuncSig>>,
+    pub name: String,
+}
+
+/// Top-level function declaration/definition.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FunctionDecl {
+    pub return_type: TypeKind,
+    pub return_struct_id: i32,
+    pub return_fn_sig: Option<Box<FuncSig>>,
+    pub name: String,
+    pub params: Vec<Param>,
+    pub variadic: bool,
+    pub body: Option<Box<Stmt>>,
+    pub loc: Span,
+}
+
+/// Struct member with computed layout.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StructMember {
+    pub ty: TypeKind,
+    pub struct_id: i32,
+    pub is_array: bool,
+    pub element_count: usize,
+    pub name: String,
+    pub offset: usize,
+}
+
+/// Struct definition with computed layout.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StructDef {
+    pub name: String,
+    pub members: Vec<StructMember>,
+    pub size: usize,
+    pub alignment: usize,
+}
+
+impl StructDef {
+    pub fn new(name: &str) -> Self {
+        StructDef {
+            name: name.to_string(),
+            members: Vec::new(),
+            size: 0,
+            alignment: 1,
+        }
+    }
+
+    /// Append a member, computing aligned layout with overflow checks.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_member(
+        &mut self,
+        name: &str,
+        ty: TypeKind,
+        struct_id: i32,
+        is_array: bool,
+        element_count: usize,
+        size: usize,
+        alignment: usize,
+    ) -> bool {
+        if element_count == 0 || size == 0 || alignment == 0 {
+            return false;
+        }
+        if self.members.iter().any(|m| m.name == name) {
+            return false;
+        }
+
+        let mut offset = self.size;
+        if !offset.is_multiple_of(alignment) {
+            let pad = alignment - (offset % alignment);
+            match offset.checked_add(pad) {
+                Some(v) => offset = v,
+                None => return false,
+            }
+        }
+        let Some(mut new_size) = offset.checked_add(size) else {
+            return false;
+        };
+        let mut new_alignment = self.alignment.max(alignment);
+        if new_alignment == 0 {
+            new_alignment = 1;
+        }
+        if !new_size.is_multiple_of(new_alignment) {
+            let pad = new_alignment - (new_size % new_alignment);
+            match new_size.checked_add(pad) {
+                Some(v) => new_size = v,
+                None => return false,
+            }
+        }
+
+        self.members.push(StructMember {
+            ty,
+            struct_id,
+            is_array,
+            element_count,
+            name: name.to_string(),
+            offset,
+        });
+        self.alignment = new_alignment;
+        self.size = new_size;
+        true
+    }
+}
+
+/// Parsed translation unit.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Program {
+    pub functions: Vec<FunctionDecl>,
+    pub structs: Vec<StructDef>,
+}
+
+impl Program {
+    pub fn new() -> Self {
+        Program::default()
+    }
+
+    /// Declare a struct tag and return its id.
+    pub fn add_struct(&mut self, name: &str) -> i32 {
+        let id = self.structs.len();
+        self.structs.push(StructDef::new(name));
+        i32::try_from(id).unwrap_or(-1)
+    }
+
+    /// Look up a struct tag by name (first match).
+    pub fn find_struct(&self, name: &str) -> Option<&StructDef> {
+        self.structs.iter().find(|s| s.name == name)
+    }
+
+    /// Resolve a struct tag to its index, or -1 when unknown.
+    pub fn find_struct_id(&self, name: &str) -> i32 {
+        match self.structs.iter().position(|s| s.name == name) {
+            Some(id) => i32::try_from(id).unwrap_or(-1),
+            None => -1,
+        }
+    }
+}

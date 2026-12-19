@@ -1,76 +1,42 @@
 # Parser
 
-Specification and implementation notes for the bootstrap compiler's parser
-(`include/tracey/parser.h`, `include/tracey/ast.h`, `general/parser/`).
-
-This document is the reference for what the parser currently accepts. The
-lexer and later stages must agree with it; when a rule here changes, update
-the unit tests in `test/test_parser.c` in the same change.
+The parser and AST live in `src/parser/` and `src/ast/`. This document defines the accepted grammar and parser limits. When a rule changes, update `tests/parser.rs` in the same commit.
 
 ## Model
 
-- Recursive-descent parser producing an AST (`struct program`).
-- Operates on the token stream produced by the lexer.
-- Errors are reported with source locations; parsing continues where
-  possible so multiple errors surface in one pass.
+- Recursive-descent parser that produces an owned `Program` AST.
+- Consumes the token stream from `Lexer`.
+- Reports errors with source spans and continues where possible.
 
-## Grammar (summary)
+## Grammar summary
 
-- Translation unit: a sequence of top-level declarations (functions,
-  global variables, structs, typedefs) and preprocessor output.
-- Functions: return type, name, parameter list, body block. `void`
-  parameters and forward declarations are supported.
-- Declarations: type specifiers, declarators, optional initializers.
-- Statements: `if`/`else`, `while`, `do`/`while`, `for`,
-  `switch`/`case`/`default`, `break`, `continue`, `goto`, labels,
-  `return`, blocks, expression statements.
-- Expressions: full precedence ladder from assignment up to primary,
-  including ternary `?:`, logical, bitwise, shifts, arithmetic,
-  comparisons, unary, postfix, and primary (literals, identifiers,
-  calls, indexing, member access, parenthesized).
+- Translation unit: top-level functions, global variables, struct definitions, and typedefs.
+- Functions: return type, name, parameter list, and body block. `void` parameters and forward declarations are supported.
+- Declarations: type specifiers, declarators, and optional initializers.
+- Statements: `if`/`else`, `while`, `do`/`while`, `for`, `switch`/`case`/`default`, `break`, `continue`, `goto`, labels, `return`, blocks, and expression statements.
+- Expressions: assignment through primary precedence, including ternary `?:`, logical and bitwise operators, shifts, arithmetic, comparisons, unary and postfix forms, calls, indexing, member access, `sizeof`, and parenthesized expressions.
 
 ## Notable rules
 
 - `switch` cases fall through unless terminated by `break`.
-- Arrays decay to pointers in most contexts.
+- Arrays decay to pointers in value contexts.
 - Function names decay to function pointers.
-- Struct parameters, return values, and pointers are supported; `->` is
-  parsed as `(*base).field`.
-- A struct member may declare a fixed-size array (`int vals[3];`,
-  `char name[8];`, `struct Pair pairs[2];`). Scalar array members use the
-  same eight-byte element-slot model as local arrays; struct array members
-  use the nested struct's size and alignment. Array members are indexed
-  with `[]`.
-- `bool` array members are rejected with "bool array members are not
-  supported". Scalar `bool` members remain supported. Local `bool` arrays
-  are outside this restriction.
-- A single member may not exceed `TRACEY_MAX_MEMBER_BYTES` (1 MiB) of
-  storage, and a struct may not exceed `TRACEY_MAX_STRUCT_BYTES` (1 MiB)
-  after alignment padding. A member that is too large is rejected with
-  "Struct member is too large"; a cumulative overflow is rejected with
-  "Struct is too large". These limits keep member offsets and frame
-  displacements within the ranges the AArch64 backend encodes.
-- `typedef` supports arrays (`typedef int A[4];`), struct aliases, function
-  pointers, and nested pointer aliases.
-- `sizeof` is resolved during code generation and reports the real size of
-  scalars, pointers, arrays, and structs.
+- Struct parameters, return values, and pointers are supported. `->` parses as `(*base).field`.
+- A struct member may declare a fixed-size array such as `int vals[3];`, `char name[8];`, or `struct Pair pairs[2];`. Scalar array members use eight-byte element slots; struct array members use the nested struct size and alignment. Array members use `[]`.
+- `bool` array members are rejected with `bool array members are not supported`. Scalar `bool` members and local `bool` arrays remain allowed.
+- A single member may not exceed `MAX_MEMBER_BYTES` (1 MiB). A struct may not exceed `MAX_STRUCT_BYTES` (1 MiB) after alignment padding. Failures report `Struct member is too large` or `Struct is too large`.
+- Local and typedef array counts are bounded by `MAX_LOCAL_ARRAY_BYTES` (1 MiB) of storage. Larger arrays report `Array size is too large`. The code generator also checks frame size and returns `CodegenError::FrameTooLarge` instead of overflowing.
+- `typedef` supports arrays (`typedef int A[4];`), struct aliases, function pointers, and nested pointer aliases.
+- `sizeof` is resolved during code generation and reports the actual size of scalars, pointers, arrays, and structs.
 
 ## Errors and recovery
 
-Errors are reported in GCC style with file:line:col. The parser skips to
-a synchronization point (semicolon or closing brace) after an error so
-subsequent declarations can still be checked.
+Errors render in GCC style with `path:line:col: error message`. After an error, the parser skips to a semicolon or closing brace so later declarations can still be checked.
 
-Parsing never loops forever. `tracey_parser_recover` guarantees that each
-recovery step consumes at least one token, and recovery resumes at the
-start of the next statement. After 100 parse errors
-(`TRACEY_MAX_PARSE_ERRORS`), the parser emits one final "too many parse
-errors" diagnostic and drains the remaining input without reporting more.
+Parsing always makes progress. Each recovery step consumes at least one token and resumes at the next statement. After `MAX_PARSE_ERRORS` (100) errors, the parser emits a final `too many parse errors` diagnostic and drains the remaining input without reporting more. Expression and statement nesting is capped at 128 levels with a diagnostic, which prevents stack overflow on hostile input.
 
 ## Testing
 
-Unit tests live in `test/test_parser.c`. Run:
-
-```
-make test
+```bash
+cargo test --test parser
 ```

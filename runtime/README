@@ -1,5 +1,6 @@
 runtime
 =======
 
-Notes on the mini runtime. The actual runtime helpers (print, input, etc.)
-are emitted by `general/runtime/runtime.c` as part of code generation.
+Notes on the mini runtime. The AArch64 runtime helpers (print, input, char,
+line, scanf, read) are emitted as assembly text by `src/runtime/mod.rs`
+as part of code generation.

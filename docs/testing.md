@@ -1,55 +1,57 @@
 # Testing
 
-## Running tests
+## Integration tests
+
+Run the Rust test suite from the repository root:
 
 ```bash
-make test
+cargo test
 ```
 
-This builds and runs five C unit test executables:
+Integration tests live in `tests/*.rs`:
 
-- `build/tracey_lexer_test` — lexer.
-- `build/tracey_source_test` — source loading.
-- `build/tracey_argument_test` — command-line parsing.
-- `build/tracey_parser_test` — parser.
-- `build/tracey_semantic_test` — semantic analysis.
+| File | Coverage |
+|------|----------|
+| `source.rs` | Source loading and error cases |
+| `argument.rs` | Command-line parsing and help/version text |
+| `diagnostics.rs` | Diagnostic rendering, flags, notes, tips, and color |
+| `preprocessor.rs` | Directives, macros, includes, and conditionals |
+| `lexer.rs` | Tokens, positions, errors, and deterministic fuzz-lite input |
+| `ast.rs` | AST layout helpers and struct member construction |
+| `parser.rs` | Grammar, recovery, limits, and struct layout |
+| `semantic.rs` | Type checking, scopes, lvalues, and warnings |
+| `codegen.rs` | AArch64 output, optimizations, runtime append |
+| `assembler.rs` | Instruction encoding, `.asciz`, symbols, relocations, ELF object |
+| `linker.rs` | Object parsing, concatenation, relocations, startup stub, errors |
+| `runtime.rs` | Runtime helper emission and architecture handling |
+| `cli.rs` | `traceyc` output, errors, unsafe paths, and executable builds |
+| `tools_cli.rs` | `traceyas`/`traceyld` CLI, snapshots, and toolchain round trip |
+| `smoke.rs` | Cargo manifest version check |
 
-Then it runs the end-to-end language suite: every `tests/case_*.trc` is
-compiled with `traceyc`, the resulting binary runs, and its exit code and
-stdout are checked against expectations written in the case header. The
-suite currently has 33 cases. On hosts that cannot run AArch64 binaries
-the end-to-end step is skipped instead of failing.
+## End-to-end suite
 
-Run only the end-to-end cases with:
+`tests/run.sh` compiles every `tests/case_*.trc` with `traceyc`, runs the generated AArch64 binary, and compares its exit code, stdout, and stdin behavior with the case header. It also checks compiler stderr and accepts expected compilation failures for diagnostic tests.
 
 ```bash
-make test-e2e
+cargo build --release
+bash tests/run.sh
+bash tests/run.sh target/debug/traceyc
 ```
+
+The suite has 89 cases. On non-AArch64 hosts the runner performs compile and stderr checks but skips binary execution.
+
+## Case headers
+
+Each `tests/case_XX.trc` records its expectations in comments:
+
+- `// expect_exit: N`: expected process exit code, default `0`.
+- `// expect_stdout: S`: expected stdout.
+- `// expect_stdin: S`: input sent to the program on stdin.
+- `// expect_stderr: S`: expected compiler stderr substring. The runner strips the test directory prefix. The value `<empty>` requires no diagnostics. When present, a nonzero compile exit is accepted if the diagnostic matches.
+- `// compile_flags: F`: extra flags passed to `traceyc` before the source path, such as `-Werror` or `-Wtips`.
 
 ## Adding tests
 
-- Lexer tests: `test/test_lexer.c`.
-- Parser tests: `test/test_parser.c`.
-- Semantic tests: `test/test_semantic.c`.
-- Argument tests: `test/test_argument.c`.
-- Diagnostics tests: `test/test_diagnostics.c`.
-- End-to-end language tests: add a `tests/case_XX.trc` file. Header
-  comments declare the expectations:
-  - `// expect_exit: N` — expected process exit code (default 0).
-  - `// expect_stdout: S` — expected stdout (optional).
-  - `// expect_stdin: S` — input fed to the program on stdin (optional).
-  - `// expect_stderr: S` — expected compiler stderr (optional). Matched as
-    a substring after stripping the test-directory prefix, so diagnostic
-    cases stay portable. The special value `<empty>` asserts that the
-    compiler produced no diagnostics. When this is set and compilation
-    fails, the case is treated as an expected diagnostic failure.
-  - `// compile_flags: F` — extra flags passed to `traceyc` before the
-    source file (optional), for example `-Werror` or `-Wtips`.
+Add module or driver tests to the matching `tests/*.rs` file. Add language behavior tests as `tests/case_XX.trc` so the runner exercises compilation and execution. When a documented rule changes, update its test in the same commit.
 
-Keep tests deterministic. When changing a documented rule (for example the
-lexer), update the corresponding unit tests in the same change.
-
-## Fuzz-lite
-
-The lexer tests include a deterministic fuzz-lite case driven by a fixed
-seed. Do not change the seed without a reason.
+The lexer fuzz-lite test uses a fixed seed. Do not change the seed without a documented reason.

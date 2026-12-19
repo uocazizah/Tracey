@@ -2,66 +2,65 @@
 
 ## Overview
 
-Tracey is a multi-stage compiler written in ISO C17. It compiles `.trc`
-source files into assembly, and (with the internal toolchain) into native
-AArch64 Linux executables.
+Tracey compiles `.trc` source files to AArch64 Linux assembly, then optionally assembles and links them into a static ELF64 executable. The implementation is Rust (edition 2024) under `src/`, with `#![forbid(unsafe_code)]` on the library and all three binaries.
 
 ## Pipeline
 
-```
+```text
 source file
-   |
-   v
-source::read()        -- hardened file loading
-   |
-   v
-preprocessor          -- #include, #define, conditionals
-   |
-   v
-lexer                 -- tokens
-   |
-   v
-parser                -- AST (program)
-   |
-   v
-semantic analyzer     -- typed, validated AST
-   |
-   v
-code generator        -- AArch64 assembly text
-   |
-   v
-assembler (optional)  -- ELF64 relocatable object
-   |
-   v
-linker (optional)     -- ELF64 executable
+  |
+  v
+source::read_source()   load with path, type, symlink, and size checks
+  |
+  v
+preprocessor            #include, #define, conditionals
+  |
+  v
+lexer                   tokens with line and column positions
+  |
+  v
+parser                  owned Program AST
+  |
+  v
+semantic analyzer       type checks and symbol resolution
+  |
+  v
+code generator          AArch64 assembly text
+  |
+  v
+assembler (optional)    ELF64 relocatable object
+  |
+  v
+linker (optional)       ELF64 executable
 ```
 
 ## Modules
 
 | Module | Location | Responsibility |
 |--------|----------|----------------|
-| source | `general/source/`, `include/tracey/source.h` | Loads a source file with security checks (O_NOFOLLOW, regular-file check, size limits). |
-| argument | `general/argument/`, `include/tracey/argument.h` | Command-line parser (`--help`, `--version`, `-W*`, `--color`, `-O0..-O3`, `-o`, `-I`, `-D`, `-S`). |
-| diagnostics | `general/diagnostics/`, `include/tracey/diagnostics.h` | Unified diagnostic engine used by lexer, parser, and semantic stages. |
-| preprocessor | `general/preprocessor/`, `include/tracey/preprocessor.h` | Textual preprocessor (`#include`, `#define`, `#undef`, `#error`, `#warning`, conditionals, `#defined`). |
-| lexer | `general/lexer/`, `include/tracey/lexer.h` | Byte-oriented lexer producing tokens with line/column info. |
-| parser | `general/parser/`, `include/tracey/parser.h`, `ast.h` | Recursive-descent parser producing an AST. |
-| semantic | `general/semantic/`, `include/tracey/semantic.h` | Scope-aware symbol table and type checker. |
-| codegen | `general/codegen/`, `include/tracey/codegen.h` | Emits AArch64 assembly text. |
-| assembler | `general/assembler/`, `include/tracey/assembler.h` | Minimal AArch64 assembler producing ELF64 relocatable objects. |
-| linker | `general/linker/`, `include/tracey/linker.h` | Minimal ELF64 AArch64 linker producing executables. |
-| runtime | `general/runtime/`, `include/tracey/runtime.h` | Emits syscall-based runtime helpers (print, input, etc.). |
-| config | `include/tracey/config.h` | Wraps Kconfig-generated macros into typed accessors. |
+| `source` | `src/source/` | Rejects empty paths, symlinks, non-regular files, and files over 65536 bytes. |
+| `argument` | `src/argument/` | Parses CLI flags, `--help`, and `--version`; renders help, version, and debug output. |
+| `diagnostics` | `src/diagnostics/` | Collects and renders diagnostics with spans, notes, tips, flags, and color. |
+| `preprocessor` | `src/preprocessor/` | Expands includes, macros, conditionals, and command-line defines. |
+| `lexer` | `src/lexer/` | Produces byte-oriented tokens and reports lexical errors. |
+| `ast` | `src/ast/` | Defines owned expression, statement, type, and struct nodes. |
+| `parser` | `src/parser/` | Builds a `Program` and enforces parse error, nesting, and size limits. |
+| `semantic` | `src/semantic/` | Checks scopes, types, calls, lvalues, labels, and warnings. |
+| `codegen` | `src/codegen/` | Emits AArch64 assembly, string literals, and runtime helpers. |
+| `elf` | `src/elf/` | Defines ELF64 constants and structures and writes little-endian fields. |
+| `assembler` | `src/assembler/` | Encodes the supported AArch64 dialect and writes ELF64 relocatable objects. |
+| `linker` | `src/linker/` | Reads relocatable objects, applies relocations, adds a startup stub, and writes executables. |
+| `runtime` | `src/runtime/` | Emits the syscall-based print, input, and string helper functions. |
+| `pipeline` | `src/pipeline/` | Runs each stage for one source file and collects diagnostics and assembly. |
+| drivers | `src/bin/` | `traceyc`, `traceyas`, and `traceyld` executables. |
 
 ## Data flow
 
-1. `tools/traceyc/main.c` reads all input files.
-2. Each file is preprocessed; preprocessor errors stop that file.
-3. Each file is lexed; lexer errors are reported and stop that file.
-4. Each file is parsed into a `program` AST.
-5. Semantic analysis validates the AST.
-6. Code generation emits assembly text.
-7. Assembly from all inputs is concatenated.
-8. With `-S`, the text is written to the output file (or stdout). Otherwise
-   the internal assembler and linker turn it into an executable named
-   `a.out` by default.
+1. `src/bin/traceyc.rs` loads every input file with `read_source`.
+2. `pipeline::process_file` preprocesses one file. Preprocessor errors stop that file.
+3. The pipeline lexes the preprocessed text. Lexer errors are printed and stop the file.
+4. The parser builds the AST. Parse errors stop the file after diagnostics are rendered.
+5. Semantic analysis checks the AST. Errors and warnings reuse the original source text for snippets.
+6. Code generation emits one assembly text block per file.
+7. `traceyc` concatenates the assembly blocks.
+8. With `-S`, the result goes to `-o` or stdout. Otherwise `traceyc` assembles it into an object and links an executable named by `-o` or `a.out`.
