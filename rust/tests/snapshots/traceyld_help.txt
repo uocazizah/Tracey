@@ -1,0 +1,8 @@
+Usage: traceyld <out.elf> <obj1.o> [obj2.o...]
+
+Link ELF64 AArch64 relocatable objects into a static executable.
+
+Options:
+  -o, --output <file>  Write the executable to <file>
+  -h, --help           Show this help message
+  -v, --version        Show version information

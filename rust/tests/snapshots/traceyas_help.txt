@@ -1,0 +1,8 @@
+Usage: traceyas <input.s> <output.o>
+
+Assemble AArch64 assembly text into an ELF64 object file.
+
+Options:
+  -o, --output <file>  Write the object file to <file>
+  -h, --help           Show this help message
+  -v, --version        Show version information

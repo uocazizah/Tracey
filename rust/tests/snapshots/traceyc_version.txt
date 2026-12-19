@@ -1,0 +1,17 @@
+traceyc version unknown
+Target: native
+ABI: 64-bit
+Toolchain: 15.3.0
+Built: Dec 18 2026 19:28:28
+Build configuration:
+  Debug trace: disabled
+  zlib: disabled
+  threads: enabled
+  max source size: 65536
+  stack size: 4096
+Modules:
+  parser: enabled
+  semantic: enabled
+  codegen: enabled
+  assembler: enabled
+  linker: enabled
