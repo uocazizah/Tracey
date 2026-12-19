@@ -1,8 +1,8 @@
-traceyc version unknown
+traceyc version 1.0.0
 Target: native
 ABI: 64-bit
-Toolchain: 15.3.0
-Built: Dec 18 2026 19:28:28
+Toolchain: rustc (edition 2024)
+Built: unknown
 Build configuration:
   Debug trace: disabled
   zlib: disabled

@@ -31,7 +31,7 @@ Without `-o`, assembly goes to stdout.
 Diagnostics use GCC-style output:
 
 ```
-path:line:col: severity: message [-Wflag]
+path:line:col: severity message [-Wflag]
     source line
     ^
 ```

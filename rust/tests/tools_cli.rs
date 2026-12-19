@@ -60,13 +60,7 @@ fn help_and_version_snapshots() {
 
     let out = run(traceyc(), &["--version"]);
     assert!(out.status.success());
-    let version = stdout(&out);
-    assert!(version.starts_with("traceyc version "));
-    assert!(version.contains("Target: native\nABI: 64-bit\n"));
-    assert!(version.contains("Toolchain: rustc (edition 2024)\n"));
-    assert!(version.contains("Built: unknown\n"));
-    let captured = snapshot("traceyc_version.txt");
-    assert!(captured.starts_with("traceyc version "));
+    assert_eq!(stdout(&out), snapshot("traceyc_version.txt"));
     assert!(stderr(&out).is_empty());
 
     let out = run(traceyas(), &["--help"]);
