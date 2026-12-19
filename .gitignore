@@ -396,3 +396,7 @@ AGENTS.md
 
 # misc
 .serena/
+
+# Rust driver sources live under rust/src/bin despite the generic bin/ rule
+!rust/src/bin/
+!rust/src/bin/*.rs
