@@ -1,0 +1,54 @@
+name: Rust Build and Test
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+
+jobs:
+  build:
+    name: Rust Build and Test
+    runs-on: ubuntu-26.04-arm
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Check formatting
+        run: cargo fmt --manifest-path rust/Cargo.toml --check
+
+      - name: Build
+        run: cargo build --manifest-path rust/Cargo.toml --all-targets
+
+      - name: Clippy
+        run: cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+
+      - name: Run tests
+        run: cargo test --manifest-path rust/Cargo.toml
+
+      - name: Run end-to-end suite
+        run: bash tests/run.sh rust/target/debug/traceyc
+
+      - name: Smoke test
+        run: |
+          ./rust/target/debug/traceyc --version
+          ./rust/target/debug/traceyc --help
+          ./rust/target/debug/traceyc index.trc -o /tmp/tracey-smoke
+          /tmp/tracey-smoke
+          rm -f /tmp/tracey-smoke
