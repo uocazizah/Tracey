@@ -124,3 +124,63 @@ fn generate_emits_switch_and_loops() {
     assert!(out.contains(".Lendswitch2:"));
     assert!(out.contains(".Lcasebody4:"));
 }
+
+#[test]
+fn generate_rejects_oversized_local_arrays_without_panicking() {
+    use tracey::ast::{FunctionDecl, Program, Stmt, StmtKind, StructDef, TypeKind};
+    use tracey::diagnostics::Span;
+
+    let loc = Span::point(1, 1);
+    let make_program =
+        |ty: TypeKind, struct_id: i32, array_size: usize, structs: Vec<StructDef>| {
+            let body = Stmt::new(
+                StmtKind::Block {
+                    statements: vec![Stmt::new(
+                        StmtKind::VarDecl {
+                            ty,
+                            struct_id,
+                            fn_sig: None,
+                            name: "a".to_string(),
+                            array_size,
+                            init: None,
+                        },
+                        loc,
+                    )],
+                },
+                loc,
+            );
+            Program {
+                functions: vec![FunctionDecl {
+                    return_type: TypeKind::Int,
+                    return_struct_id: -1,
+                    return_fn_sig: None,
+                    name: "main".to_string(),
+                    params: Vec::new(),
+                    variadic: false,
+                    body: Some(Box::new(body)),
+                    loc,
+                }],
+                structs,
+            }
+        };
+    let options = CodegenOptions {
+        source_name: "bad.trc",
+        module_id: 0,
+        emit_runtime_helpers: false,
+        optimization_level: 0,
+    };
+
+    let scalar = make_program(TypeKind::Int, -1, usize::MAX, Vec::new());
+    let err = generate(&scalar, TargetArch::AArch64, &options).expect_err("overflow");
+    assert_eq!(err, CodegenError::FrameTooLarge);
+
+    let big_struct = StructDef {
+        name: "S".to_string(),
+        members: Vec::new(),
+        size: 16,
+        alignment: 8,
+    };
+    let struct_arr = make_program(TypeKind::Struct, 0, usize::MAX / 16 + 1, vec![big_struct]);
+    let err = generate(&struct_arr, TargetArch::AArch64, &options).expect_err("struct overflow");
+    assert_eq!(err, CodegenError::FrameTooLarge);
+}

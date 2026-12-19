@@ -304,3 +304,42 @@ fn parser_deeply_nested_blocks_terminate() {
     let (_, diag) = parse_into_program(&src);
     assert!(diag.had_error());
 }
+
+#[test]
+fn parser_rejects_oversized_local_array_counts() {
+    let huge = "int main() { int a[18446744073709551615]; return 0; }";
+    assert!(!parse_source(huge));
+    assert!(parse_reports_message(huge, "Array size is too large"));
+    assert!(!parse_source(
+        "int main() { int a[999999999999999999]; return 0; }"
+    ));
+    assert!(!parse_source("int main() { int a[131073]; return 0; }"));
+    assert!(parse_reports_message(
+        "int main() { int a[131073]; return 0; }",
+        "Array size is too large"
+    ));
+    assert!(parse_source("int main() { int a[131072]; return 0; }"));
+    assert!(!parse_source(
+        "struct S { long a; long b; }; int main() { struct S a[65537]; return 0; }"
+    ));
+    assert!(parse_reports_message(
+        "struct S { long a; long b; }; int main() { struct S a[65537]; return 0; }",
+        "Array size is too large"
+    ));
+    assert!(parse_source(
+        "struct S { long a; long b; }; int main() { struct S a[65536]; return 0; }"
+    ));
+}
+
+#[test]
+fn parser_rejects_oversized_typedef_array_counts() {
+    assert!(!parse_source("typedef int Big[999999999999999999];"));
+    assert!(parse_reports_message(
+        "typedef int Big[999999999999999999];",
+        "Array size is too large"
+    ));
+    assert!(!parse_source("typedef int Big[131073];"));
+    assert!(parse_source(
+        "typedef int Big[131072]; int main() { return 0; }"
+    ));
+}

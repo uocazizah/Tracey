@@ -14,12 +14,14 @@ pub enum TargetArch {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CodegenError {
     UnsupportedArch,
+    FrameTooLarge,
 }
 
 impl std::fmt::Display for CodegenError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             CodegenError::UnsupportedArch => f.write_str("unsupported target architecture"),
+            CodegenError::FrameTooLarge => f.write_str("stack frame is too large"),
         }
     }
 }
@@ -545,11 +547,11 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    fn collect_vars_stmt(&mut self, s: &Stmt) {
+    fn collect_vars_stmt(&mut self, s: &Stmt) -> Result<(), CodegenError> {
         match &s.kind {
             StmtKind::Block { statements } => {
                 for st in statements {
-                    self.collect_vars_stmt(st);
+                    self.collect_vars_stmt(st)?;
                 }
             }
             StmtKind::VarDecl {
@@ -559,27 +561,27 @@ impl<'a> Ctx<'a> {
                 array_size,
                 ..
             } => {
-                let mut sz: i32 = if *array_size > 0 {
-                    (*array_size * 8) as i32
-                } else {
-                    8
-                };
+                let mut sz: i32 = 8;
                 let mut t = *ty;
                 let sid = *struct_id;
                 if t == TypeKind::Struct
                     && sid >= 0
                     && let Some(def) = self.program.structs.get(sid as usize)
                 {
-                    let mut struct_sz = def.size;
-                    if struct_sz == 0 {
-                        struct_sz = 8;
-                    }
+                    let struct_sz = if def.size == 0 { 8 } else { def.size };
                     if *array_size > 0 {
-                        sz = (*array_size * struct_sz) as i32;
+                        let total = array_size
+                            .checked_mul(struct_sz)
+                            .ok_or(CodegenError::FrameTooLarge)?;
+                        sz = i32::try_from(total).map_err(|_| CodegenError::FrameTooLarge)?;
                     } else {
-                        sz = struct_sz as i32;
+                        sz = i32::try_from(struct_sz).map_err(|_| CodegenError::FrameTooLarge)?;
                     }
                 } else if *array_size > 0 {
+                    let total = array_size
+                        .checked_mul(8)
+                        .ok_or(CodegenError::FrameTooLarge)?;
+                    sz = i32::try_from(total).map_err(|_| CodegenError::FrameTooLarge)?;
                     t = decay_array_type(t);
                 }
                 self.add_local(name, sz, *array_size > 0, t, sid);
@@ -589,12 +591,12 @@ impl<'a> Ctx<'a> {
                 else_branch,
                 ..
             } => {
-                self.collect_vars_stmt(then_branch);
+                self.collect_vars_stmt(then_branch)?;
                 if let Some(branch) = else_branch {
-                    self.collect_vars_stmt(branch);
+                    self.collect_vars_stmt(branch)?;
                 }
             }
-            StmtKind::DoWhile { body, .. } => self.collect_vars_stmt(body),
+            StmtKind::DoWhile { body, .. } => self.collect_vars_stmt(body)?,
             StmtKind::Switch {
                 cases,
                 default_body,
@@ -602,22 +604,23 @@ impl<'a> Ctx<'a> {
             } => {
                 for case in cases {
                     if let Some(body) = &case.body {
-                        self.collect_vars_stmt(body);
+                        self.collect_vars_stmt(body)?;
                     }
                 }
                 if let Some(body) = default_body {
-                    self.collect_vars_stmt(body);
+                    self.collect_vars_stmt(body)?;
                 }
             }
-            StmtKind::While { body, .. } => self.collect_vars_stmt(body),
+            StmtKind::While { body, .. } => self.collect_vars_stmt(body)?,
             StmtKind::For { init, body, .. } => {
                 if let Some(init_stmt) = init {
-                    self.collect_vars_stmt(init_stmt);
+                    self.collect_vars_stmt(init_stmt)?;
                 }
-                self.collect_vars_stmt(body);
+                self.collect_vars_stmt(body)?;
             }
             _ => {}
         }
+        Ok(())
     }
 
     fn gen_printf(&mut self, args: &[Expr]) {
@@ -2099,19 +2102,28 @@ pub fn generate(
                 fn_decl.return_struct_id,
             );
         }
-        ctx.collect_vars_stmt(body);
+        ctx.collect_vars_stmt(body)?;
 
         let mut cursor: i32 = 0;
         for local in &ctx.locals {
-            cursor += local.size;
-            if cursor % 8 != 0 {
-                cursor += 8 - (cursor % 8);
+            cursor = cursor
+                .checked_add(local.size)
+                .ok_or(CodegenError::FrameTooLarge)?;
+            let rem = cursor % 8;
+            if rem != 0 {
+                cursor = cursor
+                    .checked_add(8 - rem)
+                    .ok_or(CodegenError::FrameTooLarge)?;
             }
         }
-        let mut frame_size = cursor;
-        if frame_size % 16 != 0 {
-            frame_size += 16 - (frame_size % 16);
-        }
+        let rem = cursor % 16;
+        let frame_size = if rem != 0 {
+            cursor
+                .checked_add(16 - rem)
+                .ok_or(CodegenError::FrameTooLarge)?
+        } else {
+            cursor
+        };
         ctx.frame_size = frame_size;
 
         ctx.gen_stmt(body, &fn_decl.name);

@@ -495,7 +495,12 @@ fn patch_relocations(
                     path, sym_display
                 )));
             };
-            let pos = base.wrapping_add(reloc.offset);
+            let Some(pos) = base.checked_add(reloc.offset) else {
+                return Err(fail(format!(
+                    "{}: relocation at offset {} is outside .text",
+                    path, reloc.offset
+                )));
+            };
             let text_len = text.len() as u64;
             if pos > text_len || text_len - pos < 4 {
                 return Err(fail(format!(
@@ -510,9 +515,14 @@ fn patch_relocations(
                     path, reloc.offset
                 )));
             };
-            let pc = LINK_CODE_BASE_VA + pos;
+            let Some(pc) = LINK_CODE_BASE_VA.checked_add(pos) else {
+                return Err(fail(format!(
+                    "{}: relocation at offset {} is outside .text",
+                    path, reloc.offset
+                )));
+            };
             let target_address = table.get(target_index).map_or(0, |sym| sym.address);
-            let delta = target_address as i64 - pc as i64;
+            let delta = i128::from(target_address) - i128::from(pc);
             match reloc.r#type {
                 LINK_R_AARCH64_JUMP26 | LINK_R_AARCH64_CALL26 => {
                     if (delta & 3) != 0 {
@@ -521,7 +531,9 @@ fn patch_relocations(
                             path, sym_display
                         )));
                     }
-                    if !(LINK_JUMP26_MIN_DELTA..=LINK_JUMP26_MAX_DELTA).contains(&delta) {
+                    let min = i128::from(LINK_JUMP26_MIN_DELTA);
+                    let max = i128::from(LINK_JUMP26_MAX_DELTA);
+                    if !(min..=max).contains(&delta) {
                         return Err(fail(format!(
                             "{}: relocation against '{}' is out of range for a 26-bit branch ({} bytes)",
                             path, sym_display, delta
@@ -537,7 +549,9 @@ fn patch_relocations(
                             path, sym_display
                         )));
                     }
-                    if !(LINK_CONDBR19_MIN_DELTA..=LINK_CONDBR19_MAX_DELTA).contains(&delta) {
+                    let min = i128::from(LINK_CONDBR19_MIN_DELTA);
+                    let max = i128::from(LINK_CONDBR19_MAX_DELTA);
+                    if !(min..=max).contains(&delta) {
                         return Err(fail(format!(
                             "{}: relocation against '{}' is out of range for a 19-bit conditional branch ({} bytes)",
                             path, sym_display, delta
@@ -556,15 +570,20 @@ fn patch_relocations(
 
 fn emit_startup_stub(table: &mut [ResolvedSymbol], text: &mut Vec<u8>) -> Result<(), LinkerError> {
     for symbol in table.iter_mut() {
-        symbol.address = symbol.address.wrapping_add(LINK_STARTUP_STUB_SIZE);
+        symbol.address = symbol
+            .address
+            .checked_add(LINK_STARTUP_STUB_SIZE)
+            .ok_or_else(|| fail("startup stub symbol address is out of range"))?;
     }
     let default_main = LINK_CODE_BASE_VA + LINK_STARTUP_STUB_SIZE;
     let main_address = match find_symbol(table, b"main") {
         Some(index) => table.get(index).map_or(default_main, |sym| sym.address),
         None => default_main,
     };
-    let delta = main_address as i64 - LINK_CODE_BASE_VA as i64;
-    if (delta & 3) != 0 || !(LINK_JUMP26_MIN_DELTA..=LINK_JUMP26_MAX_DELTA).contains(&delta) {
+    let delta = i128::from(main_address) - i128::from(LINK_CODE_BASE_VA);
+    let min = i128::from(LINK_JUMP26_MIN_DELTA);
+    let max = i128::from(LINK_JUMP26_MAX_DELTA);
+    if (delta & 3) != 0 || !(min..=max).contains(&delta) {
         return Err(fail(format!(
             "startup stub cannot branch to 'main' (offset {} bytes); the program is too large",
             delta
@@ -906,30 +925,42 @@ pub fn link_elf_aarch64(objects: &[String], output: &str) -> Result<(), LinkerEr
     let mut table: Vec<ResolvedSymbol> = Vec::new();
     for (i, object) in loaded.iter().enumerate() {
         let base = bases.get(i).copied().unwrap_or(0);
+        let path = objects.get(i).map(String::as_str).unwrap_or("");
         for symbol in &object.symbols {
             if !symbol.is_defined || !symbol.is_global || name_is_empty(&symbol.name) {
                 continue;
             }
-            add_symbol(
-                &mut table,
-                &symbol.name,
-                LINK_CODE_BASE_VA + base + symbol.value,
-                true,
-            );
+            let address = LINK_CODE_BASE_VA
+                .checked_add(base)
+                .and_then(|value| value.checked_add(symbol.value))
+                .ok_or_else(|| {
+                    fail(format!(
+                        "{}: symbol '{}' value is out of range",
+                        path,
+                        String::from_utf8_lossy(&symbol.name)
+                    ))
+                })?;
+            add_symbol(&mut table, &symbol.name, address, true);
         }
     }
     for (i, object) in loaded.iter().enumerate() {
         let base = bases.get(i).copied().unwrap_or(0);
+        let path = objects.get(i).map(String::as_str).unwrap_or("");
         for symbol in &object.symbols {
             if !symbol.is_defined || name_is_empty(&symbol.name) {
                 continue;
             }
-            add_symbol(
-                &mut table,
-                &symbol.name,
-                LINK_CODE_BASE_VA + base + symbol.value,
-                symbol.is_global,
-            );
+            let address = LINK_CODE_BASE_VA
+                .checked_add(base)
+                .and_then(|value| value.checked_add(symbol.value))
+                .ok_or_else(|| {
+                    fail(format!(
+                        "{}: symbol '{}' value is out of range",
+                        path,
+                        String::from_utf8_lossy(&symbol.name)
+                    ))
+                })?;
+            add_symbol(&mut table, &symbol.name, address, symbol.is_global);
         }
     }
 

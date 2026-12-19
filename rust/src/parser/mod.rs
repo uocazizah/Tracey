@@ -10,6 +10,7 @@ use crate::lexer::{Lexer, Token, TokenType, token_type_string};
 const MAX_PARSE_ERRORS: usize = 100;
 const MAX_MEMBER_BYTES: usize = 1024 * 1024;
 const MAX_STRUCT_BYTES: usize = 1024 * 1024;
+const MAX_LOCAL_ARRAY_BYTES: usize = 1024 * 1024;
 const MAX_NESTING: usize = 128;
 
 #[derive(Debug, Clone)]
@@ -781,6 +782,41 @@ impl<'a, 's> Parser<'a, 's> {
         true
     }
 
+    fn array_element_bytes(&self, ty: TypeKind, struct_id: i32) -> usize {
+        if ty == TypeKind::Struct
+            && struct_id >= 0
+            && let Some(def) = self.program.structs.get(struct_id as usize)
+            && def.size != 0
+        {
+            return def.size;
+        }
+        8
+    }
+
+    fn validate_array_size(
+        &mut self,
+        count: u64,
+        ty: TypeKind,
+        struct_id: i32,
+        tok: &Token,
+    ) -> Option<usize> {
+        let element_bytes = self.array_element_bytes(ty, struct_id) as u128;
+        let total = u128::from(count).checked_mul(element_bytes);
+        let count_usize = usize::try_from(count).ok();
+        match (total, count_usize) {
+            (Some(bytes), Some(value))
+                if count == 0
+                    || (bytes <= MAX_LOCAL_ARRAY_BYTES as u128 && value <= i32::MAX as usize) =>
+            {
+                Some(value)
+            }
+            _ => {
+                self.error("Array size is too large", tok);
+                None
+            }
+        }
+    }
+
     fn parse_typedef(&mut self) -> bool {
         self.advance(); /* typedef */
         let tp = self.parse_type_full();
@@ -865,7 +901,8 @@ impl<'a, 's> Parser<'a, 's> {
                             0
                         }
                     };
-                    array_size = sv as i32;
+                    let validated = self.validate_array_size(sv, t, struct_id, &name_tok);
+                    array_size = validated.map_or(0, |value| value as i32);
                     self.advance();
                 } else {
                     let tok = self.current.clone();
@@ -1475,11 +1512,10 @@ impl<'a, 's> Parser<'a, 's> {
             end_column: 0,
         };
 
-        let mut array_size = if typedef_array_size > 0 {
-            typedef_array_size as usize
-        } else {
-            0
-        };
+        let mut array_size = usize::try_from(typedef_array_size)
+            .ok()
+            .filter(|size| *size > 0)
+            .unwrap_or(0);
         if !have_name {
             self.advance();
         }
@@ -1494,12 +1530,20 @@ impl<'a, 's> Parser<'a, 's> {
                         0
                     }
                 };
-                array_size = sv as usize;
+                let validated = self.validate_array_size(sv, t, struct_id, &name_tok);
+                array_size = validated.unwrap_or(0);
                 self.advance();
             }
             if !self.expect(TokenType::RBracket, "expected ']'") {
                 return None;
             }
+        } else if array_size > 0
+            && let Some(validated) =
+                self.validate_array_size(array_size as u64, t, struct_id, &name_tok)
+        {
+            array_size = validated;
+        } else if array_size > 0 {
+            array_size = 0;
         }
         let mut init: Option<Box<Expr>> = None;
         if self.match_tok(TokenType::Assign) {

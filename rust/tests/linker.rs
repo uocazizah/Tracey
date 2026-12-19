@@ -292,3 +292,123 @@ _start:
     assert!(err.to_string().contains("cannot open"));
     let _ = std::fs::remove_file(&obj);
 }
+
+fn find_section(bytes: &[u8], wanted: &str) -> (usize, usize) {
+    let shoff = u64_at(bytes, 40) as usize;
+    let shentsize = u16_at(bytes, 58) as usize;
+    let shnum = u16_at(bytes, 60) as usize;
+    let shstrndx = u16_at(bytes, 62) as usize;
+    let shstr_hdr = shoff + shstrndx * shentsize;
+    let shstr_off = u64_at(bytes, shstr_hdr + 24) as usize;
+    for i in 0..shnum {
+        let base = shoff + i * shentsize;
+        let name_off = u32_at(bytes, base) as usize;
+        let start = shstr_off + name_off;
+        let rest = &bytes[start..];
+        let end = rest.iter().position(|&b| b == 0).unwrap_or(rest.len());
+        if &rest[..end] == wanted.as_bytes() {
+            return (
+                u64_at(bytes, base + 24) as usize,
+                u64_at(bytes, base + 32) as usize,
+            );
+        }
+    }
+    panic!("missing section {wanted}");
+}
+
+fn patch_symbol_value(path: &PathBuf, symbol: &str, value: u64) {
+    let mut bytes = std::fs::read(path).unwrap();
+    let (symtab_off, symtab_size) = find_section(&bytes, ".symtab");
+    let (strtab_off, strtab_size) = find_section(&bytes, ".strtab");
+    let strtab = &bytes[strtab_off..strtab_off + strtab_size];
+    for i in 0..symtab_size / elf::SYM_SIZE {
+        let base = symtab_off + i * elf::SYM_SIZE;
+        let name_off = u32_at(&bytes, base) as usize;
+        let rest = &strtab[name_off..];
+        let end = rest.iter().position(|&b| b == 0).unwrap_or(rest.len());
+        if &rest[..end] == symbol.as_bytes() {
+            bytes[base + 8..base + 16].copy_from_slice(&value.to_le_bytes());
+            std::fs::write(path, &bytes).unwrap();
+            return;
+        }
+    }
+    panic!("symbol {symbol} not found");
+}
+
+#[test]
+fn link_rejects_overflowing_symbol_values_without_panicking() {
+    let obj = assemble_object(
+        "overflow_symbol.o",
+        "\
+    .text
+    .file \"o.trc\"
+    .globl main
+main:
+    ret
+",
+    );
+    patch_symbol_value(&obj, "main", u64::MAX);
+    let out = temp_path("overflow_symbol.elf");
+    let _ = std::fs::remove_file(&out);
+    let objects = vec![obj.to_str().unwrap().to_string()];
+    let err = link_elf_aarch64(&objects, out.to_str().unwrap()).unwrap_err();
+    assert!(err.to_string().contains("out of range"));
+    assert!(!out.exists());
+    let _ = std::fs::remove_file(&obj);
+}
+
+#[test]
+fn link_rejects_extreme_relocation_target_without_panicking() {
+    let obj = assemble_object(
+        "extreme_target.o",
+        "\
+    .text
+    .file \"o.trc\"
+    .globl main
+main:
+    bl helper
+    ret
+    .globl helper
+helper:
+    ret
+",
+    );
+    patch_symbol_value(&obj, "helper", (i64::MAX as u64) & !3);
+    let out = temp_path("extreme_target.elf");
+    let _ = std::fs::remove_file(&out);
+    let objects = vec![obj.to_str().unwrap().to_string()];
+    let err = link_elf_aarch64(&objects, out.to_str().unwrap()).unwrap_err();
+    assert!(err.to_string().contains("out of range"));
+    assert!(!out.exists());
+    let _ = std::fs::remove_file(&obj);
+}
+
+#[test]
+fn link_rejects_overflowing_relocation_offset_without_panicking() {
+    let obj = assemble_object(
+        "overflow_reloc.o",
+        "\
+    .text
+    .file \"o.trc\"
+    .globl main
+main:
+    bl helper
+    ret
+    .globl helper
+helper:
+    ret
+",
+    );
+    let mut bytes = std::fs::read(&obj).unwrap();
+    let (rela_off, rela_size) = find_section(&bytes, ".rela.text");
+    assert!(rela_size >= elf::RELA_SIZE);
+    bytes[rela_off..rela_off + 8].copy_from_slice(&u64::MAX.to_le_bytes());
+    std::fs::write(&obj, &bytes).unwrap();
+    let out = temp_path("overflow_reloc.elf");
+    let _ = std::fs::remove_file(&out);
+    let objects = vec![obj.to_str().unwrap().to_string()];
+    let err = link_elf_aarch64(&objects, out.to_str().unwrap()).unwrap_err();
+    assert!(err.to_string().contains("outside .text"));
+    assert!(!out.exists());
+    let _ = std::fs::remove_file(&obj);
+}

@@ -54,17 +54,37 @@ pub struct Source {
 /// Symlinks are rejected (the C implementation uses `O_NOFOLLOW`), only
 /// regular files are accepted, and files larger than [`MAX_SOURCE_SIZE`]
 /// are refused before any read.
+#[cfg(target_os = "linux")]
+fn open_source_file(path: &str) -> Result<std::fs::File, SourceError> {
+    use std::os::unix::fs::OpenOptionsExt;
+
+    // Linux O_NOFOLLOW differs per architecture (arch/arm64 uses 1 << 15;
+    // asm-generic architectures use 1 << 17). Reject symlinks atomically at
+    // open time so a path swap cannot bypass the check.
+    #[cfg(target_arch = "aarch64")]
+    const O_NOFOLLOW: i32 = 0x8000;
+    #[cfg(not(target_arch = "aarch64"))]
+    const O_NOFOLLOW: i32 = 0x20000;
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true).custom_flags(O_NOFOLLOW);
+    options.open(path).map_err(|_| SourceError::OpenFailed)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn open_source_file(path: &str) -> Result<std::fs::File, SourceError> {
+    let link_meta = std::fs::symlink_metadata(path).map_err(|_| SourceError::OpenFailed)?;
+    if link_meta.file_type().is_symlink() {
+        return Err(SourceError::OpenFailed);
+    }
+    std::fs::File::open(path).map_err(|_| SourceError::OpenFailed)
+}
+
 pub fn read_source(path: &str) -> Result<Source, SourceError> {
     if path.is_empty() {
         return Err(SourceError::InvalidPath);
     }
 
-    let link_meta = std::fs::symlink_metadata(path).map_err(|_| SourceError::OpenFailed)?;
-    if link_meta.file_type().is_symlink() {
-        return Err(SourceError::OpenFailed);
-    }
-
-    let mut file = std::fs::File::open(path).map_err(|_| SourceError::OpenFailed)?;
+    let mut file = open_source_file(path)?;
     let meta = file.metadata().map_err(|_| SourceError::OpenFailed)?;
     if !meta.is_file() {
         return Err(SourceError::NotRegularFile);
