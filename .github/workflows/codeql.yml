@@ -10,7 +10,7 @@ on:
 
 jobs:
   analyze:
-    name: Analyze (rust)
+    name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
     permissions:
       security-events: write
@@ -20,19 +20,28 @@ jobs:
 
     strategy:
       fail-fast: false
+      matrix:
+        include:
+          - language: rust
+            build-mode: none
+          # Kept so code scanning can compare against the pre-rewrite C/C++
+          # configuration on master; the C tree itself has been removed.
+          - language: c-cpp
+            build-mode: none
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
       - name: Install Rust toolchain
+        if: matrix.language == 'rust'
         uses: dtolnay/rust-toolchain@stable
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4.39.5
         with:
-          languages: rust
-          build-mode: none
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
           queries: security-extended,security-and-quality
           config: |
             paths-ignore:
@@ -41,4 +50,4 @@ jobs:
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4.39.5
         with:
-          category: "/language:rust"
+          category: "/language:${{ matrix.language }}"
