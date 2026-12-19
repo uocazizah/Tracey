@@ -2,37 +2,54 @@
 
 ## Running tests
 
-```bash
-make test
-```
-
-This builds and runs five C unit test executables:
-
-- `build/tracey_lexer_test` — lexer.
-- `build/tracey_source_test` — source loading.
-- `build/tracey_argument_test` — command-line parsing.
-- `build/tracey_parser_test` — parser.
-- `build/tracey_semantic_test` — semantic analysis.
-
-Then it runs the end-to-end language suite: every `tests/case_*.trc` is
-compiled with `traceyc`, the resulting binary runs, and its exit code and
-stdout are checked against expectations written in the case header. The
-suite currently has 33 cases. On hosts that cannot run AArch64 binaries
-the end-to-end step is skipped instead of failing.
-
-Run only the end-to-end cases with:
+Run the Rust integration test suite from the `rust/` directory:
 
 ```bash
-make test-e2e
+cd rust
+cargo test
 ```
+
+The tests live in `rust/tests/` and cover the compiler stages and drivers:
+
+- `lexer.rs` — lexer.
+- `source.rs` — source loading.
+- `argument.rs` — command-line parsing.
+- `preprocessor.rs` — preprocessor.
+- `ast.rs` — AST helpers.
+- `parser.rs` — parser.
+- `semantic.rs` — semantic analysis.
+- `diagnostics.rs` — diagnostic rendering.
+- `codegen.rs` — AArch64 code generation.
+- `assembler.rs` — AArch64 assembler and ELF object output.
+- `linker.rs` — ELF64 linker.
+- `runtime.rs` — runtime helper emission.
+- `cli.rs` — `traceyc` command-line behavior.
+- `tools_cli.rs` — `traceyas`/`traceyld` behavior, snapshots, and a
+  round-trip `traceyc -S` -> `traceyas` -> `traceyld` test.
+
+The end-to-end language suite compiles every `tests/case_*.trc`, runs the
+resulting AArch64 binary, and checks its exit code, stdout, stdin, and the
+compiler's stderr against expectations in the case header. The suite
+currently has 89 cases. Build the release compiler and run it from the
+repository root:
+
+```bash
+cd rust && cargo build --release && cd ..
+bash tests/run.sh
+```
+
+To test a debug build instead:
+
+```bash
+bash tests/run.sh rust/target/debug/traceyc
+```
+
+On hosts that cannot execute AArch64 binaries, the runner skips execution
+instead of failing.
 
 ## Adding tests
 
-- Lexer tests: `test/test_lexer.c`.
-- Parser tests: `test/test_parser.c`.
-- Semantic tests: `test/test_semantic.c`.
-- Argument tests: `test/test_argument.c`.
-- Diagnostics tests: `test/test_diagnostics.c`.
+- Internal/module tests: add a test to the matching `rust/tests/*.rs` file.
 - End-to-end language tests: add a `tests/case_XX.trc` file. Header
   comments declare the expectations:
   - `// expect_exit: N` — expected process exit code (default 0).
@@ -47,7 +64,7 @@ make test-e2e
     source file (optional), for example `-Werror` or `-Wtips`.
 
 Keep tests deterministic. When changing a documented rule (for example the
-lexer), update the corresponding unit tests in the same change.
+lexer), update the corresponding tests in the same change.
 
 ## Fuzz-lite
 

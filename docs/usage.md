@@ -5,7 +5,7 @@ By default, `traceyc` runs the full compiler pipeline and writes an executable.
 ## Compile to an executable
 
 ```bash
-./build/traceyc input.trc -o output
+./rust/target/release/traceyc input.trc -o output
 ./output
 echo "exit=$?"
 ```
@@ -15,7 +15,7 @@ Without `-o`, the executable is named `a.out`.
 ## Emit assembly instead
 
 ```bash
-./build/traceyc input.trc -S -o output.s
+./rust/target/release/traceyc input.trc -S -o output.s
 ```
 
 Without `-o`, assembly goes to stdout.
@@ -23,7 +23,7 @@ Without `-o`, assembly goes to stdout.
 ## Verbose mode
 
 ```bash
-./build/traceyc -V test.trc
+./rust/target/release/traceyc -V test.trc
 ```
 
 ## Diagnostics and warnings
@@ -39,12 +39,12 @@ path:line:col: severity: message [-Wflag]
 You can filter and promote warnings from the command line:
 
 ```bash
-./build/traceyc test.trc -Werror             # treat every warning as an error
-./build/traceyc test.trc -Werror=narrowing   # promote one warning class
-./build/traceyc test.trc -Wno=narrowing      # silence one warning class
-./build/traceyc test.trc -Wtips              # show fix-it tips
-./build/traceyc test.trc --color=always      # force ANSI color
-./build/traceyc test.trc --color=never       # disable ANSI color
+./rust/target/release/traceyc test.trc -Werror             # treat every warning as an error
+./rust/target/release/traceyc test.trc -Werror=narrowing   # promote one warning class
+./rust/target/release/traceyc test.trc -Wno=narrowing      # silence one warning class
+./rust/target/release/traceyc test.trc -Wtips              # show fix-it tips
+./rust/target/release/traceyc test.trc --color=always      # force ANSI color
+./rust/target/release/traceyc test.trc --color=never       # disable ANSI color
 ```
 
 `-Wall`, `-Wextra`, and `-Wpedantic` are accepted for GCC compatibility. All current warnings are enabled by default. Color is enabled automatically when stderr is a TTY (a terminal).
@@ -52,7 +52,7 @@ You can filter and promote warnings from the command line:
 ## Multiple input files
 
 ```bash
-./build/traceyc a.trc b.trc -o program
+./rust/target/release/traceyc a.trc b.trc -o program
 ```
 
 All inputs are compiled, and their assembly is concatenated before linking.
@@ -60,7 +60,7 @@ All inputs are compiled, and their assembly is concatenated before linking.
 ## Include paths and macros
 
 ```bash
-./build/traceyc test.trc -I include -D NAME=value -o test
+./rust/target/release/traceyc test.trc -I include -D NAME=value -o test
 ```
 
 `-I` adds a search directory for `#include`. `-D NAME` defines `NAME` as `1`
@@ -145,18 +145,22 @@ A function name decays to a function pointer value, so it can be passed to a fun
 If you want to drive the tools yourself:
 
 ```bash
-./build/traceyc test.trc -S -o test.s
-./build/traceyas test.s test.o
-./build/traceyld test.elf test.o
+./rust/target/release/traceyc test.trc -S -o test.s
+./rust/target/release/traceyas test.s test.o
+./rust/target/release/traceyld test.elf test.o
 chmod +x test.elf
 ./test.elf
 echo "exit=$?"
 ```
 
+`traceyas` also accepts `-o <output.o>` with the input as a positional
+argument, and `traceyld` accepts `-o <output.elf>` with the object files as
+positional arguments. Both accept `--help` and `--version`.
+
 ## Using the system toolchain
 
 ```bash
-./build/traceyc test.trc -S -o test.s
+./rust/target/release/traceyc test.trc -S -o test.s
 gcc test.s -o test
 ./test
 ```

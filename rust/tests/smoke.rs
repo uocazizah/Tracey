@@ -1,11 +1,11 @@
-#![allow(clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::unwrap_used)]
 
 #[test]
-fn version_matches_etc_version() {
-    let expected = std::fs::read_to_string("../etc/version")
-        .expect("etc/version must be readable")
-        .trim()
-        .to_string();
+fn version_matches_cargo_manifest() {
+    let manifest = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml"),
+    )
+    .expect("Cargo.toml must be readable");
     assert!(!tracey::VERSION.is_empty());
-    assert_eq!(tracey::VERSION, expected);
+    assert!(manifest.contains(&format!("version = \"{}\"", tracey::VERSION)));
 }

@@ -1,27 +1,26 @@
 # Lexer
 
 Specification and implementation notes for the bootstrap compiler's lexer
-(`include/tracey/lexer.h`, `general/lexer/`).
+(`rust/src/lexer/`).
 
 This document is the reference for what the lexer currently accepts. The
 parser and later stages must agree with it; when a rule here changes, update
-the unit tests in `test/test_lexer.c` in the same change.
+the tests in `rust/tests/lexer.rs` in the same change.
 
 ## Model
 
-- Input is an in-memory `struct tracey_string_view` produced by
-  `tracey::source`. The lexer is byte-oriented: a byte at or above 0x80 is
-  an invalid character for now (UTF-8 identifiers are future work).
-- Token lexemes are non-owning views into the source buffer; they stay valid
-  for as long as the source object does.
+- Input is an in-memory byte buffer produced by the preprocessor. The lexer
+  is byte-oriented: a byte at or above 0x80 is an invalid character for now
+  (UTF-8 identifiers are future work).
+- Token lexemes are owned `Vec<u8>` values carried by each `Token`.
 - Positions are 1-based: `line` counts `\n`, `column` counts bytes on the
   current line. A tab advances the column by one. `\r\n` works because `\r`
   is whitespace.
 - Line/column are tracked incrementally: a token's start position is
   snapshotted before its first byte is consumed, so locating a token is O(1).
-- `peek()` scans at most one token ahead and caches it; `next()` consumes the
-  cache before scanning. `is_at_end()` reports "no bytes left" — not "the next
-  token is EOF" (see the header comment for the distinction).
+- `peek_token()` scans at most one token ahead and caches it;
+  `next_token()` consumes the cache before scanning. `is_at_end()` reports
+  "no bytes left" — not "the next token is EOF".
 - Blank lines are handled correctly: an empty line expands to an empty
   string and is passed through to the lexer.
 
@@ -148,22 +147,24 @@ guarantees progress and termination.
 | `unterminated_char`     | the opening quote       | quote up to line end  |
 | `unterminated_comment`  | the opening `/*`        | comment up to EOF     |
 
-The `traceyc` driver prints one line per error to stderr:
+The `traceyc` pipeline renders each error token through the shared
+diagnostic engine, for example:
 
 ```
-Error: path/to/file.trc:3:14: unexpected character '='
+path/to/file.trc:3:14: error Invalid character in source
+    ...
+    ^
 ```
 
-Non-printable bytes in a message are escaped (`\n`, `\t`, `\xNN`). The driver
-reports at most 10 lexer errors per file and exits with status 1 if any were
-seen. The token dump is printed only with `--verbose`.
+The driver reports at most 10 lexer errors per file and exits with status 1
+if any were seen.
 
 ## Testing
 
-Unit tests live in `test/test_lexer.c` (built with the repository's small
-C17 harness in `test/test_harness.h`), including a deterministic fuzz-lite
+Tests live in `rust/tests/lexer.rs`, including a deterministic fuzz-lite
 case that asserts lexeme bounds and progress on arbitrary bytes. Run:
 
-```
-make test
+```bash
+cd rust
+cargo test --test lexer
 ```

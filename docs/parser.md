@@ -1,15 +1,15 @@
 # Parser
 
 Specification and implementation notes for the bootstrap compiler's parser
-(`include/tracey/parser.h`, `include/tracey/ast.h`, `general/parser/`).
+(`rust/src/parser/`, `rust/src/ast/`).
 
 This document is the reference for what the parser currently accepts. The
 lexer and later stages must agree with it; when a rule here changes, update
-the unit tests in `test/test_parser.c` in the same change.
+the tests in `rust/tests/parser.rs` in the same change.
 
 ## Model
 
-- Recursive-descent parser producing an AST (`struct program`).
+- Recursive-descent parser producing an owned `Program` AST.
 - Operates on the token stream produced by the lexer.
 - Errors are reported with source locations; parsing continues where
   possible so multiple errors surface in one pass.
@@ -61,16 +61,18 @@ Errors are reported in GCC style with file:line:col. The parser skips to
 a synchronization point (semicolon or closing brace) after an error so
 subsequent declarations can still be checked.
 
-Parsing never loops forever. `tracey_parser_recover` guarantees that each
-recovery step consumes at least one token, and recovery resumes at the
-start of the next statement. After 100 parse errors
-(`TRACEY_MAX_PARSE_ERRORS`), the parser emits one final "too many parse
-errors" diagnostic and drains the remaining input without reporting more.
+Parsing never loops forever. Error recovery guarantees that each recovery
+step consumes at least one token, and recovery resumes at the start of the
+next statement. After 100 parse errors, the parser emits one final "too many
+parse errors" diagnostic and drains the remaining input without reporting
+more. Expression and statement nesting is capped at 128 levels with a
+diagnostic so deeply nested hostile input cannot overflow the stack.
 
 ## Testing
 
-Unit tests live in `test/test_parser.c`. Run:
+Tests live in `rust/tests/parser.rs`. Run:
 
-```
-make test
+```bash
+cd rust
+cargo test --test parser
 ```

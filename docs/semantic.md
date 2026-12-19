@@ -2,8 +2,9 @@
 
 ## Overview
 
-The semantic analyzer (`include/tracey/semantic.h`, `general/semantic/semantic.c`)
-validates the AST before code generation.
+The semantic analyzer (`rust/src/semantic/mod.rs`) validates the AST
+before code generation. `analyze(&mut Program, &mut DiagnosticEngine)`
+returns true when no errors were produced.
 
 ## Symbol table
 
@@ -26,7 +27,7 @@ nested pointer aliases use the generic pointer-to-pointer type. A file-scope
 records the index of the resolved definition, which member access uses to
 find member types. A function
 pointer type records the pointee's return type and parameter types in a
-`tracey_func_sig`.
+`FuncSig`.
 
 ## Checks performed
 
@@ -87,4 +88,6 @@ reads a line into a `char*` buffer and returns the number of bytes read.
 
 ## Diagnostics
 
-Semantic errors are reported as `path:line:column: message`.
+Semantic errors are reported through the shared diagnostic engine in GCC
+style (`path:line:column: error message`) with source snippets and ranges.
+Tests live in `rust/tests/semantic.rs` (`cd rust && cargo test --test semantic`).

@@ -1,5 +1,5 @@
 etc
 ===
 
-Kconfig presets used by `make menuconfig-*`:
-`minimal.config`, `default.config`, and `all.config`.
+The former Kconfig configuration presets have been removed with the C build
+system. The project version is now authoritative in `rust/Cargo.toml`.

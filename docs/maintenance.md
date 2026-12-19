@@ -2,26 +2,25 @@
 
 ## Coding style
 
-All C code follows `AGENTS.md` at the repository root:
+All Rust code follows `AGENTS.md` at the repository root:
 
 - `lowercase_with_underscores` for identifiers.
-- 4 spaces, no tabs, Allman braces.
-- Pointer variables prefixed with `p_`.
-- Linux-kernel-style comments (`/* ... */`).
+- 4 spaces, no tabs.
+- `#![forbid(unsafe_code)]` on the library and all binaries.
+- No external crates; `std` only.
 
-## Formatting
+## Formatting and lints
 
-C files are formatted with `clang-format` using the repository
-`.clang-format`:
+Cargo Clippy enforces the project lint policy defined in `rust/Cargo.toml`:
+`unwrap_used`, `expect_used`, and `indexing_slicing` are denied. Tests may
+locally allow them where ported assertions index fixed arrays. Run:
 
 ```bash
-clang-format -i <files>
+cd rust
+cargo clippy --all-targets
 ```
 
-## Pointer naming
-
-Pointer parameters and variables use the `p_` prefix. `clang-tidy`
-(`readability-identifier-naming`) audits this.
+Format touched Rust files with `cargo fmt` when rustfmt is available.
 
 ## Documentation
 

@@ -6,7 +6,7 @@ Tracey explicitly supports AI-assisted development. LLM agents and coding
 assistants are welcome to help with:
 
 - reading and explaining the compiler pipeline;
-- writing or refactoring C17 code;
+- writing or refactoring Rust code;
 - adding tests and end-to-end cases;
 - updating documentation;
 - triaging diagnostics and small bug fixes.
@@ -25,7 +25,7 @@ project's control. Be aware of these limitations:
   language behavior that do not exist in this repository.
 - **Context windows are finite.** Long files and long discussions can be
   silently truncated, causing the agent to miss constraints.
-- **Tool access varies.** Some agents cannot run `make`, execute AArch64
+- **Tool access varies.** Some agents cannot run `cargo`, execute AArch64
   binaries, or read the full tree. They may guess instead of verifying.
 - **Rate limits, outages, and provider changes** can interrupt work or
   change model behavior without notice.
@@ -44,7 +44,8 @@ AI output is a draft, not a contribution. Maintainers are responsible for
 reviewing every AI-assisted change and must reject "AI slop":
 
 - **Unverified claims.** "Tests pass" without command output is not
-  evidence. Run `make` and `make test` and show the result.
+  evidence. Run `cargo build`, `cargo test`, `cargo clippy --all-targets`,
+  and the end-to-end suite, and show the result.
 - **Hallucinated features.** Docs or code that describe behavior the
   compiler does not implement must be removed or corrected.
 - **Overbroad rewrites.** Large, unrelated reformatting or refactoring
@@ -52,10 +53,10 @@ reviewing every AI-assisted change and must reject "AI slop":
 - **Plausible but wrong code.** Check ownership, error paths, bounds,
   integer conversions, and ABI assumptions by hand.
 - **Test tampering.** Tests must not be weakened to make a patch pass.
-- **Generated-file edits.** Patches touching `build/`, generated headers,
-  or unrelated lockfiles should be rejected.
-- **Style drift.** The rules in `AGENTS.md` and `.clang-format` still
-  apply, regardless of what the model prefers.
+- **Generated-file edits.** Patches touching `rust/target/` or unrelated
+  lockfiles should be rejected.
+- **Unsafe code.** `unsafe` is forbidden; the Cargo Clippy lints in
+  `rust/Cargo.toml` must stay clean.
 - **Commit noise.** AI-generated commits must still be one logical change
   per commit, in English, following the existing Conventional Commit
   style.
@@ -67,8 +68,9 @@ must understand what it does, why it is correct, and what it might break.
 
 - [ ] `AGENTS.md` was followed.
 - [ ] The change is minimal and scoped.
-- [ ] `make` succeeds.
-- [ ] `make test` succeeds (or the skip reason is documented).
+- [ ] `cargo build` succeeds.
+- [ ] `cargo test` succeeds (or the skip reason is documented).
+- [ ] `cargo clippy --all-targets` is clean.
 - [ ] Diagnostics are emitted through the shared engine.
 - [ ] Docs match actual behavior.
 - [ ] No generated files or unrelated churn.

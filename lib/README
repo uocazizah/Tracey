@@ -3,4 +3,5 @@ lib
 
 Standard library for Tracey. `stdio.htrc` declares the built-in I/O
 functions and `stdio.trc` provides their (minimal) implementation notes.
-These files are installed alongside the compiler.
+The compiler searches `lib` and `include` in addition to `-I` paths and
+platform library directories.

@@ -1,3 +1,4 @@
+# Authoritative project version (previously synced with etc/version).
 [package]
 name = "tracey"
 version = "1.0.0"

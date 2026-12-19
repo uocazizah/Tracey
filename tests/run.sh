@@ -18,7 +18,7 @@
 
 set -u
 
-TRACYC="${1:-./build/traceyc}"
+TRACYC="${1:-./rust/target/release/traceyc}"
 TESTS_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 if [ ! -x "$TRACYC" ]; then

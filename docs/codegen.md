@@ -1,9 +1,13 @@
 # Code Generation
 
+The code generator lives in `rust/src/codegen/`. Its AArch64 output is
+assembled and linked by `rust/src/assembler/` and `rust/src/linker/`.
+
 ## Target
 
 AArch64 Linux (System V-like AAPCS64). The generated code is AArch64
-regardless of the host the compiler runs on.
+regardless of the host the compiler runs on; unsupported architectures are
+rejected with an error.
 
 ## Conventions
 

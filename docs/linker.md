@@ -2,13 +2,19 @@
 
 ## Overview
 
-`traceyld` is a minimal ELF64 AArch64 linker. It combines relocatable objects produced by `traceyas` into a statically linked executable.
+`traceyld` is a minimal ELF64 AArch64 linker (`rust/src/linker/`). It combines relocatable objects produced by `traceyas` into a statically linked executable.
 
 ## Usage
 
 ```bash
 traceyld output.elf input1.o [input2.o ...]
+traceyld input1.o -o output.elf
+traceyld --help
+traceyld --version
 ```
+
+The positional form matches the original tool. Output paths are rejected if
+they are empty or contain a `..` component.
 
 ## Process
 
@@ -28,5 +34,5 @@ traceyld output.elf input1.o [input2.o ...]
 
 - Static linking only.
 - No libc or dynamic linking.
-- No section headers in output.
-- Single text segment.
+- Single text segment (`PT_LOAD`); section headers and a symbol table are
+  appended after the loaded image for inspection.

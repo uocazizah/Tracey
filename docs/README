@@ -13,7 +13,7 @@ internal toolchain (assembler and linker).
 ## Contents
 
 - `architecture.md` — compiler pipeline and modules.
-- `build.md` — build instructions, configuration, sanitizers.
+- `build.md` — build and test instructions.
 - `usage.md` — end-to-end usage examples.
 - `lexer.md` — lexical analysis.
 - `parser.md` — parser and AST.

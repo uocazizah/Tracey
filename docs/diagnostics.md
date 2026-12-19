@@ -1,6 +1,6 @@
 # Diagnostics
 
-The compiler uses one diagnostic engine shared by the lexer (tokenizer), parser, and semantic stages. It is declared in `include/tracey/diagnostics.h` and implemented in `general/diagnostics/diagnostics.c`.
+The compiler uses one diagnostic engine shared by the lexer (tokenizer), parser, and semantic stages. It is implemented in `rust/src/diagnostics/mod.rs`.
 
 ## Severities
 
@@ -45,14 +45,20 @@ ANSI color is applied to the severity label and the carets. Color is enabled aut
 
 ## API overview
 
-- `tracey_diag_init` / `tracey_diag_free` manage the context lifetime.
-- `tracey_diag_emit` records a diagnostic at a source location.
-- `tracey_diag_note` and `tracey_diag_tip` attach context to the most recent diagnostic.
-- `tracey_diag_fix` attaches a replacement template (one `%s` for the original text) to the most recent diagnostic.
-- `tracey_diag_flag_enable` / `_disable` / `_error` configure warning flags.
-- `tracey_diag_print_all` renders every diagnostic to a stream.
-- `tracey_diag_had_error` / `tracey_diag_had_warning` report whether any diagnostic of that severity was recorded.
+- `DiagnosticEngine::new()` creates a context (color enabled by default, as
+  in the original CLI before auto-detection).
+- `emit(severity, flag, span, message)` records a diagnostic at a 1-based
+  source range (`Span`, including `end_line`/`end_column`).
+- `note`, `tip`, and `fix` attach context to the most recent diagnostic.
+- `flag_enable`, `flag_disable`, and `flag_error` configure warning flags.
+- `render_all` / `print_all` render every diagnostic to a buffer or writer.
+- `had_error` / `had_warning` report whether any diagnostic of that severity
+  was recorded; `diagnostics()` exposes the collected records.
 
 ## Tests
 
-`test/test_diagnostics.c` covers the formatter, severity promotion, flag filtering, note/tip rendering, and color behavior. End-to-end cases `tests/case_62.trc` through `case_66.trc` exercise `-Wno=`, `-Werror`, `-Werror=<flag>`, `-Wtips`, and `--color` through the real driver using the `// compile_flags:` and `// expect_stderr:` directives in `tests/run.sh`.
+`rust/tests/diagnostics.rs` covers the formatter, severity promotion, flag
+filtering, note/tip rendering, and color behavior. End-to-end cases
+`tests/case_62.trc` through `case_66.trc` exercise `-Wno=`, `-Werror`,
+`-Werror=<flag>`, `-Wtips`, and `--color` through the real driver using the
+`// compile_flags:` and `// expect_stderr:` directives in `tests/run.sh`.

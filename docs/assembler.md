@@ -2,8 +2,22 @@
 
 ## Overview
 
-`traceyas` is a minimal AArch64 assembler. It parses the assembly text
-produced by the code generator and emits ELF64 relocatable objects.
+`traceyas` is a minimal AArch64 assembler (`rust/src/assembler/`). It parses
+the assembly text produced by the code generator and emits ELF64 relocatable
+objects.
+
+## Usage
+
+```bash
+traceyas <input.s> <output.o>
+traceyas <input.s> -o <output.o>
+traceyas --help
+traceyas --version
+```
+
+The positional form matches the original tool. Input assembly is read as
+text; output paths are rejected if they are empty or contain a `..`
+component.
 
 ## Supported instructions
 
@@ -37,6 +51,7 @@ ELF64 relocatable object (`ET_REL`) with sections:
 - `.strtab`
 - `.rela.text`
 - `.shstrtab`
+- `.debug_line`, `.debug_info`, and `.debug_abbrev` when non-empty
 
 ## Relocations
 
@@ -48,8 +63,8 @@ ELF64 relocatable object (`ET_REL`) with sections:
 
 - Only the instruction forms used by the code generator are guaranteed.
 - No macro or advanced directive support.
-- Shift instructions support the register forms only: `lsl`, `lsr`, and `asr`
-  take three registers, and `mvn` takes a destination and a source register.
+- `lsl`, `lsr`, and `asr` support both register and immediate shift forms;
+  `mvn` takes a destination and a source register.
 - The assembler does not interpret member layout. The code generator selects
   the width-specific memory forms for member access (`ldrb`/`strb` for
   `char` and scalar `bool`, `ldrh`/`strh` for `short`, and `ldr`/`str`
