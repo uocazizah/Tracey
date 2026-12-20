@@ -22,6 +22,9 @@ source -> preprocessor -> lexer -> parser (AST) -> semantic analyzer
 The compiler driver is `src/bin/traceyc.rs`. Do not confuse `traceyc`
 (compiler), `traceyas` (assembler), and `traceyld` (linker).
 
+`AGENTS.md` (this file) is the authority. `CLAUDE.md` is the Claude Code entry
+point and only points here; `AI.md` covers AI-assisted contribution policy.
+
 ## 2. Absolute rules (do not break these)
 
 1. **Do not modify build output or generated files.** Never edit anything
@@ -78,6 +81,12 @@ cargo build && cargo test && cargo clippy --all-targets
 bash tests/run.sh target/debug/traceyc
 ```
 
+CI (`.github/workflows/rust.yml`) additionally runs `cargo fmt --check`,
+`cargo build --all-targets`, `cargo clippy --all-targets -- -D warnings`,
+and a smoke test that compiles and runs `index.trc`. Treat those as
+required too; a change that fails `cargo fmt --check` or adds a Clippy
+warning is not mergeable.
+
 The end-to-end runner compiles `tests/case_*.trc`, executes the AArch64
 binary, and checks `expect_exit`, `expect_stdout`, `expect_stdin`,
 `expect_stderr`, and `compile_flags` headers. On hosts that cannot run
@@ -94,11 +103,15 @@ regression.
 |------|----------|
 | `src/` | Rust compiler library and modules |
 | `src/bin/` | Compiler, assembler, and linker drivers |
-| `tests/` | Rust integration tests, CLI snapshots, and end-to-end `.trc` tests |
-| `lib/` | Standard library headers/implementation notes |
-| `runtime/` | Runtime notes |
-| `docs/` | Human documentation (keep it accurate) |
-| `scripts/` | Optional golden-diff helper (needs a C binary path) |
+| `tests/` | Rust integration tests, CLI snapshots, `run.sh`, and end-to-end `.trc` tests |
+| `docs/` | Human documentation (keep it accurate); start at `docs/README.md` |
+| `lib/` | Standard library declarations (`stdio.htrc`, `stdio.trc`) and notes |
+| `runtime/` | Runtime helper notes |
+| `scripts/` | `golden_diff.sh`; compares against a legacy C binary and skips if absent |
+| `index.trc` | Smoke-test program compiled by CI |
+
+Root documents: `README.md`, `AGENTS.md`, `AI.md`, `CLAUDE.md`,
+`CODE_OF_CONDUCT.md`, `SECURITY.md`, `ChangeLog`, and `LICENSE`.
 
 Key modules under `src/`:
 
