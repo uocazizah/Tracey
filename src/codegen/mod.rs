@@ -1254,7 +1254,12 @@ impl<'a> Ctx<'a> {
                         if sz == 0 {
                             sz = 8;
                         }
-                        self.gen_expr(right);
+                        if rhs_ty == TypeKind::Struct {
+                            // Copying struct storage: take the source address.
+                            self.gen_addr(right);
+                        } else {
+                            self.gen_expr(right);
+                        }
                         self.emit("sub sp, sp, #16");
                         self.emit("str x0, [sp]");
                         self.emit_local_addr("x1", o);

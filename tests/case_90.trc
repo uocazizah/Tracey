@@ -1,0 +1,18 @@
+// case_90.trc: whole-struct assignment copies every member
+// expect_exit: 34
+// Assigning one struct value to another copies the source storage into the
+// destination. Simple assignment then loads the copied members.
+
+struct Pair
+{
+    int left;
+    int right;
+};
+
+int main()
+{
+    struct Pair src = { 3, 4 };
+    struct Pair dst = { 0, 0 };
+    dst = src;
+    return dst.left * 10 + dst.right;
+}

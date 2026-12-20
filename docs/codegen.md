@@ -28,6 +28,7 @@ Generated code is AArch64 regardless of the host that runs `traceyc`.
 - Struct locals reserve `StructDef::size` bytes, or `N * size` for an array. Member access computes the member address through the `gen_addr` helper and uses the declared width: `ldrb`/`strb` for `char` and scalar `bool`, `ldrh`/`strh` for `short`, and `ldr`/`str` with `w` or `x` registers otherwise. Array member addresses use the eight-byte scalar stride or nested struct size. `bool` array members are rejected by the parser.
 - Frame displacements and member offsets are encoded without silent truncation. Offsets outside the signed 9-bit load/store field go through a scratch address. Offsets above the 12-bit add/sub immediate use `movz`/`movk` and a register add. Frames larger than 4095 bytes use several immediate stack adjustments.
 - Positional brace initializers evaluate each item and store it at the matching member offset.
+- Assigning one struct value to another copies `StructDef::size` bytes from the source address to the destination address; the source is lowered with `gen_addr` so it is never confused with a pointer value.
 - Function pointer variables occupy eight bytes. A bare function name lowers to its address with `adr`; an indirect call uses `blr`.
 - Every local allocation is checked. Overflowing array sizes or frame totals return `CodegenError::FrameTooLarge`.
 
