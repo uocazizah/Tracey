@@ -1,0 +1,13 @@
+// case_94.trc: postfix increment in a loop update keeps the frame intact
+// expect_exit: 5
+// `i++` must not clobber a local through a stray stack write.
+
+int main()
+{
+    int s = 0;
+    int i;
+    for (i = 0; i < 5; i++) {
+        s++;
+    }
+    return s;
+}

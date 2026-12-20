@@ -949,6 +949,9 @@ impl<'a> Ctx<'a> {
                         if let ExprKind::Ident { name } = &operand.kind {
                             let o = local_offset(&self.locals, name);
                             self.emit_local_load("ldr", "x1", o);
+                            // Reserve a scratch slot: [sp] is the bottom of the
+                            // frame and would otherwise clobber a local.
+                            self.emit("sub sp, sp, #16");
                             self.emit("str x1, [sp]");
                             self.emit("mov x0, x1");
                             if is_inc {
@@ -960,6 +963,7 @@ impl<'a> Ctx<'a> {
                             if is_post {
                                 self.emit("ldr x0, [sp]");
                             }
+                            self.emit("add sp, sp, #16");
                         } else {
                             match &operand.kind {
                                 ExprKind::Deref { operand: inner } => {
