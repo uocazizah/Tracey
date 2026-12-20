@@ -73,8 +73,7 @@ conduct.
 If you experience or witness behavior that violates this Code of Conduct, please
 contact the project maintainer:
 
-- Discord: `uoctamika`
-- Email: <uoctamika.codeberg.org@gmail.com>
+- Email: <uocazizah.maintainer@gmail.com>
 
 All reports will be reviewed in good faith and handled as responsibly as
 possible. Retaliation against individuals who report violations in good faith is
