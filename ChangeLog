@@ -1,16 +1,11 @@
-This project uses Git for detailed change history.
+The changelog moved to CHANGELOG.md.
+============================
 
-2026-12-19
-----------
+Notable changes are recorded in CHANGELOG.md, following Keep a Changelog.
+The full history remains available through Git:
 
-- Rewrote the Tracey compiler, assembler, linker, runtime emission, and
-  drivers in Rust edition 2024 with no `unsafe` code and no external
-  dependencies, promoted to the repository root.
-- Removed the C17 implementation, Kconfig build system, and Makefiles;
-  build and test with Cargo. The end-to-end runner now defaults to
-  `target/release/traceyc`.
-
-See:
-
+    git log
     git log --stat
     git shortlog -sn
+
+Release channels and the tagging process are described in RELEASE.md.

@@ -2,7 +2,7 @@
 
 Tracey is a compiler for the Tracey programming language (`.trc` files). It targets AArch64 Linux and is written in Rust (edition 2024). The crate uses only the standard library and sets `#![forbid(unsafe_code)]`. The compiler can emit AArch64 assembly or assemble and link it into a static ELF64 executable.
 
-Tracey is in the bootstrap stage. Syntax, internals, and layout may change without notice.
+Tracey is in the bootstrap stage. Syntax, internals, and layout may change without notice. The latest stable release is documented in [CHANGELOG.md](CHANGELOG.md); release channels and the tagging process are in [RELEASE.md](RELEASE.md).
 
 ## Quick start
 

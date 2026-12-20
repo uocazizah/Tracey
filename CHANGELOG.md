@@ -1,0 +1,106 @@
+# Changelog
+
+All notable changes to Tracey are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from
+0.1.0 onward.
+
+Release channels and the release process are described in
+[RELEASE.md](RELEASE.md).
+
+## [Unreleased]
+
+Nothing yet.
+
+## [0.1.0] - 2026-12-20
+
+The first tagged release. Tracey is a compilable bootstrap compiler: it
+preprocesses, lexes, parses, type-checks, generates AArch64 Linux assembly, and
+can assemble and link a static ELF64 executable with its own toolchain.
+
+### Added
+
+- Complete compiler pipeline in Rust (edition 2024): source loading,
+  preprocessor, lexer, parser, semantic analysis, AArch64 code generation,
+  assembler, linker, and runtime emission.
+- Drivers `traceyc` (compiler), `traceyas` (assembler), and `traceyld`
+  (linker), with `-O0` to `-O3`, `-S`, `-I`, `-D`, `-W*`, and `-o` options.
+- Language support: `int`, `bool`, `char`, `short`, `long`, `float`,
+  `double`, signed and unsigned variants, `size_t`, and pointers; functions
+  with `void` returns, forward references, and function pointers; local
+  variables; fixed-size arrays; file-scope structs with member access, `->`,
+  positional brace initializers, and fixed-size array members; `sizeof` for
+  scalars, pointers, arrays, and structs; typedefs for arrays, structs, and
+  nested pointers.
+- Control flow: `if`/`else`, `while`, `do`/`while`, `for`, fall-through
+  `switch`, `break`, `continue`, `goto`, labels, blocks, and `return`.
+- Expressions: arithmetic, comparison, logical and bitwise operators, shifts,
+  ternary `?:`, increment and decrement, assignment and compound assignment,
+  indexing, address-of, dereference, and decimal, hexadecimal, and binary
+  integer literals.
+- Preprocessor: `#include`, `#define`, `#undef`, `#ifdef`, `#ifndef`, `#if`,
+  `#elif`, `#else`, `#endif`, `#defined`, `#error`, and `#warning`, including
+  definitions supplied with `-D` from the command line.
+- Standard library declarations in `lib/stdio.htrc`: `print`, `printf`,
+  `puts`, `putchar`, `getchar`, `fget`, `fgets`, `scanf`, `scanfs`, and the
+  aliases `input_int` and `input_str`.
+- Diagnostics engine with severities, `-W` flags, 1-based source ranges with
+  end positions, notes, tips, and fix-it replacements.
+- Constant folding at `-O1` and dead branch elimination at `-O2`.
+- Internal ELF64 assembler and linker that produce relocatable objects and
+  static executables without external tools.
+- Integration tests for every module, CLI snapshot tests, and 89 end-to-end
+  `tests/case_*.trc` cases executed by `tests/run.sh`.
+- Community files: contributor guide, pull request template, interactive issue
+  forms, code of conduct, security policy, and accessibility commitments.
+- Documentation under `docs/` covering architecture, build, usage, each
+  pipeline stage, diagnostics, testing, and maintenance.
+
+### Changed
+
+- The compiler, assembler, linker, runtime emission, and drivers were ported
+  from C17 to Rust with `#![forbid(unsafe_code)]`, `std` only, and no build
+  script.
+- The Rust crate lives at the repository root; `cargo build`, `cargo test`,
+  and `cargo clippy --all-targets` replace Kconfig and Make.
+
+### Removed
+
+- The C17 implementation tree, Kconfig build system, Makefiles, CMake modules,
+  and C-only CI workflows.
+- Legacy C/C++ development history is preserved in Git; see
+  [Earlier history](#earlier-history).
+
+### Security
+
+- Bounded local and typedef array sizes.
+- Checked arithmetic in codegen frame layout and linker address and
+  relocation math.
+- Atomic `O_NOFOLLOW` source opens and output-path checks.
+- Denied Clippy lints: `unwrap_used`, `expect_used`, and `indexing_slicing`.
+- CodeQL analysis for Rust on every push and pull request.
+
+## Earlier history
+
+Tracey was built in public before the first tagged release. The exact sequence
+is available with `git log`; notable milestones:
+
+- 2026-06-08: Initial commit.
+- 2026-06-09: C bootstrap compiler begins (see #2).
+- 2026-07-04: C++ rewrite begins.
+- 2026-10-30: Return to C17 with Kconfig and Make.
+- 2026-11-02: Modular pipeline and driver extraction.
+- 2026-11-14: End-to-end `tests/case_*.trc` suite introduced.
+- 2026-12-02: `-O1` constant folding, `-O2` dead branch elimination, and
+  diagnostic fix-its.
+- 2026-12-03: Struct pointers, `->`, and typedefs for arrays, structs, and
+  nested pointers.
+- 2026-12-12: `-D` definitions through the pipeline.
+- 2026-12-13: `sizeof` and fixed-size array struct members.
+- 2026-12-18: Rust rewrite scaffolding and port of every pipeline module.
+- 2026-12-19: C17 tree removed; Rust crate moved to the repository root.
+- 2026-12-20: Rust rewrite merged (#39); community files, daily Dependabot,
+  and `actions/cache` v6.
+
+[Unreleased]: https://github.com/uocazizah/Tracey/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/uocazizah/Tracey/releases/tag/v0.1.0

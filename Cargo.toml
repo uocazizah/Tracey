@@ -1,7 +1,7 @@
 # Authoritative project version (previously synced with etc/version).
 [package]
 name = "tracey"
-version = "1.0.0"
+version = "0.1.0"
 edition = "2024"
 
 [dependencies]

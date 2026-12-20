@@ -111,8 +111,8 @@ regression.
 | `index.trc` | Smoke-test program compiled by CI |
 
 Root documents: `README.md`, `AGENTS.md`, `AI.md`, `CLAUDE.md`,
-`CONTRIBUTOR.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `ChangeLog`, and
-`LICENSE`.
+`CONTRIBUTOR.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`,
+`RELEASE.md`, and `LICENSE`.
 
 GitHub templates live under `.github/`: `PULL_REQUEST_TEMPLATE.md` and
 `ISSUE_TEMPLATE/` (bug report, feature request, config). Keep them consistent
