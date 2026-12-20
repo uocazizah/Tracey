@@ -14,7 +14,7 @@ The parser and AST live in `src/parser/` and `src/ast/`. This document defines t
 - Functions: return type, name, parameter list, and body block. `void` parameters and forward declarations are supported.
 - Declarations: type specifiers, declarators, and optional initializers.
 - Statements: `if`/`else`, `while`, `do`/`while`, `for`, `switch`/`case`/`default`, `break`, `continue`, `goto`, labels, `return`, blocks, and expression statements.
-- Expressions: assignment through primary precedence, including ternary `?:`, logical and bitwise operators, shifts, arithmetic, comparisons, unary and postfix forms, calls, indexing, member access, `sizeof`, and parenthesized expressions.
+- Expressions: assignment through primary precedence, including ternary `?:`, logical and bitwise operators, shifts, arithmetic, comparisons, unary and postfix forms, casts, calls, indexing, member access, `sizeof`, and parenthesized expressions.
 
 ## Notable rules
 
@@ -28,6 +28,7 @@ The parser and AST live in `src/parser/` and `src/ast/`. This document defines t
 - Local and typedef array counts are bounded by `MAX_LOCAL_ARRAY_BYTES` (1 MiB) of storage. Larger arrays report `Array size is too large`. The code generator also checks frame size and returns `CodegenError::FrameTooLarge` instead of overflowing.
 - `typedef` supports arrays (`typedef int A[4];`), struct aliases, function pointers, and nested pointer aliases.
 - `sizeof` is resolved during code generation and reports the actual size of scalars, pointers, arrays, and structs.
+- A cast is `(type)unary-expression`. The parser tries a cast whenever a parenthesized expression starts with a type keyword, typedef alias, or struct tag; if no `)` follows the type, it rewinds the lexer and reparses the parenthesis as a grouped expression. The lexer exposes `state()`/`rewind()` for that speculation.
 
 ## Errors and recovery
 

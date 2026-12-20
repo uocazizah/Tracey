@@ -162,6 +162,11 @@ pub enum ExprKind {
     InitList {
         items: Vec<Expr>,
     },
+    Cast {
+        ty: TypeKind,
+        struct_id: i32,
+        operand: Box<Expr>,
+    },
     Sizeof {
         is_type: bool,
         ty: TypeKind,

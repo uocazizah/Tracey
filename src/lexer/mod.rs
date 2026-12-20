@@ -357,6 +357,15 @@ fn byte_at(s: &[u8], i: usize) -> u8 {
     s.get(i).copied().unwrap_or(0)
 }
 
+/// A cursor position that can be restored with `Lexer::rewind`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LexerState {
+    position: usize,
+    line: usize,
+    column: usize,
+    has_peeked: bool,
+}
+
 /// Movable cursor over a source buffer with one-token lookahead.
 #[derive(Debug, Clone)]
 pub struct Lexer<'a> {
@@ -380,6 +389,28 @@ impl<'a> Lexer<'a> {
             has_peeked: false,
             error_seen: false,
         }
+    }
+
+    /// Captures the cursor so speculative scanning can be undone.
+    pub fn state(&self) -> LexerState {
+        LexerState {
+            position: self.position,
+            line: self.line,
+            column: self.column,
+            has_peeked: self.has_peeked,
+        }
+    }
+
+    /// Restores a cursor captured with `Lexer::state`.
+    ///
+    /// The peek slot is dropped rather than restored: its token is rescanned
+    /// from `state.position`, which yields the same token with the same span.
+    pub fn rewind(&mut self, state: LexerState) {
+        self.position = state.position;
+        self.line = state.line;
+        self.column = state.column;
+        self.peeked = Token::default();
+        self.has_peeked = false;
     }
 
     pub fn is_at_end(&self) -> bool {

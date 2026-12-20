@@ -24,7 +24,7 @@ The full walkthrough is in [docs/usage.md](docs/usage.md).
 - Functions with parameters, `void`, forward references, and function pointers.
 - Local variables, fixed-size arrays, and file-scope `struct` definitions with member access and positional brace initializers.
 - Statements: `if`/`else`, `while`, `do`/`while`, `for`, `switch`/`case`/`default`, `break`, `continue`, `goto`, labels, `return`, blocks, and expression statements.
-- Expressions: arithmetic, comparisons, logical and bitwise operators, shifts, ternary `?:`, `++`/`--`, assignment and compound assignment, indexing, address-of, dereference, and `sizeof` for scalars, pointers, arrays, and structs. Integer literals accept decimal, hexadecimal (`0x`), and binary (`0b`) forms.
+- Expressions: arithmetic, comparisons, logical and bitwise operators, shifts, ternary `?:`, `++`/`--`, assignment and compound assignment, casts such as `(int)value`, indexing, address-of, dereference, and `sizeof` for scalars, pointers, arrays, and structs. Integer literals accept decimal, hexadecimal (`0x`), and binary (`0b`) forms.
 - Standard library declarations in `lib/stdio.htrc`: `print`, `printf`, `puts`, `putchar`, `getchar`, `fget`, `fgets`, `scanf`, `scanfs`, `input_int`, and `input_str`.
 - Preprocessor directives: `#include`, `#define`, `#undef`, `#ifdef`, `#ifndef`, `#if`, `#elif`, `#else`, `#endif`, `#defined`, `#error`, and `#warning`.
 - Internal AArch64 assembler and linker that emit ELF64 objects and executables.

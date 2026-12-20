@@ -284,6 +284,18 @@ fn regnum(r: &[u8]) -> i32 {
     -1
 }
 
+fn fregnum(r: &[u8]) -> Option<i32> {
+    let r = match r.last() {
+        Some(&b',') => sub(r, 0, Some(r.len() - 1)),
+        _ => r,
+    };
+    if !matches!(r.first(), Some(&b's') | Some(&b'd')) {
+        return None;
+    }
+    let n = parse_int(sub(r, 1, None))?;
+    if (0..32).contains(&n) { Some(n) } else { None }
+}
+
 fn condcode(c: &[u8]) -> i32 {
     let n = c.len().min(15);
     let lowered: Vec<u8> = c.iter().take(n).map(|b| b.to_ascii_lowercase()).collect();
@@ -1164,6 +1176,78 @@ fn encode_line(e: &mut Emit<'_>, mnemonic: &str, operands: &[u8]) -> Result<(), 
         else {
             return e.fail_msg("Invalid floating-point move instruction");
         };
+        let insn = base | (((rn as u32) & 0x1F) << 5) | ((rd as u32) & 0x1F);
+        e.emit_word(insn);
+        return Ok(());
+    }
+
+    if mnemonic == "scvtf" {
+        let ops = split_operands(operands);
+        if ops.len() < 2 {
+            return e.fail_operands(mnemonic);
+        }
+        let op0 = ops.first().copied().unwrap_or(&[]);
+        let op1 = ops.get(1).copied().unwrap_or(&[]);
+        let is_double = op0.first() == Some(&b'd');
+        let Some(rd) = fregnum(op0) else {
+            return e.fail_operands(mnemonic);
+        };
+        let rn = regnum(op1);
+        let base = if is_double {
+            0x9E62_0000u32
+        } else {
+            0x1E22_0000u32
+        };
+        let insn = base | (((rn as u32) & 0x1F) << 5) | ((rd as u32) & 0x1F);
+        e.emit_word(insn);
+        return Ok(());
+    }
+
+    if mnemonic == "fcvt" {
+        let ops = split_operands(operands);
+        if ops.len() < 2 {
+            return e.fail_operands(mnemonic);
+        }
+        let op0 = ops.first().copied().unwrap_or(&[]);
+        let op1 = ops.get(1).copied().unwrap_or(&[]);
+        let (Some(rd), Some(rn)) = (fregnum(op0), fregnum(op1)) else {
+            return e.fail_operands(mnemonic);
+        };
+        let base = match (op0.first(), op1.first()) {
+            (Some(b'd'), Some(b's')) => 0x1E22_C000u32,
+            (Some(b's'), Some(b'd')) => 0x1E62_4000u32,
+            _ => return e.fail_operands(mnemonic),
+        };
+        let insn = base | (((rn as u32) & 0x1F) << 5) | ((rd as u32) & 0x1F);
+        e.emit_word(insn);
+        return Ok(());
+    }
+
+    if matches!(mnemonic, "fcvtzs" | "fcvtzu") {
+        let ops = split_operands(operands);
+        if ops.len() < 2 {
+            return e.fail_operands(mnemonic);
+        }
+        let op0 = ops.first().copied().unwrap_or(&[]);
+        let op1 = ops.get(1).copied().unwrap_or(&[]);
+        let is_unsigned = mnemonic == "fcvtzu";
+        let is_64 = op0.first() == Some(&b'x');
+        let is_double = op1.first() == Some(&b'd');
+        let rd = regnum(op0);
+        let Some(rn) = fregnum(op1) else {
+            return e.fail_operands(mnemonic);
+        };
+        if rd < 0 {
+            return e.fail_operands(mnemonic);
+        }
+        // fcvtzs: sf | type | 0 0 | rmode=11111 | opcode=000 | 000000 | Rn | Rd.
+        // The 64-bit form is the sf=1 modifier, not a different opcode.
+        let base = match (is_double, is_unsigned) {
+            (false, false) => 0x1E38_0000u32,
+            (false, true) => 0x1E39_0000u32,
+            (true, false) => 0x1E78_0000u32,
+            (true, true) => 0x1E79_0000u32,
+        } | if is_64 { 0x8000_0000 } else { 0 };
         let insn = base | (((rn as u32) & 0x1F) << 5) | ((rd as u32) & 0x1F);
         e.emit_word(insn);
         return Ok(());

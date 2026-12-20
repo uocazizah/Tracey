@@ -2091,7 +2091,87 @@ impl<'a, 's> Parser<'a, 's> {
         result
     }
 
+    /// Recognises a leading type keyword, or a typedef/struct tag name.
+    fn looks_like_type(&self) -> bool {
+        if self.check(TokenType::KeywordStruct)
+            || self.check(TokenType::KeywordInt)
+            || self.check(TokenType::KeywordChar)
+            || self.check(TokenType::KeywordShort)
+            || self.check(TokenType::KeywordLong)
+            || self.check(TokenType::KeywordFloat)
+            || self.check(TokenType::KeywordDouble)
+            || self.check(TokenType::KeywordBool)
+            || self.check(TokenType::KeywordVoid)
+            || self.check(TokenType::KeywordUnsigned)
+            || self.check(TokenType::KeywordSigned)
+            || self.check(TokenType::KeywordSizeT)
+        {
+            return true;
+        }
+        if self.check(TokenType::Identifier) {
+            if self.is_typedef_alias() {
+                return true;
+            }
+            let tag = token_text(&self.current);
+            return self.program.find_struct_id(&tag) >= 0;
+        }
+        false
+    }
+
+    /// Tries `( type ) unary-expression`; may commit only after closing `)`.
+    fn parse_cast(&mut self) -> Option<Expr> {
+        let loc = Span {
+            line: self.current.line,
+            column: self.current.column,
+            end_line: 0,
+            end_column: 0,
+        };
+        let saved = self.lexer.state();
+        let saved_index = self.token_index;
+        let saved_current = self.current.clone();
+        let saved_previous = self.previous.clone();
+        let saved_has_previous = self.has_previous;
+        let saved_error_count = self.error_count;
+        let saved_had_error = self.had_error;
+
+        self.advance();
+        if !self.looks_like_type() {
+            self.lexer.rewind(saved);
+            self.token_index = saved_index;
+            self.current = saved_current;
+            self.previous = saved_previous;
+            self.has_previous = saved_has_previous;
+            return None;
+        }
+        let tp = self.parse_type_ex();
+        if !self.check(TokenType::RParen) {
+            self.lexer.rewind(saved);
+            self.token_index = saved_index;
+            self.current = saved_current;
+            self.previous = saved_previous;
+            self.has_previous = saved_has_previous;
+            self.error_count = saved_error_count;
+            self.had_error = saved_had_error;
+            return None;
+        }
+        self.advance();
+        let operand = self.parse_unary()?;
+        Some(Expr::new(
+            ExprKind::Cast {
+                ty: tp.ty,
+                struct_id: tp.struct_id,
+                operand: Box::new(operand),
+            },
+            loc,
+        ))
+    }
+
     fn parse_unary_inner(&mut self) -> Option<Expr> {
+        if self.check(TokenType::LParen)
+            && let Some(cast) = self.parse_cast()
+        {
+            return Some(cast);
+        }
         if self.check(TokenType::KeywordSizeof) {
             let loc = Span {
                 line: self.current.line,
@@ -2102,28 +2182,7 @@ impl<'a, 's> Parser<'a, 's> {
             self.advance();
             if self.check(TokenType::LParen) {
                 self.advance();
-                let mut looks_type = self.check(TokenType::KeywordStruct)
-                    || self.check(TokenType::KeywordInt)
-                    || self.check(TokenType::KeywordChar)
-                    || self.check(TokenType::KeywordShort)
-                    || self.check(TokenType::KeywordLong)
-                    || self.check(TokenType::KeywordFloat)
-                    || self.check(TokenType::KeywordDouble)
-                    || self.check(TokenType::KeywordBool)
-                    || self.check(TokenType::KeywordVoid)
-                    || self.check(TokenType::KeywordUnsigned)
-                    || self.check(TokenType::KeywordSigned)
-                    || self.check(TokenType::KeywordSizeT);
-                if !looks_type && self.check(TokenType::Identifier) {
-                    if self.is_typedef_alias() {
-                        looks_type = true;
-                    } else {
-                        let tag = token_text(&self.current);
-                        if self.program.find_struct_id(&tag) >= 0 {
-                            looks_type = true;
-                        }
-                    }
-                }
+                let looks_type = self.looks_like_type();
                 let kind = if looks_type {
                     let tp = self.parse_type_ex();
                     ExprKind::Sizeof {

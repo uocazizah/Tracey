@@ -1,0 +1,12 @@
+// case_91.trc: explicit casts convert between integer and floating types
+// expect_exit: 42
+// Widening conversions are implicit; narrowing ones need a cast.
+
+int main()
+{
+    int i = 7;
+    double d = (double)i;
+    float f = (float)d;
+    int back = (int)f;
+    return back * 6;
+}
