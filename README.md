@@ -64,4 +64,8 @@ See [docs/build.md](docs/build.md) and [docs/testing.md](docs/testing.md) for de
 
 ## Contributing
 
-Follow [AGENTS.md](AGENTS.md) and [docs/maintenance.md](docs/maintenance.md). Keep `docs/` in sync when changing a public rule or diagnostic. Report bugs and propose changes through the GitHub issue tracker or a pull request.
+Read [CONTRIBUTOR.md](CONTRIBUTOR.md) for the workflow and required checks, and follow [AGENTS.md](AGENTS.md) and [docs/maintenance.md](docs/maintenance.md). Keep `docs/` in sync when changing a public rule or diagnostic. Report bugs and propose changes through the GitHub issue forms or a pull request. Security problems go through [SECURITY.md](SECURITY.md), and everyone is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Accessibility
+
+Tracey aims to be usable with screen readers, magnifiers, voice input, and other assistive technology. Documentation uses descriptive headings and link text, and diagnostics avoid color-only signals. If something is a barrier, open an issue or tell the maintainers — see the accessibility section of the [Code of Conduct](CODE_OF_CONDUCT.md#accessibility) and [CONTRIBUTOR.md](CONTRIBUTOR.md#accessibility).

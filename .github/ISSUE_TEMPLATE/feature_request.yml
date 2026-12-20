@@ -1,0 +1,68 @@
+name: Feature request
+description: Propose a language, CLI, or tooling change
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tracey is in the bootstrap stage and targets AArch64 Linux only.
+        Proposals that add other targets or external dependencies will be
+        declined. Read [AGENTS.md](https://github.com/uocazizah/Tracey/blob/master/AGENTS.md) first.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what stops you today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should Tracey do instead? Include syntax or CLI sketches.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Language syntax or semantics
+        - Code generation or ABI
+        - Assembler or linker
+        - Diagnostics
+        - CLI or drivers
+        - Documentation
+        - Build, CI, or tooling
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility and safety
+      description: Does this change existing behavior, add `unsafe`, a crate, or a new target?
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and discussions.
+          required: true
+        - label: I read the known limits in the README.
+          required: true

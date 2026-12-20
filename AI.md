@@ -74,4 +74,6 @@ must understand what it does, why it is correct, and what it might break.
 - [ ] Diagnostics are emitted through the shared engine.
 - [ ] Docs match actual behavior.
 - [ ] No generated files or unrelated churn.
+- [ ] New output and documentation are accessible: no color-only signals,
+      images have alt text, headings and links are descriptive.
 - [ ] The maintainer can explain the change without the model present.

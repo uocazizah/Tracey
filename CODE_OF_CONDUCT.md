@@ -82,6 +82,28 @@ not permitted.
 For security vulnerabilities in the compiler, see [SECURITY.md](SECURITY.md)
 instead of opening a public issue.
 
+## Accessibility
+
+Tracey is committed to being usable by people with disabilities and to being a
+welcoming place regardless of assistive technology, communication style, or
+experience level.
+
+What this means in practice:
+
+- Do not dismiss a report because the reporter used a screen reader, voice
+  input, magnification, or other assistive technology.
+- Do not use someone's disability, health, or access needs as the subject of
+  jokes or insults.
+- When sharing images, diagrams, or recordings, provide alt text or a text
+  description.
+- Do not convey information by color alone in documentation or tooling.
+- If a contribution workflow is a barrier for you, tell the maintainers so we
+  can find a reasonable alternative.
+
+Accessibility-related problems are welcome as issues and are treated with the
+same seriousness as any other bug. Deliberately excluding or mocking people
+with disabilities is unacceptable behavior under this Code of Conduct.
+
 ## Final notes
 
 By participating in this repository, community space, discussions, issues, pull

@@ -1,0 +1,73 @@
+name: Bug report
+description: Report a crash, wrong output, or bad diagnostic
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please do not include secrets or private
+        data. For security vulnerabilities, follow the [security policy](https://github.com/uocazizah/Tracey/blob/master/SECURITY.md)
+        instead of opening a public issue.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+      description: A short description of the problem.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: A minimal `.trc` file and the exact command line are ideal.
+      render: shell
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Tracey version or commit
+      description: Output of `traceyc --version`, or `git rev-parse HEAD`.
+    validations:
+      required: true
+
+  - type: input
+    id: host
+    attributes:
+      label: Host environment
+      description: Architecture, OS, Rust version.
+      placeholder: "aarch64 Debian, rust 1.85"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output
+      description: Compiler stderr, exit codes, or a crash message.
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for duplicates.
+          required: true
+        - label: This is not a security vulnerability.
+          required: true
+        - label: I removed secrets and private data from this report.
+          required: true

@@ -111,7 +111,12 @@ regression.
 | `index.trc` | Smoke-test program compiled by CI |
 
 Root documents: `README.md`, `AGENTS.md`, `AI.md`, `CLAUDE.md`,
-`CODE_OF_CONDUCT.md`, `SECURITY.md`, `ChangeLog`, and `LICENSE`.
+`CONTRIBUTOR.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `ChangeLog`, and
+`LICENSE`.
+
+GitHub templates live under `.github/`: `PULL_REQUEST_TEMPLATE.md` and
+`ISSUE_TEMPLATE/` (bug report, feature request, config). Keep them consistent
+with `CONTRIBUTOR.md` and `AGENTS.md` when the workflow changes.
 
 Key modules under `src/`:
 
@@ -163,6 +168,9 @@ Known limits (do not silently claim otherwise):
 - Prefer safe ownership (`Vec`, `String`, slices) over raw buffers; avoid
   unnecessary `clone()` in hot paths, but correctness and safety come first.
 - Format touched Rust files with `cargo fmt` when rustfmt is available.
+- Keep output accessible: never convey meaning by color alone, avoid
+  decorative ASCII art in diagnostics, and give images alt text. See
+  `CONTRIBUTOR.md` for the community accessibility expectations.
 
 ## 7. Diagnostics
 
