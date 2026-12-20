@@ -91,6 +91,27 @@ fn member<'p>(program: &'p Program, base_sid: i32, field: &str) -> Option<&'p St
     def.members.iter().find(|m| m.name == field)
 }
 
+fn is_float_type(t: TypeKind) -> bool {
+    matches!(t, TypeKind::Float | TypeKind::Double)
+}
+
+/// Element type produced when indexing a pointer or array of type `t`.
+fn element_type(t: TypeKind) -> TypeKind {
+    match t {
+        TypeKind::CharPtr => TypeKind::Char,
+        TypeKind::ShortPtr => TypeKind::Short,
+        TypeKind::UnsignedShortPtr => TypeKind::UnsignedShort,
+        TypeKind::LongPtr => TypeKind::Long,
+        TypeKind::UnsignedLongPtr => TypeKind::UnsignedLong,
+        TypeKind::LongLongPtr => TypeKind::LongLong,
+        TypeKind::UnsignedLongLongPtr => TypeKind::UnsignedLongLong,
+        TypeKind::SizeTPtr => TypeKind::SizeT,
+        TypeKind::FloatPtr => TypeKind::Float,
+        TypeKind::DoublePtr => TypeKind::Double,
+        _ => TypeKind::Int,
+    }
+}
+
 fn decay_array_type(t: TypeKind) -> TypeKind {
     match t {
         TypeKind::Int | TypeKind::UnsignedInt => TypeKind::IntPtr,
@@ -264,9 +285,45 @@ fn infer_type(program: &Program, locals: &[LocalVar], e: &Expr) -> TypeKind {
                 infer_type(program, locals, operand)
             }
         }
-        // Mirrors the C code where the binary-expression handling sits
-        // after an unconditional return; Binary falls through to default.
-        ExprKind::Binary { .. } => TypeKind::Int,
+        ExprKind::Binary { op, left, right } => {
+            let lt = infer_type(program, locals, left);
+            let rt = infer_type(program, locals, right);
+            if matches!(
+                op,
+                BinaryOp::Eq
+                    | BinaryOp::Ne
+                    | BinaryOp::Lt
+                    | BinaryOp::Gt
+                    | BinaryOp::Le
+                    | BinaryOp::Ge
+                    | BinaryOp::LogAnd
+                    | BinaryOp::LogOr
+            ) {
+                return TypeKind::Bool;
+            }
+            if matches!(
+                op,
+                BinaryOp::Mod
+                    | BinaryOp::BitAnd
+                    | BinaryOp::BitOr
+                    | BinaryOp::BitXor
+                    | BinaryOp::ShiftLeft
+                    | BinaryOp::ShiftRight
+            ) {
+                return TypeKind::Int;
+            }
+            if rt == TypeKind::Double || lt == TypeKind::Double {
+                TypeKind::Double
+            } else if rt == TypeKind::Float || lt == TypeKind::Float {
+                TypeKind::Float
+            } else if rt == TypeKind::LongLong || lt == TypeKind::LongLong {
+                TypeKind::LongLong
+            } else if rt == TypeKind::Long || lt == TypeKind::Long {
+                TypeKind::Long
+            } else {
+                TypeKind::Int
+            }
+        }
         ExprKind::Call { callee, .. } => {
             for f in &program.functions {
                 if f.name == *callee {
@@ -276,6 +333,7 @@ fn infer_type(program: &Program, locals: &[LocalVar], e: &Expr) -> TypeKind {
                     if f.return_type == TypeKind::FuncPtr {
                         return TypeKind::FuncPtr;
                     }
+                    return f.return_type;
                 }
             }
             TypeKind::Int
@@ -294,6 +352,7 @@ fn infer_type(program: &Program, locals: &[LocalVar], e: &Expr) -> TypeKind {
             }
         }
         ExprKind::InitList { .. } => TypeKind::Int,
+        ExprKind::Cast { ty, .. } => *ty,
     }
 }
 
@@ -1038,6 +1097,90 @@ impl<'a> Ctx<'a> {
             ExprKind::InitList { .. } => {
                 self.emit("mov x0, #0");
             }
+            ExprKind::Cast { ty, operand, .. } => {
+                self.gen_expr(operand);
+                let from = infer_type(self.program, &self.locals, operand);
+                self.emit_conversion(from, *ty);
+            }
+        }
+    }
+
+    /// Moves a raw operand from `gpr` into `freg` for an FP operation.
+    ///
+    /// Integer operands are converted; float operands are reinterpreted so a
+    /// single- and double-precision mix promotes without silent bit punning.
+    fn emit_fp_operand(&mut self, freg: &str, gpr: &str, ty: TypeKind, use_double: bool) {
+        let wreg = gpr.replacen('x', "w", 1);
+        if !is_float_type(ty) {
+            if use_double {
+                self.emitf(format!("scvtf {freg}, {gpr}"));
+            } else {
+                self.emitf(format!("scvtf {freg}, {wreg}"));
+            }
+            return;
+        }
+        if use_double {
+            if ty == TypeKind::Double {
+                self.emitf(format!("fmov {freg}, {gpr}"));
+            } else {
+                self.emitf(format!("fmov s31, {wreg}"));
+                self.emitf(format!("fcvt {freg}, s31"));
+            }
+        } else {
+            self.emitf(format!("fmov {freg}, {wreg}"));
+        }
+    }
+
+    /// Converts the value in x0 from `from` to `to`.
+    ///
+    /// Floats travel in general-purpose registers as raw bits between
+    /// expressions, so a conversion moves them through `s`/`d` registers and
+    /// lets the FP unit do the work.
+    fn emit_conversion(&mut self, from: TypeKind, to: TypeKind) {
+        if from == to {
+            return;
+        }
+        let from_float = is_float_type(from);
+        let to_float = is_float_type(to);
+        let to_i64 = to == TypeKind::Long || to == TypeKind::LongLong;
+        match (from_float, to_float) {
+            (false, false) => {}
+            (false, true) => {
+                if to == TypeKind::Double {
+                    self.emit("scvtf d0, x0");
+                    self.emit("fmov x0, d0");
+                } else {
+                    self.emit("scvtf s0, w0");
+                    self.emit("fmov w0, s0");
+                }
+            }
+            (true, false) => {
+                if from == TypeKind::Float {
+                    self.emit("fmov s0, w0");
+                    if to_i64 {
+                        self.emit("fcvtzs x0, s0");
+                    } else {
+                        self.emit("fcvtzs w0, s0");
+                    }
+                } else if to_i64 {
+                    self.emit("fmov d0, x0");
+                    self.emit("fcvtzs x0, d0");
+                } else {
+                    self.emit("fmov d0, x0");
+                    self.emit("fcvtzs w0, d0");
+                }
+            }
+            (true, true) => {
+                if from == TypeKind::Float {
+                    self.emit("fmov s0, w0");
+                    self.emit("fcvt d0, s0");
+                    self.emit("fmov x0, d0");
+                } else {
+                    self.emit("fmov d0, x0");
+                    self.emit("fcvt s0, d0");
+                    self.emit("fmov w0, s0");
+                }
+            }
         }
     }
 
@@ -1180,11 +1323,22 @@ impl<'a> Ctx<'a> {
             self.emit_adjust_sp("sub", buf_size + asz);
         }
 
+        let param_types: Vec<TypeKind> = self
+            .program
+            .functions
+            .iter()
+            .find(|f| f.name == callee)
+            .map(|f| f.params.iter().map(|p| p.ty).collect())
+            .unwrap_or_default();
         for (i, arg) in args.iter().enumerate() {
-            if infer_type(self.program, &self.locals, arg) == TypeKind::Struct {
+            let arg_ty = infer_type(self.program, &self.locals, arg);
+            if arg_ty == TypeKind::Struct {
                 self.gen_addr(arg);
             } else {
                 self.gen_expr(arg);
+                if let Some(param) = param_types.get(i) {
+                    self.emit_conversion(arg_ty, *param);
+                }
             }
             if i * 8 <= 255 {
                 self.emitf(format!("str x0, [sp, #{}]", i * 8));
@@ -1280,6 +1434,9 @@ impl<'a> Ctx<'a> {
                         return;
                     }
                     self.gen_expr(right);
+                    if let Some(dst) = li.and_then(|idx| self.locals.get(idx)).map(|l| l.ty) {
+                        self.emit_conversion(rhs_ty, dst);
+                    }
                     self.emit_local_store("str", "x0", o);
                     return;
                 }
@@ -1312,6 +1469,8 @@ impl<'a> Ctx<'a> {
                     self.emit("sub sp, sp, #16");
                     self.emit("str x0, [sp]");
                     self.gen_expr(right);
+                    let rhs = infer_type(self.program, &self.locals, right);
+                    self.emit_conversion(rhs, element_type(bt));
                     self.emit("ldr x1, [sp]");
                     self.emit("add sp, sp, #16");
                     if bt == TypeKind::CharPtr {
@@ -1322,10 +1481,13 @@ impl<'a> Ctx<'a> {
                     return;
                 }
                 ExprKind::Deref { operand } => {
+                    let pt = infer_type(self.program, &self.locals, operand);
                     self.gen_expr(operand);
                     self.emit("sub sp, sp, #16");
                     self.emit("str x0, [sp]");
                     self.gen_expr(right);
+                    let rhs = infer_type(self.program, &self.locals, right);
+                    self.emit_conversion(rhs, element_type(pt));
                     self.emit("ldr x1, [sp]");
                     self.emit("add sp, sp, #16");
                     self.emit("str x0, [x1]");
@@ -1339,6 +1501,8 @@ impl<'a> Ctx<'a> {
                     self.emit("sub sp, sp, #16");
                     self.emit("str x0, [sp]");
                     self.gen_expr(right);
+                    let rhs = infer_type(self.program, &self.locals, right);
+                    self.emit_conversion(rhs, mt);
                     self.emit("ldr x1, [sp]");
                     self.emit("add sp, sp, #16");
                     if matches!(mt, TypeKind::Char | TypeKind::Bool) {
@@ -1443,13 +1607,8 @@ impl<'a> Ctx<'a> {
             || matches!(rtt, TypeKind::Float | TypeKind::Double);
         let use_double = ltt == TypeKind::Double || rtt == TypeKind::Double;
         if floating {
-            if use_double {
-                self.emit("fmov d0, x0");
-                self.emit("fmov d1, x1");
-            } else {
-                self.emit("fmov s0, w0");
-                self.emit("fmov s1, w1");
-            }
+            self.emit_fp_operand("d0", "x0", ltt, use_double);
+            self.emit_fp_operand("d1", "x1", rtt, use_double);
             match op {
                 BinaryOp::Add => self.emit(if use_double {
                     "fadd d0, d0, d1"
@@ -1713,6 +1872,7 @@ impl<'a> Ctx<'a> {
                         self.emitf(format!("{done_l}:"));
                     } else {
                         self.gen_expr(init_expr);
+                        self.emit_conversion(init_ty, *ty);
                         self.emit_local_store("str", "x0", o);
                     }
                 }
@@ -1895,12 +2055,20 @@ impl<'a> Ctx<'a> {
                     if sz == 0 {
                         sz = 8;
                     }
-                    if returns_struct
-                        && infer_type(self.program, &self.locals, value_expr) == TypeKind::Struct
-                    {
+                    let value_ty = infer_type(self.program, &self.locals, value_expr);
+                    if returns_struct && value_ty == TypeKind::Struct {
                         self.gen_addr(value_expr);
                     } else {
                         self.gen_expr(value_expr);
+                        if let Some(ret_ty) = self
+                            .program
+                            .functions
+                            .iter()
+                            .find(|f| f.name == fn_name)
+                            .map(|f| f.return_type)
+                        {
+                            self.emit_conversion(value_ty, ret_ty);
+                        }
                     }
                     if returns_struct {
                         self.emit("sub sp, sp, #16");

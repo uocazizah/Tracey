@@ -1,0 +1,10 @@
+// case_92.trc: narrowing without a cast is rejected
+// expect_exit: 1
+// expect_stderr: error Narrowing conversion requires an explicit cast
+
+int main()
+{
+    double d = 3.5;
+    int i = d;
+    return i;
+}

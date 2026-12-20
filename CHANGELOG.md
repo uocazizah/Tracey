@@ -10,7 +10,29 @@ Release channels and the release process are described in
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- Cast expressions, `(type)value`, parsed with lexer rewind so `(x)` stays a
+  grouped expression.
+- Implicit widening conversions (integer to integer, integer to `float`/
+  `double`, `float` to `double`) in assignment, initialization, struct
+  initializers, call arguments, and `return` values.
+- `scvtf`, `fcvt`, and `fcvt(zs|zu)` in the internal assembler, and
+  float/integer conversion in the code generator.
+
+### Changed
+
+- Narrowing conversions are now errors that require an explicit cast instead
+  of `-Wnarrowing` warnings.
+
+### Fixed
+
+- Whole-struct assignment no longer emits a pointer copy that segfaulted at
+  runtime.
+- Floating-point operands in binary expressions are promoted correctly when
+  one side is an integer or a `float`/`double` mix.
+- The code generator reports function-call, compound, and mixed arithmetic
+  expression types so conversions are applied to the right target.
 
 ## [0.1.0] - 2026-12-20
 

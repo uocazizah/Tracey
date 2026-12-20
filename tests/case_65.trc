@@ -1,7 +1,7 @@
-// case_65: -Wtips enables fix-it tips alongside warnings
+// case_65: -Wtips shows a fix-it suggestion with the narrowing error
 // compile_flags: -Wtips
-// expect_exit: 0
-// expect_stderr: tip: use an explicit cast to silence this warning
+// expect_exit: 1
+// expect_stderr: tip: insert an explicit cast
 
 int main()
 {

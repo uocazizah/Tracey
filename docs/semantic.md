@@ -24,7 +24,8 @@ The parser resolves `typedef` aliases before analysis. Array aliases keep their 
 - Logical operators: `bool` operands producing `bool`.
 - Bitwise operators and shifts: integer operands.
 - Equality: matching operand types.
-- Assignment: matching types, with integer-to-integer conversions allowed. Implicit float-to-int and long-to-int conversions emit `-Wnarrowing`; suppress with `-Wno=narrowing`, promote with `-Werror`, and show a fix-it tip with `-Wtips`.
+- Assignment, initialization, struct initializer items, call arguments, and `return` values accept the widening conversions: integer to integer, integer to `float`/`double`, and `float` to `double`. Narrowing conversions (`double` to `float`, any float to an integer type, and `long`/`long long` to `int`) are errors that require an explicit cast such as `(int)value`. `-Wtips` adds a fix-it tip to the error; `-Wno=narrowing` does not silence it because it is an error, not a warning.
+- Casts: `(type)expression` converts numeric operands. The parser accepts scalar and pointer type names, including typedefs and struct tags. Casting between non-numeric types is an error.
 - Unary operators: `-` requires numeric input, `!` requires `bool`, and `~` requires an integer.
 - `if`, `while`, `do`/`while`, and `for` conditions must be `bool`.
 - `switch` conditions must be integer types and case values must be unique.

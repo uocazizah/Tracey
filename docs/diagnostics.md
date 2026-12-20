@@ -16,10 +16,10 @@ Lexer, parser, and semantic stages share one diagnostic engine in `src/diagnosti
 A diagnostic prints a header, a source line with a caret range, any notes, an optional tip, and an optional fix line:
 
 ```text
-input.trc:5:5: warning Narrowing conversion in initializer [-Wnarrowing]
+input.trc:5:5: error Narrowing conversion requires an explicit cast
         int x = 1.5;
                 ^^^
-    tip: use an explicit cast to silence this warning
+    tip: insert an explicit cast such as (int)value
     help: replace `1.5` with `(int)1.5`
 ```
 
@@ -53,4 +53,4 @@ ANSI color applies to severity labels and carets. Color is enabled automatically
 
 ## Tests
 
-`tests/diagnostics.rs` covers rendering, severity promotion, flag filtering, notes, tips, and color. End-to-end cases `tests/case_62.trc` through `tests/case_66.trc` exercise `-Wno=`, `-Werror`, `-Werror=<flag>`, `-Wtips`, and `--color` through `traceyc` and the `// compile_flags:` headers in `tests/run.sh`.
+`tests/diagnostics.rs` covers rendering, severity promotion, flag filtering, notes, tips, and color. End-to-end cases `tests/case_62.trc` through `tests/case_66.trc` exercise `-Wno=`, `-Werror`, `-Werror=<flag>`, `-Wtips`, and `--color` through `traceyc` and the `// compile_flags:` headers in `tests/run.sh`. Those cases use narrowing conversions, which are errors rather than flag-controlled warnings, so they check that the error stays visible and that `-Wtips` attaches the fix-it tip.

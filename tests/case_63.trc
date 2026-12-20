@@ -1,12 +1,11 @@
-// case_63: -Werror promotes the narrowing warning to an error
-// compile_flags: -Werror
-// expect_stderr: error Narrowing conversion in assignment [-Wnarrowing]
+// case_63: an explicit cast makes the narrowing conversion legal
+// expect_exit: 3
 
 int main()
 {
     int i = 0;
     double d = 3.5;
 
-    i = d;
-    return 0;
+    i = (int)d;
+    return i;
 }

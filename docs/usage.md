@@ -59,7 +59,7 @@ Filter and promote warnings from the command line:
 ```bash
 ./target/release/traceyc test.trc -Werror
 ./target/release/traceyc test.trc -Werror=narrowing
-./target/release/traceyc test.trc -Wno=narrowing
+./target/release/traceyc test.trc -Wno=narrowing   # narrowing is an error, so this does not silence it
 ./target/release/traceyc test.trc -Wtips
 ./target/release/traceyc test.trc --color=always
 ./target/release/traceyc test.trc --color=never

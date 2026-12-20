@@ -1,7 +1,7 @@
-// case_62: -Wno=narrowing suppresses the narrowing warning
+// case_62: narrowing is an error that -Wno=narrowing cannot silence
 // compile_flags: -Wno=narrowing
-// expect_exit: 0
-// expect_stderr: <empty>
+// expect_exit: 1
+// expect_stderr: error Narrowing conversion requires an explicit cast
 
 int main()
 {

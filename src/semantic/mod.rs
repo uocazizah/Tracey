@@ -107,6 +107,39 @@ pub fn pointer_element_type(t: TypeKind) -> TypeKind {
     }
 }
 
+/// Source spelling for a scalar type, used in fix-it suggestions.
+fn type_display(t: TypeKind) -> &'static str {
+    match t {
+        TypeKind::Int => "int",
+        TypeKind::UnsignedInt => "unsigned int",
+        TypeKind::Bool => "bool",
+        TypeKind::Char => "char",
+        TypeKind::Short => "short",
+        TypeKind::UnsignedShort => "unsigned short",
+        TypeKind::Long => "long",
+        TypeKind::UnsignedLong => "unsigned long",
+        TypeKind::LongLong => "long long",
+        TypeKind::UnsignedLongLong => "unsigned long long",
+        TypeKind::SizeT => "size_t",
+        TypeKind::Float => "float",
+        TypeKind::Double => "double",
+        _ => "int",
+    }
+}
+
+pub fn is_float_type(t: TypeKind) -> bool {
+    matches!(t, TypeKind::Float | TypeKind::Double)
+}
+
+/// Converts `src` to `dst` without losing the numeric value.
+///
+/// Integer-to-float and float-to-double conversions are widening; double-to-
+/// float and float-to-integer conversions lose information and go through
+/// `is_narrowing_conversion` instead.
+fn is_widening_float_conversion(dst: TypeKind, src: TypeKind) -> bool {
+    (is_integer(src) && is_float_type(dst)) || (src == TypeKind::Float && dst == TypeKind::Double)
+}
+
 pub fn types_assignable(dst: TypeKind, src: TypeKind) -> bool {
     if dst == src {
         return true;
@@ -114,10 +147,22 @@ pub fn types_assignable(dst: TypeKind, src: TypeKind) -> bool {
     if is_integer(dst) && is_integer(src) {
         return true;
     }
+    if is_widening_float_conversion(dst, src) {
+        return true;
+    }
     dst == TypeKind::FuncPtr && src == TypeKind::FuncPtr
 }
 
 pub fn is_narrowing_conversion(dst: TypeKind, src: TypeKind) -> bool {
+    if dst == src {
+        return false;
+    }
+    if dst == TypeKind::Float && src == TypeKind::Double {
+        return true;
+    }
+    if !matches!(dst, TypeKind::Int | TypeKind::Float) && is_float_type(src) {
+        return true;
+    }
     if dst != TypeKind::Int {
         return false;
     }
@@ -207,8 +252,6 @@ fn is_assignable_expr(expr: &Expr) -> bool {
 struct Analyzer<'d> {
     diag: &'d mut DiagnosticEngine,
     had_error: bool,
-    had_warning: bool,
-    had_tip: bool,
     scopes: Vec<Vec<Binding>>,
     loop_depth: i32,
     switch_depth: i32,
@@ -221,8 +264,6 @@ impl<'d> Analyzer<'d> {
         Analyzer {
             diag,
             had_error: false,
-            had_warning: false,
-            had_tip: false,
             scopes: Vec::new(),
             loop_depth: 0,
             switch_depth: 0,
@@ -234,19 +275,6 @@ impl<'d> Analyzer<'d> {
     fn error(&mut self, msg: &str, loc: Span) {
         self.diag.emit(Severity::Error, None, loc, msg);
         self.had_error = true;
-    }
-
-    fn warning(&mut self, msg: &str, loc: Span, flag: Option<&str>) {
-        self.diag.emit(Severity::Warning, flag, loc, msg);
-        self.had_warning = true;
-        if self.diag.had_error() {
-            self.had_error = true;
-        }
-    }
-
-    fn tip(&mut self, msg: &str) {
-        self.diag.tip(msg);
-        self.had_tip = true;
     }
 
     fn push_scope(&mut self) {
@@ -354,6 +382,14 @@ impl<'d> Analyzer<'d> {
                 }
             }
             ExprKind::InitList { .. } => TypeKind::Void,
+            ExprKind::Cast { ty, operand, .. } => {
+                let ot = self.check_expr(program, operand);
+                if !is_numeric(*ty) || !is_numeric(ot) {
+                    self.error("Cast requires numeric types", expr.loc);
+                    return TypeKind::Int;
+                }
+                *ty
+            }
             ExprKind::Member { base, field } => {
                 let _ = self.check_expr(program, base);
                 let base_sid = expr_struct_id(program, self, base);
@@ -478,15 +514,16 @@ impl<'d> Analyzer<'d> {
     }
 
     fn check_assignability(&mut self, dst: TypeKind, src: TypeKind, loc: Span, warning_loc: Span) {
-        if !types_assignable(dst, src) && !is_narrowing_conversion(dst, src) {
-            self.error("Type mismatch in assignment", loc);
-        } else if is_narrowing_conversion(dst, src) {
-            self.warning(
-                "Narrowing conversion in assignment",
-                warning_loc,
-                Some("narrowing"),
-            );
-            self.tip("use an explicit cast to silence this warning");
+        if !types_assignable(dst, src) {
+            if is_narrowing_conversion(dst, src) {
+                self.error(
+                    "Narrowing conversion requires an explicit cast",
+                    warning_loc,
+                );
+                self.diag.tip("insert an explicit cast such as (int)value");
+            } else {
+                self.error("Type mismatch in assignment", loc);
+            }
         }
     }
 
@@ -531,11 +568,13 @@ impl<'d> Analyzer<'d> {
                     return sym.ty;
                 }
                 let rt = self.check_expr(program, right);
-                if !types_assignable(sym.ty, rt) && !is_narrowing_conversion(sym.ty, rt) {
-                    self.error("Type mismatch in assignment", loc);
-                } else if is_narrowing_conversion(sym.ty, rt) {
-                    self.warning("Narrowing conversion in assignment", loc, Some("narrowing"));
-                    self.tip("use an explicit cast to silence this warning");
+                if !types_assignable(sym.ty, rt) {
+                    if is_narrowing_conversion(sym.ty, rt) {
+                        self.error("Narrowing conversion requires an explicit cast", loc);
+                        self.diag.tip("insert an explicit cast such as (int)value");
+                    } else {
+                        self.error("Type mismatch in assignment", loc);
+                    }
                 }
                 return sym.ty;
             }
@@ -552,11 +591,13 @@ impl<'d> Analyzer<'d> {
                     elem = pointer_element_type(bt);
                 }
                 let rt = self.check_expr(program, right);
-                if !types_assignable(elem, rt) && !is_narrowing_conversion(elem, rt) {
-                    self.error("Type mismatch in assignment", loc);
-                } else if is_narrowing_conversion(elem, rt) {
-                    self.warning("Narrowing conversion in assignment", loc, Some("narrowing"));
-                    self.tip("use an explicit cast to silence this warning");
+                if !types_assignable(elem, rt) {
+                    if is_narrowing_conversion(elem, rt) {
+                        self.error("Narrowing conversion requires an explicit cast", loc);
+                        self.diag.tip("insert an explicit cast such as (int)value");
+                    } else {
+                        self.error("Type mismatch in assignment", loc);
+                    }
                 }
                 return elem;
             }
@@ -573,15 +614,13 @@ impl<'d> Analyzer<'d> {
                     self.error("Cannot dereference non-pointer", left.loc);
                 }
                 let rt = self.check_expr(program, right);
-                if rt != elem && !is_narrowing_conversion(elem, rt) {
-                    self.error("Type mismatch in assignment", left.loc);
-                } else if is_narrowing_conversion(elem, rt) {
-                    self.warning(
-                        "Narrowing conversion in assignment",
-                        left.loc,
-                        Some("narrowing"),
-                    );
-                    self.tip("use an explicit cast to silence this warning");
+                if rt != elem {
+                    if is_narrowing_conversion(elem, rt) {
+                        self.error("Narrowing conversion requires an explicit cast", left.loc);
+                        self.diag.tip("insert an explicit cast such as (int)value");
+                    } else {
+                        self.error("Type mismatch in assignment", left.loc);
+                    }
                 }
                 return elem;
             }
@@ -596,11 +635,13 @@ impl<'d> Analyzer<'d> {
                 }
                 let lhs_t = self.check_expr(program, left);
                 let rt = self.check_expr(program, right);
-                if !types_assignable(lhs_t, rt) && !is_narrowing_conversion(lhs_t, rt) {
-                    self.error("Type mismatch in assignment", loc);
-                } else if is_narrowing_conversion(lhs_t, rt) {
-                    self.warning("Narrowing conversion in assignment", loc, Some("narrowing"));
-                    self.tip("use an explicit cast to silence this warning");
+                if !types_assignable(lhs_t, rt) {
+                    if is_narrowing_conversion(lhs_t, rt) {
+                        self.error("Narrowing conversion requires an explicit cast", loc);
+                        self.diag.tip("insert an explicit cast such as (int)value");
+                    } else {
+                        self.error("Type mismatch in assignment", loc);
+                    }
                 }
                 return lhs_t;
             }
@@ -1026,18 +1067,16 @@ impl<'d> Analyzer<'d> {
                         let it = self.check_expr(program, item);
                         if let Some(d) = def
                             && let Some(member) = d.members.get(i)
+                            && !types_assignable(member.ty, it)
                         {
-                            if !types_assignable(member.ty, it)
-                                && !is_narrowing_conversion(member.ty, it)
-                            {
-                                self.error("Type mismatch in struct initializer", item.loc);
-                            } else if is_narrowing_conversion(member.ty, it) {
-                                self.warning(
-                                    "Narrowing conversion in initializer",
+                            if is_narrowing_conversion(member.ty, it) {
+                                self.error(
+                                    "Narrowing conversion requires an explicit cast",
                                     item.loc,
-                                    Some("narrowing"),
                                 );
-                                self.tip("use an explicit cast to silence this warning");
+                                self.diag.tip("insert an explicit cast such as (int)value");
+                            } else {
+                                self.error("Type mismatch in struct initializer", item.loc);
                             }
                         }
                     }
@@ -1049,25 +1088,17 @@ impl<'d> Analyzer<'d> {
                     && !matches!(init_expr.kind, ExprKind::InitList { .. })
                 {
                     let t = self.check_expr(program, init_expr);
-                    if !types_assignable(vt, t) && !is_narrowing_conversion(vt, t) {
-                        self.error("Type mismatch in initializer", stmt.loc);
-                    } else if is_narrowing_conversion(vt, t) {
-                        let p_cast = if vt == TypeKind::Char {
-                            "(char)%s"
-                        } else if matches!(vt, TypeKind::Short | TypeKind::UnsignedShort) {
-                            "(short)%s"
-                        } else if matches!(vt, TypeKind::Long | TypeKind::UnsignedLong) {
-                            "(long)%s"
+                    if !types_assignable(vt, t) {
+                        if is_narrowing_conversion(vt, t) {
+                            self.error(
+                                "Narrowing conversion requires an explicit cast",
+                                init_expr.loc,
+                            );
+                            self.diag.fix(&format!("({})%s", type_display(vt)));
+                            self.diag.tip("insert an explicit cast such as (int)value");
                         } else {
-                            "(int)%s"
-                        };
-                        self.warning(
-                            "Narrowing conversion in initializer",
-                            init_expr.loc,
-                            Some("narrowing"),
-                        );
-                        self.diag.fix(p_cast);
-                        self.tip("use an explicit cast to silence this warning");
+                            self.error("Type mismatch in initializer", stmt.loc);
+                        }
                     }
                 } else if let Some(init_expr) = init
                     && matches!(init_expr.kind, ExprKind::InitList { .. })
@@ -1138,7 +1169,7 @@ impl<'d> Analyzer<'d> {
             StmtKind::Return { value } => {
                 if let Some(value) = value {
                     let t = self.check_expr(program, value);
-                    if t != expected_return {
+                    if !types_assignable(expected_return, t) {
                         self.error("Return type mismatch", stmt.loc);
                     }
                 } else if expected_return != TypeKind::Void {

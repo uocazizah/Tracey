@@ -1,6 +1,7 @@
-// case_64: -Werror=narrowing promotes only the narrowing warning to an error
+// case_64: -Werror=narrowing does not change an existing narrowing error
 // compile_flags: -Werror=narrowing
-// expect_stderr: error Narrowing conversion in assignment [-Wnarrowing]
+// expect_exit: 1
+// expect_stderr: error Narrowing conversion requires an explicit cast
 
 int main()
 {

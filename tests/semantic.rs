@@ -239,24 +239,40 @@ fn semantic_struct_pointer_member() {
 }
 
 #[test]
-fn semantic_narrowing_warning_is_controlled_by_flag() {
+fn semantic_narrowing_conversion_requires_cast() {
     let src = "int main() { double d = 3.5; int i = d; return i; }";
     let (ok, diag) = analyze_with(src, |_| {});
-    assert!(ok);
-    assert!(diag.had_warning());
+    assert!(!ok);
+    assert!(diag.had_error());
     assert!(
         diag.diagnostics()
             .iter()
-            .any(|d| d.message.contains("Narrowing"))
+            .any(|d| d.message.contains("explicit cast"))
     );
 
-    let (ok, diag) = analyze_with(src, |d| d.werror = true);
-    assert!(!ok);
-    assert!(diag.had_error());
-
     let (ok, diag) = analyze_with(src, |d| d.flag_disable("narrowing"));
-    assert!(ok);
-    assert_eq!(diag.diagnostic_count(), 0);
+    assert!(!ok, "narrowing errors cannot be disabled");
+    assert_eq!(diag.diagnostic_count(), 1);
+}
+
+#[test]
+fn semantic_explicit_cast_allows_narrowing() {
+    assert!(semantic_ok(
+        "int main() { double d = 3.5; int i = (int)d; return i; }"
+    ));
+    assert!(semantic_ok(
+        "int main() { int i = 3; double d = (double)i; return i; }"
+    ));
+}
+
+#[test]
+fn semantic_widening_conversions_accepted() {
+    assert!(semantic_ok(
+        "double f(int x) { return x; } int main() { int i = 3; double d = i; return 0; }"
+    ));
+    assert!(semantic_ok(
+        "int main() { int i = 3; double d = i; if (d == 3.0) { return 1; } return 0; }"
+    ));
 }
 
 #[test]
