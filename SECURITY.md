@@ -14,8 +14,7 @@ is supported. There are no tagged releases or backported fixes at this stage.
 Please **do not open a public issue** for a security problem. Report it
 privately:
 
-- Email: <uoctamika.codeberg.org@gmail.com>
-- Discord: `uoctamika`
+- Email: <uocazizah.maintainer@gmail.com>
 
 Include, where possible:
 
