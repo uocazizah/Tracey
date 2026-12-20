@@ -1597,6 +1597,34 @@ impl<'a> Ctx<'a> {
             return;
         }
 
+        // Logical operators short-circuit: the right operand must not be
+        // evaluated when the left operand already decides the result.
+        if matches!(op, BinaryOp::LogAnd | BinaryOp::LogOr) {
+            let skip_l = self.new_label(".LlogSkip");
+            let end_l = self.new_label(".LlogEnd");
+            self.gen_expr(left);
+            self.emit("cmp x0, #0");
+            self.emitf(format!(
+                "{} {skip_l}",
+                if op == BinaryOp::LogAnd {
+                    "beq"
+                } else {
+                    "b.ne"
+                }
+            ));
+            self.gen_expr(right);
+            self.emit("cmp x0, #0");
+            self.emit("cset x0, ne");
+            self.emitf(format!("b {end_l}"));
+            self.emitf(format!("{skip_l}:"));
+            self.emitf(format!(
+                "mov x0, #{}",
+                if op == BinaryOp::LogAnd { 0 } else { 1 }
+            ));
+            self.emitf(format!("{end_l}:"));
+            return;
+        }
+
         self.gen_expr(left);
         self.emit("sub sp, sp, #16");
         self.emit("str x0, [sp]");

@@ -1,0 +1,15 @@
+// case_93.trc: logical operators short-circuit
+// expect_exit: 3
+// The right operand must not be evaluated when the left already decides.
+
+int main()
+{
+    int a = 0;
+    if (a != 0 && 10 / a == 1) {
+        return 9;
+    }
+    if (a == 0 || 10 / a == 1) {
+        return 3;
+    }
+    return 4;
+}
