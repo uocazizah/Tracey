@@ -1,0 +1,19 @@
+// case_95.trc: typedef of an inline struct definition
+// expect_exit: 30
+// `typedef struct Tag { ... } Alias;` registers both the tag and alias.
+
+typedef struct Point { int x; int y; } Point;
+
+Point make(int x, int y)
+{
+    Point p;
+    p.x = x;
+    p.y = y;
+    return p;
+}
+
+int main()
+{
+    Point p = make(10, 20);
+    return p.x + p.y;
+}

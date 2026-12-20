@@ -601,11 +601,62 @@ impl<'a, 's> Parser<'a, 's> {
         let tag = token_text(&self.current);
         self.advance();
 
+        if !self.parse_struct_body(&tag) {
+            return false;
+        }
+        self.expect(TokenType::Semicolon, "expected ';' after struct definition")
+    }
+
+    /// True when the current `struct` token starts an inline definition such
+    /// as `struct Point { ... }` or `struct { ... }`, rather than a reference
+    /// to an existing tag.
+    fn starts_inline_struct_definition(&self) -> bool {
+        if !self.check(TokenType::KeywordStruct) {
+            return false;
+        }
+        let mut probe = self.lexer.clone();
+        let first = probe.next_token();
+        if first.kind == TokenType::LBrace {
+            return true;
+        }
+        if first.kind == TokenType::Identifier {
+            let second = probe.next_token();
+            return second.kind == TokenType::LBrace;
+        }
+        false
+    }
+
+    /// Parses `struct [Tag] { members }` starting at the `struct` keyword.
+    fn parse_inline_struct_type(&mut self) -> TypeParse {
+        self.advance(); /* struct */
+        let tag = if self.check(TokenType::Identifier) {
+            let tag = token_text(&self.current);
+            self.advance();
+            tag
+        } else {
+            let idx = self.program.structs.len();
+            format!("__anon_struct_{idx}")
+        };
+        let mut out = TypeParse {
+            ty: TypeKind::Struct,
+            struct_id: -1,
+            fn_sig: None,
+            array_size: 0,
+        };
+        if self.parse_struct_body(&tag) {
+            out.struct_id = self.program.find_struct_id(&tag);
+        }
+        out
+    }
+
+    /// Parses a struct body from `{` through `}`, leaving the cursor after
+    /// the closing brace.
+    fn parse_struct_body(&mut self, tag: &str) -> bool {
         if !self.expect(TokenType::LBrace, "expected '{'") {
             return false;
         }
 
-        let sid = self.program.add_struct(&tag);
+        let sid = self.program.add_struct(tag);
         if sid < 0 {
             return false;
         }
@@ -773,13 +824,7 @@ impl<'a, 's> Parser<'a, 's> {
             }
         }
 
-        if !self.expect(TokenType::RBrace, "expected '}'") {
-            return false;
-        }
-        if !self.expect(TokenType::Semicolon, "expected ';' after struct definition") {
-            return false;
-        }
-        true
+        self.expect(TokenType::RBrace, "expected '}'")
     }
 
     fn array_element_bytes(&self, ty: TypeKind, struct_id: i32) -> usize {
@@ -819,7 +864,11 @@ impl<'a, 's> Parser<'a, 's> {
 
     fn parse_typedef(&mut self) -> bool {
         self.advance(); /* typedef */
-        let tp = self.parse_type_full();
+        let tp = if self.starts_inline_struct_definition() {
+            self.parse_inline_struct_type()
+        } else {
+            self.parse_type_full()
+        };
         let mut t = tp.ty;
         let struct_id = tp.struct_id;
         let mut array_size = tp.array_size;

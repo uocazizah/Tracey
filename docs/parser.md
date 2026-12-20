@@ -26,7 +26,7 @@ The parser and AST live in `src/parser/` and `src/ast/`. This document defines t
 - `bool` array members are rejected with `bool array members are not supported`. Scalar `bool` members and local `bool` arrays remain allowed.
 - A single member may not exceed `MAX_MEMBER_BYTES` (1 MiB). A struct may not exceed `MAX_STRUCT_BYTES` (1 MiB) after alignment padding. Failures report `Struct member is too large` or `Struct is too large`.
 - Local and typedef array counts are bounded by `MAX_LOCAL_ARRAY_BYTES` (1 MiB) of storage. Larger arrays report `Array size is too large`. The code generator also checks frame size and returns `CodegenError::FrameTooLarge` instead of overflowing.
-- `typedef` supports arrays (`typedef int A[4];`), struct aliases, function pointers, and nested pointer aliases.
+- `typedef` supports arrays (`typedef int A[4];`), struct aliases, inline struct definitions (`typedef struct Point { int x; } Point;` and anonymous `typedef struct { int x; } Point;`), function pointers, and nested pointer aliases.
 - `sizeof` is resolved during code generation and reports the actual size of scalars, pointers, arrays, and structs.
 - A cast is `(type)unary-expression`. The parser tries a cast whenever a parenthesized expression starts with a type keyword, typedef alias, or struct tag; if no `)` follows the type, it rewinds the lexer and reparses the parenthesis as a grouped expression. The lexer exposes `state()`/`rewind()` for that speculation.
 
