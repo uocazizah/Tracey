@@ -1,4 +1,11 @@
-name: Rust Build and Test
+name: aarch64-unknown-linux-gnu-gcc
+
+# Target triple: <architecture>-<vendor>-<os>-<lib>-<toolchain_linker>
+#   architecture     aarch64
+#   vendor           unknown
+#   os               linux
+#   lib              gnu      (glibc)
+#   toolchain_linker gcc     (GNU toolchain, GNU ld)
 
 on:
   push:
@@ -7,9 +14,14 @@ on:
     branches: [ "master" ]
 
 jobs:
-  build:
-    name: Rust Build and Test
+  test:
+    name: test (aarch64-unknown-linux-gnu-gcc)
+    # aarch64-unknown-linux-gnu matches ubuntu-26.04-arm (AArch64 + glibc);
+    # aarch64-linux-gnu-gcc is the host GNU C compiler and linker.
     runs-on: ubuntu-26.04-arm
+
+    env:
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
 
     steps:
       - uses: actions/checkout@v7
@@ -19,6 +31,17 @@ jobs:
         with:
           components: clippy, rustfmt
 
+      - name: Install GNU toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu
+
+      - name: Show toolchain versions
+        run: |
+          rustc -vV
+          aarch64-linux-gnu-gcc --version
+          aarch64-linux-gnu-gcc -dumpmachine
+
       - name: Cache Cargo
         uses: actions/cache@v6
         with:
@@ -26,8 +49,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-gcc-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
+            ${{ runner.os }}-cargo-gcc-
             ${{ runner.os }}-cargo-
 
       - name: Check formatting

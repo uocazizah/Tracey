@@ -1,0 +1,81 @@
+name: aarch64-unknown-linux-gnu-clang
+
+# Target triple: <architecture>-<vendor>-<os>-<lib>-<toolchain_linker>
+#   architecture     aarch64
+#   vendor           unknown
+#   os               linux
+#   lib              gnu      (glibc)
+#   toolchain_linker clang    (LLVM toolchain, lld linker)
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+
+jobs:
+  test:
+    name: test (aarch64-unknown-linux-gnu-clang)
+    # aarch64-unknown-linux-gnu matches ubuntu-26.04-arm (AArch64 + glibc);
+    # clang drives the LLVM linker (lld) instead of aarch64-linux-gnu-gcc.
+    runs-on: ubuntu-26.04-arm
+
+    env:
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: clang
+      # Scope -fuse-ld=lld to this target only so it does not perturb the
+      # fingerprint of every host crate the way RUSTFLAGS would.
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS: -C link-arg=-fuse-ld=lld
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Install LLVM toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld
+
+      - name: Show toolchain versions
+        run: |
+          rustc -vV
+          clang --version
+          ld.lld --version
+
+      - name: Cache Cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-clang-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-clang-
+            ${{ runner.os }}-cargo-
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Build
+        run: cargo build --all-targets
+
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run tests
+        run: cargo test
+
+      - name: Run end-to-end suite
+        run: bash tests/run.sh target/debug/traceyc
+
+      - name: Smoke test
+        run: |
+          ./target/debug/traceyc --version
+          ./target/debug/traceyc --help
+          ./target/debug/traceyc index.trc -o /tmp/tracey-smoke
+          /tmp/tracey-smoke
+          rm -f /tmp/tracey-smoke
