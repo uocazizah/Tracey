@@ -24,8 +24,11 @@ cargo test
 bash tests/run.sh target/debug/traceyc
 ```
 
-CI (`.github/workflows/rust.yml`) runs all of the above plus a smoke test
-that compiles and runs `index.trc`; `.github/workflows/codeql.yml` runs
+CI runs all of the above plus a smoke test that compiles and runs
+`index.trc` under two host toolchains:
+`.github/workflows/aarch64-unknown-linux-gnu-gcc.yml` (GNU gcc/ld) and
+`.github/workflows/aarch64-unknown-linux-gnu-clang.yml` (LLVM clang/lld);
+`.github/workflows/codeql.yml` runs
 CodeQL for Rust. Do not claim success without pasting or summarizing real
 command output. If a check cannot run (for example, no AArch64 host to
 execute binaries), say so explicitly.

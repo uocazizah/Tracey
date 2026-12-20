@@ -54,7 +54,8 @@ AArch64 Linux only.
    ```
 
 2. Confirm CI is green for `master` in the Actions tab, especially
-   **Rust Build and Test** and **CodeQL Advanced**.
+   **aarch64-unknown-linux-gnu-gcc**,
+   **aarch64-unknown-linux-gnu-clang**, and **CodeQL Advanced**.
 
 3. Re-run the full check suite locally:
 
