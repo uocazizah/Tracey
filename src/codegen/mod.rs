@@ -95,6 +95,61 @@ fn is_float_type(t: TypeKind) -> bool {
     matches!(t, TypeKind::Float | TypeKind::Double)
 }
 
+fn is_unsigned_int_kind(t: TypeKind) -> bool {
+    matches!(
+        t,
+        TypeKind::UnsignedInt
+            | TypeKind::UnsignedShort
+            | TypeKind::UnsignedLong
+            | TypeKind::UnsignedLongLong
+            | TypeKind::SizeT
+    )
+}
+
+fn integer_rank(t: TypeKind) -> u8 {
+    match t {
+        TypeKind::LongLong | TypeKind::UnsignedLongLong => 4,
+        TypeKind::Long | TypeKind::UnsignedLong => 3,
+        TypeKind::SizeT => 2,
+        TypeKind::Int
+        | TypeKind::UnsignedInt
+        | TypeKind::Short
+        | TypeKind::UnsignedShort
+        | TypeKind::Char => 1,
+        _ => 0,
+    }
+}
+
+/// Integer promotion used to pick the result type of an integer binary op.
+fn promote_int(lt: TypeKind, rt: TypeKind) -> TypeKind {
+    let lr = integer_rank(lt);
+    let rr = integer_rank(rt);
+    if lr == 0 {
+        return rt;
+    }
+    if rr == 0 {
+        return lt;
+    }
+    if lr > rr {
+        return lt;
+    }
+    if rr > lr {
+        return rt;
+    }
+    if is_unsigned_int_kind(lt) {
+        return lt;
+    }
+    if is_unsigned_int_kind(rt) {
+        return rt;
+    }
+    match lr {
+        4 => TypeKind::LongLong,
+        3 => TypeKind::Long,
+        2 => TypeKind::SizeT,
+        _ => TypeKind::Int,
+    }
+}
+
 /// Element type produced when indexing a pointer or array of type `t`.
 fn element_type(t: TypeKind) -> TypeKind {
     match t {
@@ -301,27 +356,21 @@ fn infer_type(program: &Program, locals: &[LocalVar], e: &Expr) -> TypeKind {
             ) {
                 return TypeKind::Bool;
             }
+            if matches!(op, BinaryOp::ShiftLeft | BinaryOp::ShiftRight) {
+                return lt;
+            }
             if matches!(
                 op,
-                BinaryOp::Mod
-                    | BinaryOp::BitAnd
-                    | BinaryOp::BitOr
-                    | BinaryOp::BitXor
-                    | BinaryOp::ShiftLeft
-                    | BinaryOp::ShiftRight
+                BinaryOp::Mod | BinaryOp::BitAnd | BinaryOp::BitOr | BinaryOp::BitXor
             ) {
-                return TypeKind::Int;
+                return promote_int(lt, rt);
             }
             if rt == TypeKind::Double || lt == TypeKind::Double {
                 TypeKind::Double
             } else if rt == TypeKind::Float || lt == TypeKind::Float {
                 TypeKind::Float
-            } else if rt == TypeKind::LongLong || lt == TypeKind::LongLong {
-                TypeKind::LongLong
-            } else if rt == TypeKind::Long || lt == TypeKind::Long {
-                TypeKind::Long
             } else {
-                TypeKind::Int
+                promote_int(lt, rt)
             }
         }
         ExprKind::Call { callee, .. } => {
@@ -1588,11 +1637,14 @@ impl<'a> Ctx<'a> {
             && let ExprKind::Int { value, .. } = &right.kind
             && (0..64).contains(value)
         {
+            let left_unsigned = is_unsigned_int_kind(infer_type(self.program, &self.locals, left));
             self.gen_expr(left);
             if op == BinaryOp::ShiftLeft {
                 self.emitf(format!("lsl x0, x0, #{value}"));
-            } else {
+            } else if left_unsigned {
                 self.emitf(format!("lsr x0, x0, #{value}"));
+            } else {
+                self.emitf(format!("asr x0, x0, #{value}"));
             }
             return;
         }
@@ -1725,13 +1777,23 @@ impl<'a> Ctx<'a> {
             return;
         }
 
+        let unsigned = is_unsigned_int_kind(ltt) || is_unsigned_int_kind(rtt);
+        let left_unsigned = is_unsigned_int_kind(ltt);
         match op {
             BinaryOp::Add => self.emit("add x0, x0, x1"),
             BinaryOp::Sub => self.emit("sub x0, x0, x1"),
             BinaryOp::Mul => self.emit("mul x0, x0, x1"),
-            BinaryOp::Div => self.emit("sdiv x0, x0, x1"),
+            BinaryOp::Div => self.emit(if unsigned {
+                "udiv x0, x0, x1"
+            } else {
+                "sdiv x0, x0, x1"
+            }),
             BinaryOp::Mod => {
-                self.emit("sdiv x9, x0, x1");
+                if unsigned {
+                    self.emit("udiv x9, x0, x1");
+                } else {
+                    self.emit("sdiv x9, x0, x1");
+                }
                 self.emit("msub x0, x9, x1, x0");
             }
             BinaryOp::Eq => {
@@ -1744,19 +1806,35 @@ impl<'a> Ctx<'a> {
             }
             BinaryOp::Lt => {
                 self.emit("cmp x0, x1");
-                self.emit("cset x0, lt");
+                self.emit(if unsigned {
+                    "cset x0, lo"
+                } else {
+                    "cset x0, lt"
+                });
             }
             BinaryOp::Gt => {
                 self.emit("cmp x0, x1");
-                self.emit("cset x0, gt");
+                self.emit(if unsigned {
+                    "cset x0, hi"
+                } else {
+                    "cset x0, gt"
+                });
             }
             BinaryOp::Le => {
                 self.emit("cmp x0, x1");
-                self.emit("cset x0, le");
+                self.emit(if unsigned {
+                    "cset x0, ls"
+                } else {
+                    "cset x0, le"
+                });
             }
             BinaryOp::Ge => {
                 self.emit("cmp x0, x1");
-                self.emit("cset x0, ge");
+                self.emit(if unsigned {
+                    "cset x0, hs"
+                } else {
+                    "cset x0, ge"
+                });
             }
             BinaryOp::LogAnd => {
                 self.emit("cmp x0, #0");
@@ -1776,7 +1854,11 @@ impl<'a> Ctx<'a> {
             BinaryOp::BitOr => self.emit("orr x0, x0, x1"),
             BinaryOp::BitXor => self.emit("eor x0, x0, x1"),
             BinaryOp::ShiftLeft => self.emit("lsl x0, x0, x1"),
-            BinaryOp::ShiftRight => self.emit("lsr x0, x0, x1"),
+            BinaryOp::ShiftRight => self.emit(if left_unsigned {
+                "lsr x0, x0, x1"
+            } else {
+                "asr x0, x0, x1"
+            }),
             _ => {}
         }
     }

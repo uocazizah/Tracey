@@ -21,7 +21,8 @@ Generated code is AArch64 regardless of the host that runs `traceyc`.
 - `if`, `while`, `do`/`while`, and `for` use labels and conditional branches.
 - `switch` lowers to a comparison chain. Case bodies fall through into the next case unless `break` exits the switch.
 - Prefix and postfix `++`/`--` load the operand, adjust it, store it back, and leave the new value for prefix or the old value for postfix in `x0`.
-- Shifts lower to `lsl` and `lsr` with a register shift amount. Bitwise NOT lowers to `mvn`.
+- Shifts lower to `lsl`, `asr` for signed right shifts, and `lsr` for unsigned right shifts, with a register or immediate shift amount. Bitwise NOT lowers to `mvn`.
+- Integer binary operations track signedness: unsigned operands use `udiv` for division and modulo and the unsigned condition codes (`lo`, `hi`, `ls`, `hs`) for relational comparisons; signed operands use `sdiv` and `lt`, `gt`, `le`, `ge`.
 - `return` branches to the function epilogue label.
 - Floating-point values use `s` and `d` registers with `fadd`, `fsub`, `fmul`, and `fdiv`.
 - Pointers and arrays use `ldr`/`str` with byte or element strides.

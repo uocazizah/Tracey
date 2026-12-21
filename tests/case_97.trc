@@ -1,0 +1,25 @@
+// case_97.trc: unsigned arithmetic and signed right shift
+// expect_exit: 4
+// Unsigned operands select udiv and unsigned comparisons; signed >> is
+// arithmetic, so shifting a negative value right keeps its sign.
+
+int main()
+{
+    unsigned int u = 5;
+    unsigned int v = 7;
+    int x = -8;
+    int hits = 0;
+    if (u - v > 0) {
+        hits++;
+    }
+    if (x >> 1 < 0) {
+        hits++;
+    }
+    if (x >> 1 == -4) {
+        hits++;
+    }
+    if (u >> 1 == 2) {
+        hits++;
+    }
+    return hits;
+}
