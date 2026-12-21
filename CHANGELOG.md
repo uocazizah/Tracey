@@ -10,29 +10,50 @@ Release channels and the release process are described in
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.1.1] - 2026-12-21
+
+Patch release for the stable channel.
+
 ### Added
 
 - Cast expressions, `(type)value`, parsed with lexer rewind so `(x)` stays a
-  grouped expression.
+  grouped expression. The internal assembler gained `scvtf`, `fcvt`,
+  `fcvtzs`, and `fcvtzu`.
 - Implicit widening conversions (integer to integer, integer to `float`/
   `double`, `float` to `double`) in assignment, initialization, struct
   initializers, call arguments, and `return` values.
-- `scvtf`, `fcvt`, and `fcvt(zs|zu)` in the internal assembler, and
-  float/integer conversion in the code generator.
+- `typedef` of inline struct definitions, named or anonymous:
+  `typedef struct Point { int x; int y; } Point;`.
+- Sign-extending loads `ldrsb`, `ldrsh`, and `ldrsw` (with unscaled negative
+  offsets) in the internal assembler.
 
 ### Changed
 
-- Narrowing conversions are now errors that require an explicit cast instead
-  of `-Wnarrowing` warnings.
+- **Breaking:** narrowing conversions are now errors that require an explicit
+  cast such as `(int)value`, instead of `-Wnarrowing` warnings.
+- `==` and `!=` accept any two numeric types, not only identical types.
+- Unsigned operands use `udiv` for division and modulo and the unsigned
+  condition codes for relational comparisons; signed right shifts lower to
+  `asr`.
+- Scalar locals, array elements, and pointer dereferences load and store using
+  the declared width and signedness.
 
 ### Fixed
 
-- Whole-struct assignment no longer emits a pointer copy that segfaulted at
-  runtime.
-- Floating-point operands in binary expressions are promoted correctly when
-  one side is an integer or a `float`/`double` mix.
-- The code generator reports function-call, compound, and mixed arithmetic
-  expression types so conversions are applied to the right target.
+- Whole-struct assignment copies the source storage instead of dereferencing
+  the first member (which segfaulted at runtime).
+- `&&` and `||` short-circuit instead of evaluating both operands.
+- Postfix `++`/`--` no longer clobbers a local in the frame.
+- Function-pointer typedef parameters such as `BinOp f` parse correctly.
+- Compound assignment to array elements and dereferences updates the target
+  instead of emitting nothing.
+- Negative `int`, `short`, and `char` struct members, locals, and elements read
+  back negative.
+- Floating-point and mixed-type operands in binary expressions are promoted
+  correctly, and expression types are inferred for calls and compound
+  arithmetic.
 
 ## [0.1.0] - 2026-12-20
 
@@ -124,5 +145,6 @@ is available with `git log`; notable milestones:
 - 2026-12-20: Rust rewrite merged (#39); community files, daily Dependabot,
   and `actions/cache` v6.
 
-[Unreleased]: https://github.com/uocazizah/Tracey/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/uocazizah/Tracey/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/uocazizah/Tracey/releases/tag/v0.1.1
 [0.1.0]: https://github.com/uocazizah/Tracey/releases/tag/v0.1.0
