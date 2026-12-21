@@ -1,0 +1,16 @@
+// case_100.trc: compound assignment on array elements and dereferences
+// expect_exit: 75
+// `a[i] += n`, `a[j] *= m`, and `*p -= k` must load, update, and store.
+
+int main()
+{
+    int a[3];
+    int x = 10;
+    int *p = &x;
+    a[1] = 5;
+    a[2] = 4;
+    a[1] += 2;
+    a[2] *= 3;
+    *p -= 1;
+    return a[1] * x + a[2];
+}

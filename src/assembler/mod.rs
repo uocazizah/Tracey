@@ -1788,28 +1788,44 @@ fn encode_line(e: &mut Emit<'_>, mnemonic: &str, operands: &[u8]) -> Result<(), 
             }
             None => (regnum(inside), 0),
         };
-        let (base_word, scale) = match mnemonic {
-            "ldrsb" => (if wide { 0x3980_0000u32 } else { 0x39C0_0000u32 }, 1),
-            "ldrsh" => (if wide { 0x7980_0000u32 } else { 0x79C0_0000u32 }, 2),
+        let (scaled_word, unscaled_word, scale) = match mnemonic {
+            "ldrsb" => (
+                if wide { 0x3980_0000u32 } else { 0x39C0_0000u32 },
+                if wide { 0x3880_0000u32 } else { 0x38C0_0000u32 },
+                1,
+            ),
+            "ldrsh" => (
+                if wide { 0x7980_0000u32 } else { 0x79C0_0000u32 },
+                if wide { 0x7880_0000u32 } else { 0x78C0_0000u32 },
+                2,
+            ),
             _ => {
                 if !wide {
                     return e.fail_operands(mnemonic);
                 }
-                (0xB980_0000u32, 4)
+                (0xB980_0000u32, 0xB880_0000u32, 4)
             }
         };
-        if offset < 0 || offset % scale != 0 {
-            e.set_error(format!("Invalid offset for instruction: {}", mnemonic));
-            return Err(());
-        }
-        let imm = offset / scale;
-        if !imm_in_range(e, imm, 0, 4095, mnemonic, "offset") {
-            return Err(());
-        }
-        let insn = base_word
-            | (((imm as u32) & 0xFFF) << 10)
-            | (((base as u32) & 0x1F) << 5)
-            | ((rt as u32) & 0x1F);
+        let insn = if offset < 0 {
+            if !imm_in_range(e, offset, -256, 255, mnemonic, "offset") {
+                return Err(());
+            }
+            let imm9 = (offset as u32) & 0x1FF;
+            unscaled_word | (imm9 << 12) | (((base as u32) & 0x1F) << 5) | ((rt as u32) & 0x1F)
+        } else {
+            if offset % scale != 0 {
+                e.set_error(format!("Invalid offset for instruction: {}", mnemonic));
+                return Err(());
+            }
+            let imm = offset / scale;
+            if !imm_in_range(e, imm, 0, 4095, mnemonic, "offset") {
+                return Err(());
+            }
+            scaled_word
+                | (((imm as u32) & 0xFFF) << 10)
+                | (((base as u32) & 0x1F) << 5)
+                | ((rt as u32) & 0x1F)
+        };
         e.emit_word(insn);
         return Ok(());
     }

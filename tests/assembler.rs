@@ -249,13 +249,19 @@ fn assemble_sign_extending_loads() {
     ldrsh x0, [x0, #4]
     ldrsh w0, [x0]
     ldrsw x0, [x0, #8]
+    ldrsb x0, [x29, #-8]
+    ldrsh x0, [x29, #-16]
+    ldrsw x0, [x29, #-8]
 ";
     let result = assemble_aarch64(source);
     assert!(result.ok, "assembly failed: {}", result.error);
-    assert_eq!(result.text.len(), 5 * 4);
+    assert_eq!(result.text.len(), 8 * 4);
     assert_eq!(word_at(&result.text, 0), 0x3980_0000);
     assert_eq!(word_at(&result.text, 4), 0x39C0_0000);
     assert_eq!(word_at(&result.text, 8), 0x7980_0800);
     assert_eq!(word_at(&result.text, 12), 0x79C0_0000);
     assert_eq!(word_at(&result.text, 16), 0xB980_0800);
+    assert_eq!(word_at(&result.text, 20), 0x389F_83A0);
+    assert_eq!(word_at(&result.text, 24), 0x789F_03A0);
+    assert_eq!(word_at(&result.text, 28), 0xB89F_83A0);
 }

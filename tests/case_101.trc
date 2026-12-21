@@ -1,0 +1,18 @@
+// case_101.trc: pointer to an int struct member uses the member width
+// expect_exit: 52
+// Writing through `int *` into a struct member must not clobber neighbors.
+
+struct S {
+    int x;
+    int y;
+};
+
+int main()
+{
+    struct S s;
+    s.x = 1;
+    s.y = 2;
+    int *p = &s.x;
+    *p = 5;
+    return s.x * 10 + s.y;
+}

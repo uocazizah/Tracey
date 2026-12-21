@@ -638,6 +638,74 @@ impl<'a> Ctx<'a> {
         self.emitf(format!("{mnemonic} {reg}, [x16]"));
     }
 
+    fn local_type(&self, name: &str) -> TypeKind {
+        find_local(&self.locals, name)
+            .and_then(|i| self.locals.get(i))
+            .map(|l| l.ty)
+            .unwrap_or(TypeKind::Int)
+    }
+
+    /// Loads a scalar local using its declared width and signedness.
+    fn emit_scalar_load(&mut self, xreg: &str, off: i32, ty: TypeKind) {
+        let wreg = xreg.replacen('x', "w", 1);
+        match ty {
+            TypeKind::Char => self.emit_local_load("ldrsb", xreg, off),
+            TypeKind::Short => self.emit_local_load("ldrsh", xreg, off),
+            TypeKind::UnsignedShort => self.emit_local_load("ldrh", &wreg, off),
+            TypeKind::Int => self.emit_local_load("ldrsw", xreg, off),
+            TypeKind::UnsignedInt | TypeKind::Float => self.emit_local_load("ldr", &wreg, off),
+            _ => self.emit_local_load("ldr", xreg, off),
+        }
+    }
+
+    /// Stores x0 into a scalar local using its declared width.
+    fn emit_scalar_store(&mut self, xreg: &str, off: i32, ty: TypeKind) {
+        let wreg = xreg.replacen('x', "w", 1);
+        match ty {
+            TypeKind::Char => self.emit_local_store("strb", &wreg, off),
+            TypeKind::Short | TypeKind::UnsignedShort => self.emit_local_store("strh", &wreg, off),
+            TypeKind::Int | TypeKind::UnsignedInt | TypeKind::Float => {
+                self.emit_local_store("str", &wreg, off)
+            }
+            _ => self.emit_local_store("str", xreg, off),
+        }
+    }
+
+    /// Loads the value at the address in x0 using the pointee width.
+    fn emit_mem_load(&mut self, ty: TypeKind) {
+        match ty {
+            TypeKind::Char => self.emit("ldrsb x0, [x0]"),
+            TypeKind::Bool => self.emit("ldrb w0, [x0]"),
+            TypeKind::Short => self.emit("ldrsh x0, [x0]"),
+            TypeKind::UnsignedShort => self.emit("ldrh w0, [x0]"),
+            TypeKind::Int => self.emit("ldrsw x0, [x0]"),
+            TypeKind::UnsignedInt | TypeKind::Float => self.emit("ldr w0, [x0]"),
+            _ => self.emit("ldr x0, [x0]"),
+        }
+    }
+
+    /// Loads through a pointer/array base type at the address in x0.
+    fn emit_index_load(&mut self, bt: TypeKind) {
+        match bt {
+            TypeKind::CharPtr => self.emit_mem_load(TypeKind::Char),
+            TypeKind::ShortPtr => self.emit_mem_load(TypeKind::Short),
+            TypeKind::UnsignedShortPtr => self.emit_mem_load(TypeKind::UnsignedShort),
+            TypeKind::IntPtr => self.emit_mem_load(TypeKind::Int),
+            TypeKind::FloatPtr => self.emit_mem_load(TypeKind::Float),
+            _ => self.emit("ldr x0, [x0]"),
+        }
+    }
+
+    /// Stores x0 through a pointer/array base type at the address in x1.
+    fn emit_index_store(&mut self, bt: TypeKind) {
+        match bt {
+            TypeKind::CharPtr => self.emit("strb w0, [x1]"),
+            TypeKind::ShortPtr | TypeKind::UnsignedShortPtr => self.emit("strh w0, [x1]"),
+            TypeKind::IntPtr | TypeKind::FloatPtr => self.emit("str w0, [x1]"),
+            _ => self.emit("str x0, [x1]"),
+        }
+    }
+
     fn emit_adjust_sp(&mut self, mnemonic: &str, mut amount: usize) {
         while amount > 0 {
             let chunk = if amount > 4095 { 4095 } else { amount };
@@ -924,7 +992,8 @@ impl<'a> Ctx<'a> {
                 if is_array {
                     self.emit_local_addr("x0", o);
                 } else {
-                    self.emit_local_load("ldr", "x0", o);
+                    let ty = self.local_type(name);
+                    self.emit_scalar_load("x0", o, ty);
                 }
             }
             ExprKind::Index { base, index } => {
@@ -943,11 +1012,7 @@ impl<'a> Ctx<'a> {
                 self.load_imm_reg("x2", stride as u64);
                 self.emit("mul x3, x1, x2");
                 self.emit("add x0, x0, x3");
-                if bt == TypeKind::CharPtr {
-                    self.emit("ldrsb x0, [x0]");
-                } else {
-                    self.emit("ldr x0, [x0]");
-                }
+                self.emit_index_load(bt);
             }
             ExprKind::Addr { operand } => match &operand.kind {
                 ExprKind::Ident { name } => {
@@ -962,11 +1027,7 @@ impl<'a> Ctx<'a> {
             ExprKind::Deref { operand } => {
                 let pt = infer_type(self.program, &self.locals, operand);
                 self.gen_expr(operand);
-                if pt == TypeKind::CharPtr {
-                    self.emit("ldrsb x0, [x0]");
-                } else {
-                    self.emit("ldr x0, [x0]");
-                }
+                self.emit_index_load(pt);
             }
             ExprKind::Unary { op, operand } => {
                 self.gen_expr(operand);
@@ -997,7 +1058,8 @@ impl<'a> Ctx<'a> {
                         let is_post = matches!(op, UnaryOp::PostInc | UnaryOp::PostDec);
                         if let ExprKind::Ident { name } = &operand.kind {
                             let o = local_offset(&self.locals, name);
-                            self.emit_local_load("ldr", "x1", o);
+                            let ty = self.local_type(name);
+                            self.emit_scalar_load("x1", o, ty);
                             // Reserve a scratch slot: [sp] is the bottom of the
                             // frame and would otherwise clobber a local.
                             self.emit("sub sp, sp, #16");
@@ -1008,7 +1070,7 @@ impl<'a> Ctx<'a> {
                             } else {
                                 self.emit("sub x0, x0, #1");
                             }
-                            self.emit_local_store("str", "x0", o);
+                            self.emit_scalar_store("x0", o, ty);
                             if is_post {
                                 self.emit("ldr x0, [sp]");
                             }
@@ -1493,10 +1555,9 @@ impl<'a> Ctx<'a> {
                         return;
                     }
                     self.gen_expr(right);
-                    if let Some(dst) = li.and_then(|idx| self.locals.get(idx)).map(|l| l.ty) {
-                        self.emit_conversion(rhs_ty, dst);
-                    }
-                    self.emit_local_store("str", "x0", o);
+                    let dst = self.local_type(name);
+                    self.emit_conversion(rhs_ty, dst);
+                    self.emit_scalar_store("x0", o, dst);
                     return;
                 }
                 ExprKind::Index { base, index } => {
@@ -1532,11 +1593,7 @@ impl<'a> Ctx<'a> {
                     self.emit_conversion(rhs, element_type(bt));
                     self.emit("ldr x1, [sp]");
                     self.emit("add sp, sp, #16");
-                    if bt == TypeKind::CharPtr {
-                        self.emit("strb w0, [x1]");
-                    } else {
-                        self.emit("str x0, [x1]");
-                    }
+                    self.emit_index_store(bt);
                     return;
                 }
                 ExprKind::Deref { operand } => {
@@ -1549,7 +1606,7 @@ impl<'a> Ctx<'a> {
                     self.emit_conversion(rhs, element_type(pt));
                     self.emit("ldr x1, [sp]");
                     self.emit("add sp, sp, #16");
-                    self.emit("str x0, [x1]");
+                    self.emit_index_store(pt);
                     return;
                 }
                 ExprKind::Member { base, field } => {
@@ -1609,7 +1666,7 @@ impl<'a> Ctx<'a> {
                 self.gen_expr(right);
                 self.emit("mov x1, x0");
                 self.emit("ldr x0, [sp, #16]");
-                self.emit_compound(op, right);
+                self.emit_compound(op, right, mt);
                 self.emit("ldr x2, [sp]");
                 self.emit("add sp, sp, #32");
                 if matches!(mt, TypeKind::Char | TypeKind::Bool) {
@@ -1625,15 +1682,50 @@ impl<'a> Ctx<'a> {
             }
             if let ExprKind::Ident { name } = &left.kind {
                 let o = local_offset(&self.locals, name);
-                self.emit_local_load("ldr", "x0", o);
+                let ty = self.local_type(name);
+                self.emit_scalar_load("x0", o, ty);
                 self.emit("sub sp, sp, #16");
                 self.emit("str x0, [sp]");
                 self.gen_expr(right);
                 self.emit("mov x1, x0");
                 self.emit("ldr x0, [sp]");
                 self.emit("add sp, sp, #16");
-                self.emit_compound(op, right);
-                self.emit_local_store("str", "x0", o);
+                self.emit_compound(op, right, ty);
+                self.emit_scalar_store("x0", o, ty);
+                return;
+            }
+            if let ExprKind::Index { base, .. } = &left.kind {
+                let bt = infer_type(self.program, &self.locals, base);
+                self.gen_addr(left);
+                self.emit("sub sp, sp, #16");
+                self.emit("str x0, [sp]");
+                self.emit_index_load(bt);
+                self.emit("sub sp, sp, #16");
+                self.emit("str x0, [sp]");
+                self.gen_expr(right);
+                self.emit("mov x1, x0");
+                self.emit("ldr x0, [sp]");
+                self.emit_compound(op, right, element_type(bt));
+                self.emit("ldr x1, [sp, #16]");
+                self.emit("add sp, sp, #32");
+                self.emit_index_store(bt);
+                return;
+            }
+            if let ExprKind::Deref { operand } = &left.kind {
+                let pt = infer_type(self.program, &self.locals, operand);
+                self.gen_addr(left);
+                self.emit("sub sp, sp, #16");
+                self.emit("str x0, [sp]");
+                self.emit_index_load(pt);
+                self.emit("sub sp, sp, #16");
+                self.emit("str x0, [sp]");
+                self.gen_expr(right);
+                self.emit("mov x1, x0");
+                self.emit("ldr x0, [sp]");
+                self.emit_compound(op, right, element_type(pt));
+                self.emit("ldr x1, [sp, #16]");
+                self.emit("add sp, sp, #32");
+                self.emit_index_store(pt);
                 return;
             }
             return;
@@ -1869,14 +1961,23 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    fn emit_compound(&mut self, op: BinaryOp, right: &Expr) {
+    fn emit_compound(&mut self, op: BinaryOp, right: &Expr, ty: TypeKind) {
+        let unsigned = is_unsigned_int_kind(ty);
         match op {
             BinaryOp::AddAssign => self.emit("add x0, x0, x1"),
             BinaryOp::SubAssign => self.emit("sub x0, x0, x1"),
             BinaryOp::MulAssign => self.emit("mul x0, x0, x1"),
-            BinaryOp::DivAssign => self.emit("sdiv x0, x0, x1"),
+            BinaryOp::DivAssign => self.emit(if unsigned {
+                "udiv x0, x0, x1"
+            } else {
+                "sdiv x0, x0, x1"
+            }),
             BinaryOp::ModAssign => {
-                self.emit("sdiv x9, x0, x1");
+                if unsigned {
+                    self.emit("udiv x9, x0, x1");
+                } else {
+                    self.emit("sdiv x9, x0, x1");
+                }
                 self.emit("msub x0, x9, x1, x0");
             }
             BinaryOp::ShlAssign | BinaryOp::ShrAssign => {
@@ -1886,13 +1987,17 @@ impl<'a> Ctx<'a> {
                 {
                     if is_left {
                         self.emitf(format!("lsl x0, x0, #{sa}"));
-                    } else {
+                    } else if unsigned {
                         self.emitf(format!("lsr x0, x0, #{sa}"));
+                    } else {
+                        self.emitf(format!("asr x0, x0, #{sa}"));
                     }
                 } else if is_left {
                     self.emit("lsl x0, x0, x1");
-                } else {
+                } else if unsigned {
                     self.emit("lsr x0, x0, x1");
+                } else {
+                    self.emit("asr x0, x0, x1");
                 }
             }
             BinaryOp::AndAssign => self.emit("and x0, x0, x1"),
@@ -1993,7 +2098,7 @@ impl<'a> Ctx<'a> {
                     } else {
                         self.gen_expr(init_expr);
                         self.emit_conversion(init_ty, *ty);
-                        self.emit_local_store("str", "x0", o);
+                        self.emit_scalar_store("x0", o, *ty);
                     }
                 }
             }

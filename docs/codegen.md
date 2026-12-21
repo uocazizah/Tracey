@@ -16,7 +16,7 @@ Generated code is AArch64 regardless of the host that runs `traceyc`.
 
 ## Strategy
 
-- Each function gets a stack frame. Locals use eight-byte slots for scalars and full storage for arrays and structs.
+- Each function gets a stack frame. Locals use eight-byte slots for scalars and full storage for arrays and structs. Scalar local loads and stores use the declared width: `char` uses `ldrsb`/`strb`, `short` uses `ldrsh`/`strh`, `unsigned short` uses `ldrh`/`strh`, `int` uses `ldrsw`/`str w`, `unsigned int` and `float` use `ldr w`/`str w`, and wider types and pointers use `ldr x`/`str x`.
 - Expressions leave results in `x0`; temporaries use scratch registers and stack slots where needed.
 - `if`, `while`, `do`/`while`, and `for` use labels and conditional branches.
 - `switch` lowers to a comparison chain. Case bodies fall through into the next case unless `break` exits the switch.
@@ -25,7 +25,7 @@ Generated code is AArch64 regardless of the host that runs `traceyc`.
 - Integer binary operations track signedness: unsigned operands use `udiv` for division and modulo and the unsigned condition codes (`lo`, `hi`, `ls`, `hs`) for relational comparisons; signed operands use `sdiv` and `lt`, `gt`, `le`, `ge`.
 - `return` branches to the function epilogue label.
 - Floating-point values use `s` and `d` registers with `fadd`, `fsub`, `fmul`, and `fdiv`.
-- Pointers and arrays use `ldr`/`str` with byte or element strides.
+- Pointers and arrays use `ldr`/`str` with byte or element strides; indexing and dereference load and store using the pointee width (`ldrsb`/`strb` for `char`, `ldrsh`/`strh` for `short`, `ldrh`/`strh` for `unsigned short`, `ldrsw`/`str w` for `int`, `ldr w`/`str w` for `float`, and `ldr x`/`str x` otherwise). Compound assignment on an array element or dereference computes the address once, loads the old value, applies the operation, and stores the result. Negative frame offsets use the unscaled `ldursb`/`ldursh`/`ldursw` encodings.
 - Struct locals reserve `StructDef::size` bytes, or `N * size` for an array. Member access computes the member address through the `gen_addr` helper and uses the declared width: signed members are sign-extended on load (`ldrsb x0` for `char`, `ldrsh x0` for `short`, `ldrsw x0` for `int`), `char` indexing and dereference also load with `ldrsb x0`, unsigned members and scalar `bool` load with `ldrb w0`/`ldrh w0`/`ldr w0`, and stores use `strb`/`strh` or `str` with `w`/`x` registers. Array member addresses use the eight-byte scalar stride or nested struct size. `bool` array members are rejected by the parser.
 - Frame displacements and member offsets are encoded without silent truncation. Offsets outside the signed 9-bit load/store field go through a scratch address. Offsets above the 12-bit add/sub immediate use `movz`/`movk` and a register add. Frames larger than 4095 bytes use several immediate stack adjustments.
 - Positional brace initializers evaluate each item and store it at the matching member offset.
