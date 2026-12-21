@@ -1,0 +1,20 @@
+// case_96.trc: equality compares numeric values across integer types
+// expect_exit: 3
+// Equality accepts any two numeric types, matching relational operators.
+
+int main()
+{
+    char c = 'A';
+    unsigned int u = 0xFFFFFFFF;
+    int hits = 0;
+    if (c == 65) {
+        hits++;
+    }
+    if (c != 0) {
+        hits++;
+    }
+    if (u / 2 == 0x7FFFFFFF) {
+        hits++;
+    }
+    return hits;
+}

@@ -775,7 +775,7 @@ impl<'d> Analyzer<'d> {
                 }
             }
             BinaryOp::Eq | BinaryOp::Ne => {
-                if lt != rt {
+                if lt != rt && !(is_numeric(lt) && is_numeric(rt)) {
                     self.error("Comparison requires same types", loc);
                 }
                 TypeKind::Bool
