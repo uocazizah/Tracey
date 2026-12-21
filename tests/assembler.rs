@@ -239,3 +239,23 @@ fn write_elf_object_reports_unwritable_path() {
     let err = write_elf_object(missing_dir, &result).unwrap_err();
     assert!(err.to_string().contains("Error: cannot open output object"));
 }
+
+#[test]
+fn assemble_sign_extending_loads() {
+    let source = "\
+    .text
+    ldrsb x0, [x0]
+    ldrsb w0, [x0]
+    ldrsh x0, [x0, #4]
+    ldrsh w0, [x0]
+    ldrsw x0, [x0, #8]
+";
+    let result = assemble_aarch64(source);
+    assert!(result.ok, "assembly failed: {}", result.error);
+    assert_eq!(result.text.len(), 5 * 4);
+    assert_eq!(word_at(&result.text, 0), 0x3980_0000);
+    assert_eq!(word_at(&result.text, 4), 0x39C0_0000);
+    assert_eq!(word_at(&result.text, 8), 0x7980_0800);
+    assert_eq!(word_at(&result.text, 12), 0x79C0_0000);
+    assert_eq!(word_at(&result.text, 16), 0xB980_0800);
+}

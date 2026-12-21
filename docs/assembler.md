@@ -18,7 +18,7 @@ Both positional and `-o` forms are accepted. Output paths that are empty or cont
 - Arithmetic and logical: `mov`, `movk`, `mvn`, `add`, `sub`, `mul`, `msub`, `udiv`, `sdiv`, `neg`, `cmp`, `cset`, `and`, `orr`, `eor`, `lsl`, `lsr`, `asr`.
 - Floating point: `fmov`, `fneg`, `fcmp`, `fadd`, `fsub`, `fmul`, `fdiv`.
 - Control flow: `ret`, `b`, `bl`, `beq`, `b.<cond>`, `cbz`, `cbnz`, `br`, `blr`.
-- Memory: `stp`, `ldp`, `ldr`, `str`, `ldrb`, `strb`, `ldrh`, `strh`, `adr`.
+- Memory: `stp`, `ldp`, `ldr`, `str`, `ldrb`, `strb`, `ldrh`, `strh`, `ldrsb`, `ldrsh`, `ldrsw`, `adr`.
 - System: `svc`.
 
 ## Directives and labels

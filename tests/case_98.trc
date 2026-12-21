@@ -1,0 +1,33 @@
+// case_98.trc: signed narrow loads sign-extend struct members and char data
+// expect_exit: 4
+// A negative int/short/char stored in a struct must read back negative.
+
+struct S {
+    int i;
+    short s;
+    char c;
+};
+
+int main()
+{
+    struct S v;
+    char bytes[2];
+    int hits = 0;
+    v.i = -1;
+    v.s = -2;
+    v.c = -3;
+    if (v.i < 0) {
+        hits++;
+    }
+    if (v.s < 0) {
+        hits++;
+    }
+    if (v.c < 0) {
+        hits++;
+    }
+    bytes[0] = -1;
+    if (bytes[0] < 0) {
+        hits++;
+    }
+    return hits;
+}

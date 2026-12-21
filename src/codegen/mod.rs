@@ -944,7 +944,7 @@ impl<'a> Ctx<'a> {
                 self.emit("mul x3, x1, x2");
                 self.emit("add x0, x0, x3");
                 if bt == TypeKind::CharPtr {
-                    self.emit("ldrb w0, [x0]");
+                    self.emit("ldrsb x0, [x0]");
                 } else {
                     self.emit("ldr x0, [x0]");
                 }
@@ -963,7 +963,7 @@ impl<'a> Ctx<'a> {
                 let pt = infer_type(self.program, &self.locals, operand);
                 self.gen_expr(operand);
                 if pt == TypeKind::CharPtr {
-                    self.emit("ldrb w0, [x0]");
+                    self.emit("ldrsb x0, [x0]");
                 } else {
                     self.emit("ldr x0, [x0]");
                 }
@@ -1087,11 +1087,17 @@ impl<'a> Ctx<'a> {
                     return;
                 }
                 self.gen_addr(e);
-                if matches!(mt, TypeKind::Char | TypeKind::Bool) {
+                if mt == TypeKind::Char {
+                    self.emit("ldrsb x0, [x0]");
+                } else if mt == TypeKind::Bool {
                     self.emit("ldrb w0, [x0]");
-                } else if matches!(mt, TypeKind::Short | TypeKind::UnsignedShort) {
+                } else if mt == TypeKind::Short {
+                    self.emit("ldrsh x0, [x0]");
+                } else if mt == TypeKind::UnsignedShort {
                     self.emit("ldrh w0, [x0]");
-                } else if matches!(mt, TypeKind::Int | TypeKind::UnsignedInt | TypeKind::Float) {
+                } else if mt == TypeKind::Int {
+                    self.emit("ldrsw x0, [x0]");
+                } else if matches!(mt, TypeKind::UnsignedInt | TypeKind::Float) {
                     self.emit("ldr w0, [x0]");
                 } else {
                     self.emit("ldr x0, [x0]");

@@ -1771,6 +1771,49 @@ fn encode_line(e: &mut Emit<'_>, mnemonic: &str, operands: &[u8]) -> Result<(), 
         return Ok(());
     }
 
+    if matches!(mnemonic, "ldrsb" | "ldrsh" | "ldrsw") {
+        let lb = find_char(operands, b'[');
+        let rb = find_char(operands, b']');
+        if lb.is_none() || rb.is_none() {
+            return e.fail_operands(mnemonic);
+        }
+        let rtstr = trim(sub(operands, 0, lb));
+        let inside = trim(bracket_inside(operands, lb, rb));
+        let rt = regnum(rtstr);
+        let wide = rtstr.first() == Some(&b'x');
+        let (base, offset) = match find_char(inside, b',') {
+            Some(comma) => {
+                let parsed = parse_filtered_int(sub(inside, comma + 1, None)).unwrap_or(0);
+                (regnum(sub(inside, 0, Some(comma))), parsed)
+            }
+            None => (regnum(inside), 0),
+        };
+        let (base_word, scale) = match mnemonic {
+            "ldrsb" => (if wide { 0x3980_0000u32 } else { 0x39C0_0000u32 }, 1),
+            "ldrsh" => (if wide { 0x7980_0000u32 } else { 0x79C0_0000u32 }, 2),
+            _ => {
+                if !wide {
+                    return e.fail_operands(mnemonic);
+                }
+                (0xB980_0000u32, 4)
+            }
+        };
+        if offset < 0 || offset % scale != 0 {
+            e.set_error(format!("Invalid offset for instruction: {}", mnemonic));
+            return Err(());
+        }
+        let imm = offset / scale;
+        if !imm_in_range(e, imm, 0, 4095, mnemonic, "offset") {
+            return Err(());
+        }
+        let insn = base_word
+            | (((imm as u32) & 0xFFF) << 10)
+            | (((base as u32) & 0x1F) << 5)
+            | ((rt as u32) & 0x1F);
+        e.emit_word(insn);
+        return Ok(());
+    }
+
     if matches!(mnemonic, "b" | "beq" | "bl") {
         let target = trim(operands);
         let (word, reloc_type) = if mnemonic == "bl" {
