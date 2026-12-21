@@ -1,0 +1,19 @@
+// case_99.trc: function-pointer typedef used as a parameter type
+// expect_exit: 42
+
+typedef int (*BinOp)(int, int);
+
+int add(int a, int b)
+{
+    return a + b;
+}
+
+int apply(BinOp f, int x, int y)
+{
+    return f(x, y);
+}
+
+int main()
+{
+    return apply(add, 20, 22);
+}

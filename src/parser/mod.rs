@@ -1043,6 +1043,7 @@ impl<'a, 's> Parser<'a, 's> {
                 let psid = ptp.struct_id;
                 let mut psig = ptp.fn_sig;
                 let mut pname_tok: Option<Token> = None;
+                let mut name_consumed = false;
 
                 if self.check(TokenType::LParen) {
                     let pk = self.lexer.peek_token().clone();
@@ -1056,6 +1057,7 @@ impl<'a, 's> Parser<'a, 's> {
                         }
                         pname_tok = Some(self.current.clone());
                         self.advance();
+                        name_consumed = true;
                         if !self.expect(TokenType::RParen, "expected ')'") {
                             break 'params;
                         }
@@ -1106,8 +1108,9 @@ impl<'a, 's> Parser<'a, 's> {
                         break 'params;
                     }
                     pname_tok = Some(self.current.clone());
+                } else if !name_consumed && self.check(TokenType::Identifier) {
+                    pname_tok = Some(self.current.clone());
                 }
-                let had_fn_sig = psig.is_some();
                 let name = match &pname_tok {
                     Some(tok) => token_text(tok),
                     None => String::new(),
@@ -1118,7 +1121,7 @@ impl<'a, 's> Parser<'a, 's> {
                     fn_sig: psig,
                     name,
                 });
-                if !had_fn_sig {
+                if !name_consumed && pname_tok.is_some() {
                     self.advance();
                 }
                 if !self.match_tok(TokenType::Comma) {
