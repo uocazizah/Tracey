@@ -1181,23 +1181,30 @@ fn encode_line(e: &mut Emit<'_>, mnemonic: &str, operands: &[u8]) -> Result<(), 
         return Ok(());
     }
 
-    if mnemonic == "scvtf" {
+    if matches!(mnemonic, "scvtf" | "ucvtf") {
         let ops = split_operands(operands);
         if ops.len() < 2 {
             return e.fail_operands(mnemonic);
         }
         let op0 = ops.first().copied().unwrap_or(&[]);
         let op1 = ops.get(1).copied().unwrap_or(&[]);
-        let is_double = op0.first() == Some(&b'd');
         let Some(rd) = fregnum(op0) else {
             return e.fail_operands(mnemonic);
         };
+        if !matches!(op1.first(), Some(&b'w') | Some(&b'x')) {
+            return e.fail_operands(mnemonic);
+        }
         let rn = regnum(op1);
-        let base = if is_double {
-            0x9E62_0000u32
-        } else {
-            0x1E22_0000u32
-        };
+        if rn < 0 {
+            return e.fail_operands(mnemonic);
+        }
+        let is_double = op0.first() == Some(&b'd');
+        let is_unsigned = mnemonic == "ucvtf";
+        let is_64 = op1.first() == Some(&b'x');
+        let base = 0x1E22_0000u32
+            | if is_unsigned { 0x0001_0000 } else { 0 }
+            | if is_double { 0x0040_0000 } else { 0 }
+            | if is_64 { 0x8000_0000 } else { 0 };
         let insn = base | (((rn as u32) & 0x1F) << 5) | ((rd as u32) & 0x1F);
         e.emit_word(insn);
         return Ok(());

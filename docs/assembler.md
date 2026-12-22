@@ -16,7 +16,7 @@ Both positional and `-o` forms are accepted. Output paths that are empty or cont
 ## Supported instructions
 
 - Arithmetic and logical: `mov`, `movk`, `mvn`, `add`, `sub`, `mul`, `msub`, `udiv`, `sdiv`, `neg`, `cmp`, `cset`, `and`, `orr`, `eor`, `lsl`, `lsr`, `asr`.
-- Floating point: `fmov`, `fneg`, `fcmp`, `fadd`, `fsub`, `fmul`, `fdiv`.
+- Floating point: `fmov`, `fneg`, `fcmp`, `fadd`, `fsub`, `fmul`, `fdiv`, `scvtf`/`ucvtf` (`s`/`d` from `w`/`x`), `fcvt` (`s`/`d` width conversions), `fcvtzs`/`fcvtzu` (`w`/`x` from `s`/`d`).
 - Control flow: `ret`, `b`, `bl`, `beq`, `b.<cond>`, `cbz`, `cbnz`, `br`, `blr`.
 - Memory: `stp`, `ldp`, `ldr`, `str`, `ldrb`, `strb`, `ldrh`, `strh`, `ldrsb`, `ldrsh`, `ldrsw`, `adr`.
 - System: `svc`.

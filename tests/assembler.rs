@@ -265,3 +265,32 @@ fn assemble_sign_extending_loads() {
     assert_eq!(word_at(&result.text, 24), 0x789F_03A0);
     assert_eq!(word_at(&result.text, 28), 0xB89F_83A0);
 }
+
+#[test]
+fn assemble_scvtf_and_ucvtf_forms() {
+    let source = "\
+    .text
+    scvtf s0, w1
+    scvtf s0, x1
+    scvtf d0, w1
+    scvtf d0, x1
+    ucvtf s0, w1
+    ucvtf s0, x1
+    ucvtf d0, w1
+    ucvtf d0, x1
+";
+    let result = assemble_aarch64(source);
+    assert!(result.ok, "assembly failed: {}", result.error);
+    assert_eq!(result.text.len(), 8 * 4);
+    assert_eq!(word_at(&result.text, 0), 0x1E22_0020);
+    assert_eq!(word_at(&result.text, 4), 0x9E22_0020);
+    assert_eq!(word_at(&result.text, 8), 0x1E62_0020);
+    assert_eq!(word_at(&result.text, 12), 0x9E62_0020);
+    assert_eq!(word_at(&result.text, 16), 0x1E23_0020);
+    assert_eq!(word_at(&result.text, 20), 0x9E23_0020);
+    assert_eq!(word_at(&result.text, 24), 0x1E63_0020);
+    assert_eq!(word_at(&result.text, 28), 0x9E63_0020);
+
+    let bad = assemble_aarch64("scvtf x0, w1\n");
+    assert!(!bad.ok);
+}
