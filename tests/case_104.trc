@@ -1,0 +1,13 @@
+// case_104.trc: explicit integer casts normalize to destination width
+// expect_exit: 0
+int main() {
+    long big = 5000000000;
+    if ((char)300 != 44) return 1;
+    if ((short)70000 != 4464) return 2;
+    if ((int)big != 705032704) return 3;
+    if ((unsigned int)-1 != 0xFFFFFFFF) return 4;
+    if ((unsigned short)-1 != 65535) return 5;
+    int a = (char)300;
+    if (a != 44) return 6;
+    return 0;
+}

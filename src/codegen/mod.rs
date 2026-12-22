@@ -95,6 +95,34 @@ fn is_float_type(t: TypeKind) -> bool {
     matches!(t, TypeKind::Float | TypeKind::Double)
 }
 
+fn is_integer_value(t: TypeKind) -> bool {
+    matches!(
+        t,
+        TypeKind::Bool
+            | TypeKind::Char
+            | TypeKind::Short
+            | TypeKind::UnsignedShort
+            | TypeKind::Int
+            | TypeKind::UnsignedInt
+            | TypeKind::Long
+            | TypeKind::UnsignedLong
+            | TypeKind::LongLong
+            | TypeKind::UnsignedLongLong
+            | TypeKind::SizeT
+    )
+}
+
+fn is_unsigned_integer_value(t: TypeKind) -> bool {
+    matches!(
+        t,
+        TypeKind::UnsignedShort
+            | TypeKind::UnsignedInt
+            | TypeKind::UnsignedLong
+            | TypeKind::UnsignedLongLong
+            | TypeKind::SizeT
+    )
+}
+
 fn is_unsigned_int_kind(t: TypeKind) -> bool {
     matches!(
         t,
@@ -1226,6 +1254,65 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    /// Normalizes the integer in `x0` to `to`'s width and signedness.
+    fn emit_integer_cast(&mut self, to: TypeKind) {
+        match to {
+            TypeKind::Char => {
+                self.emit("lsl x0, x0, #56");
+                self.emit("asr x0, x0, #56");
+            }
+            TypeKind::Short => {
+                self.emit("lsl x0, x0, #48");
+                self.emit("asr x0, x0, #48");
+            }
+            TypeKind::UnsignedShort => {
+                self.emit("lsl x0, x0, #48");
+                self.emit("lsr x0, x0, #48");
+            }
+            TypeKind::Int => {
+                self.emit("lsl x0, x0, #32");
+                self.emit("asr x0, x0, #32");
+            }
+            TypeKind::UnsignedInt => {
+                self.emit("lsl x0, x0, #32");
+                self.emit("lsr x0, x0, #32");
+            }
+            TypeKind::Bool => {
+                self.emit("cmp x0, #0");
+                self.emit("cset x0, ne");
+            }
+            _ => {}
+        }
+    }
+
+    /// Converts the integer in `gpr` into `freg`, honoring source width and
+    /// signedness.
+    fn emit_int_to_fp(&mut self, freg: &str, gpr: &str, from: TypeKind, _to_double: bool) {
+        let is_64 = matches!(
+            from,
+            TypeKind::Long
+                | TypeKind::UnsignedLong
+                | TypeKind::LongLong
+                | TypeKind::UnsignedLongLong
+                | TypeKind::SizeT
+        );
+        let src = if is_64 {
+            gpr.to_string()
+        } else {
+            gpr.replacen('x', "w", 1)
+        };
+        let unsigned = matches!(
+            from,
+            TypeKind::UnsignedInt
+                | TypeKind::UnsignedShort
+                | TypeKind::UnsignedLong
+                | TypeKind::UnsignedLongLong
+                | TypeKind::SizeT
+        );
+        let mnemonic = if unsigned { "ucvtf" } else { "scvtf" };
+        self.emitf(format!("{mnemonic} {freg}, {src}"));
+    }
+
     /// Moves a raw operand from `gpr` into `freg` for an FP operation.
     ///
     /// Integer operands are converted; float operands are reinterpreted so a
@@ -1233,11 +1320,7 @@ impl<'a> Ctx<'a> {
     fn emit_fp_operand(&mut self, freg: &str, gpr: &str, ty: TypeKind, use_double: bool) {
         let wreg = gpr.replacen('x', "w", 1);
         if !is_float_type(ty) {
-            if use_double {
-                self.emitf(format!("scvtf {freg}, {gpr}"));
-            } else {
-                self.emitf(format!("scvtf {freg}, {wreg}"));
-            }
+            self.emit_int_to_fp(freg, gpr, ty, use_double);
             return;
         }
         if use_double {
@@ -1263,33 +1346,52 @@ impl<'a> Ctx<'a> {
         }
         let from_float = is_float_type(from);
         let to_float = is_float_type(to);
-        let to_i64 = to == TypeKind::Long || to == TypeKind::LongLong;
+        let from_int = is_integer_value(from);
+        let to_int = is_integer_value(to);
+        let to_i64 = matches!(
+            to,
+            TypeKind::Long
+                | TypeKind::UnsignedLong
+                | TypeKind::LongLong
+                | TypeKind::UnsignedLongLong
+                | TypeKind::SizeT
+        );
         match (from_float, to_float) {
-            (false, false) => {}
+            (false, false) => {
+                if from_int && to_int {
+                    self.emit_integer_cast(to);
+                }
+            }
             (false, true) => {
                 if to == TypeKind::Double {
-                    self.emit("scvtf d0, x0");
+                    self.emit_int_to_fp("d0", "x0", from, true);
                     self.emit("fmov x0, d0");
                 } else {
-                    self.emit("scvtf s0, w0");
+                    self.emit_int_to_fp("s0", "x0", from, false);
                     self.emit("fmov w0, s0");
                 }
             }
             (true, false) => {
                 if from == TypeKind::Float {
                     self.emit("fmov s0, w0");
+                    let unsigned = is_unsigned_integer_value(to);
+                    let mnemonic = if unsigned { "fcvtzu" } else { "fcvtzs" };
                     if to_i64 {
-                        self.emit("fcvtzs x0, s0");
+                        self.emitf(format!("{mnemonic} x0, s0"));
                     } else {
-                        self.emit("fcvtzs w0, s0");
+                        self.emitf(format!("{mnemonic} w0, s0"));
                     }
-                } else if to_i64 {
-                    self.emit("fmov d0, x0");
-                    self.emit("fcvtzs x0, d0");
                 } else {
                     self.emit("fmov d0, x0");
-                    self.emit("fcvtzs w0, d0");
+                    let unsigned = is_unsigned_integer_value(to);
+                    let mnemonic = if unsigned { "fcvtzu" } else { "fcvtzs" };
+                    if to_i64 {
+                        self.emitf(format!("{mnemonic} x0, d0"));
+                    } else {
+                        self.emitf(format!("{mnemonic} w0, d0"));
+                    }
                 }
+                self.emit_integer_cast(to);
             }
             (true, true) => {
                 if from == TypeKind::Float {

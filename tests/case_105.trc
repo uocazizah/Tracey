@@ -1,0 +1,17 @@
+// case_105.trc: casts convert full width and honor unsigned destinations
+// expect_exit: 0
+int main() {
+    long l = 4294967297;
+    float f = (float)l;
+    if (f <= 4000000000.0) return 1;
+    double d = (double)l;
+    if (d != 4294967297.0) return 2;
+    unsigned long u = (unsigned long)5000000000.0;
+    if (u != 5000000000) return 3;
+    unsigned int ui = (unsigned int)3000000000.0;
+    if (ui != 3000000000) return 4;
+    unsigned long big = (unsigned long)-1;
+    double bd = (double)big;
+    if (!(bd > 1.0e19)) return 5;
+    return 0;
+}
