@@ -1789,8 +1789,13 @@ impl<'a> Ctx<'a> {
             || matches!(rtt, TypeKind::Float | TypeKind::Double);
         let use_double = ltt == TypeKind::Double || rtt == TypeKind::Double;
         if floating {
-            self.emit_fp_operand("d0", "x0", ltt, use_double);
-            self.emit_fp_operand("d1", "x1", rtt, use_double);
+            let (freg0, freg1) = if use_double {
+                ("d0", "d1")
+            } else {
+                ("s0", "s1")
+            };
+            self.emit_fp_operand(freg0, "x0", ltt, use_double);
+            self.emit_fp_operand(freg1, "x1", rtt, use_double);
             match op {
                 BinaryOp::Add => self.emit(if use_double {
                     "fadd d0, d0, d1"

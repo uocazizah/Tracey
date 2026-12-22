@@ -1,0 +1,15 @@
+// case_103.trc: single-precision binary operations and mixed float/int operands
+// expect_exit: 0
+int main() {
+    float f = (float)1.5;
+    float g = (float)2.0;
+    float q = (float)3.0 / g;
+    if (f + g != 3.5) return 1;
+    if (g - f != 0.5) return 2;
+    if (f * g != 3.0) return 3;
+    if (q != 1.5) return 4;
+    if (f + 1 != 2.5) return 5;
+    if (!(f < g)) return 6;
+    if (f != 1.5) return 7;
+    return 0;
+}
