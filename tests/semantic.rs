@@ -256,6 +256,68 @@ fn semantic_narrowing_conversion_requires_cast() {
 }
 
 #[test]
+fn semantic_narrowing_integer_assignment_rejected() {
+    let src = "int main() { long l = 1; int i = l; i = l; return 0; }";
+    let (ok, diag) = analyze_with(src, |_| {});
+    assert!(!ok);
+    assert!(diag.diagnostics().iter().any(|d| {
+        d.message
+            .contains("Narrowing conversion requires an explicit cast")
+    }),);
+}
+
+#[test]
+fn semantic_narrowing_call_argument_rejected() {
+    let src = "void take(int x) {} int main() { long l = 1; take(l); take(3.5); return 0; }";
+    let (ok, diag) = analyze_with(src, |_| {});
+    assert!(!ok);
+    let count = diag
+        .diagnostics()
+        .iter()
+        .filter(|d| d.message.contains("explicit cast"))
+        .count();
+    assert!(
+        count >= 2,
+        "expected at least two narrowing diagnostics, got {count}"
+    );
+}
+
+#[test]
+fn semantic_widening_call_argument_accepted() {
+    assert!(semantic_ok(
+        "int take(double d) { return 0; } int main() { return take(3); }"
+    ));
+}
+
+#[test]
+fn semantic_narrowing_return_rejected() {
+    for src in [
+        "int f(long l) { return l; } int main() { return 0; }",
+        "int g() { double d = 3.5; return d; } int main() { return 0; }",
+    ] {
+        let (ok, diag) = analyze_with(src, |_| {});
+        assert!(!ok);
+        assert!(
+            diag.diagnostics()
+                .iter()
+                .any(|d| d.message.contains("explicit cast")),
+        );
+    }
+}
+
+#[test]
+fn semantic_fnptr_narrowing_call_rejected() {
+    let src = "typedef int (*Fn)(int); int id(int x) { return x; } int call(Fn f) { return f(1.5); } int main() { return 0; }";
+    let (ok, diag) = analyze_with(src, |_| {});
+    assert!(!ok);
+    assert!(
+        diag.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("explicit cast")),
+    );
+}
+
+#[test]
 fn semantic_explicit_cast_allows_narrowing() {
     assert!(semantic_ok(
         "int main() { double d = 3.5; int i = (int)d; return i; }"

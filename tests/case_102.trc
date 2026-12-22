@@ -1,0 +1,5 @@
+// case_102.trc: narrowing integer conversions require an explicit cast
+// expect_exit: 1
+// expect_stderr: error Narrowing conversion requires an explicit cast
+int f(long l) { return l; }
+int main() { long l = 5000000000; int i = 0; i = l; return f(l); }

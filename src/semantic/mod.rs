@@ -145,7 +145,7 @@ pub fn types_assignable(dst: TypeKind, src: TypeKind) -> bool {
         return true;
     }
     if is_integer(dst) && is_integer(src) {
-        return true;
+        return !is_narrowing_conversion(dst, src);
     }
     if is_widening_float_conversion(dst, src) {
         return true;
@@ -524,6 +524,18 @@ impl<'d> Analyzer<'d> {
             } else {
                 self.error("Type mismatch in assignment", loc);
             }
+        }
+    }
+
+    fn check_conversion(&mut self, dst: TypeKind, src: TypeKind, loc: Span, mismatch: &str) {
+        if types_assignable(dst, src) {
+            return;
+        }
+        if is_narrowing_conversion(dst, src) {
+            self.error("Narrowing conversion requires an explicit cast", loc);
+            self.diag.tip("insert an explicit cast such as (int)value");
+        } else {
+            self.error(mismatch, loc);
         }
     }
 
@@ -948,9 +960,13 @@ impl<'d> Analyzer<'d> {
                         let at = self.check_expr(program, arg);
                         if let Some(sig) = &sig
                             && let Some(pt) = sig.param_types.get(i)
-                            && !types_assignable(*pt, at)
                         {
-                            self.error("Type mismatch in function pointer call", loc);
+                            self.check_conversion(
+                                *pt,
+                                at,
+                                arg.loc,
+                                "Type mismatch in function pointer call",
+                            );
                         }
                     }
                     return sig.as_ref().map(|s| s.return_type).unwrap_or(TypeKind::Int);
@@ -974,8 +990,17 @@ impl<'d> Analyzer<'d> {
                     let msg = format!("Wrong number of arguments to '{name}'");
                     self.error(&msg, loc);
                 }
-                for arg in args {
-                    let _ = self.check_expr(program, arg);
+                let param_types: Vec<TypeKind> = program
+                    .functions
+                    .iter()
+                    .find(|f| f.name == name)
+                    .map(|f| f.params.iter().map(|p| p.ty).collect())
+                    .unwrap_or_default();
+                for (i, arg) in args.iter().enumerate() {
+                    let at = self.check_expr(program, arg);
+                    if let Some(pt) = param_types.get(i).copied() {
+                        self.check_conversion(pt, at, arg.loc, "Type mismatch in call argument");
+                    }
                 }
                 sym.ty
             }
@@ -1169,9 +1194,7 @@ impl<'d> Analyzer<'d> {
             StmtKind::Return { value } => {
                 if let Some(value) = value {
                     let t = self.check_expr(program, value);
-                    if !types_assignable(expected_return, t) {
-                        self.error("Return type mismatch", stmt.loc);
-                    }
+                    self.check_conversion(expected_return, t, stmt.loc, "Return type mismatch");
                 } else if expected_return != TypeKind::Void {
                     self.error("Expected return value", stmt.loc);
                 }
