@@ -42,6 +42,73 @@ pub enum TypeKind {
     PtrPtr,
 }
 
+/// True for the unsigned integer kinds.
+pub fn is_unsigned_int_kind(t: TypeKind) -> bool {
+    matches!(
+        t,
+        TypeKind::UnsignedInt
+            | TypeKind::UnsignedShort
+            | TypeKind::UnsignedLong
+            | TypeKind::UnsignedLongLong
+            | TypeKind::SizeT
+    )
+}
+
+/// Integer promotion: narrow types promote to `int`, wider types are unchanged.
+pub fn promote_int(t: TypeKind) -> TypeKind {
+    match t {
+        TypeKind::Char | TypeKind::Short | TypeKind::UnsignedShort | TypeKind::Bool => {
+            TypeKind::Int
+        }
+        other => other,
+    }
+}
+
+fn int_rank(t: TypeKind) -> u8 {
+    match t {
+        TypeKind::Int | TypeKind::UnsignedInt => 1,
+        TypeKind::Long | TypeKind::UnsignedLong => 2,
+        TypeKind::LongLong | TypeKind::UnsignedLongLong | TypeKind::SizeT => 3,
+        _ => 0,
+    }
+}
+
+fn int_width(t: TypeKind) -> u8 {
+    match t {
+        TypeKind::Int | TypeKind::UnsignedInt => 4,
+        _ => 8,
+    }
+}
+
+/// Usual arithmetic conversion for two integer operand types.
+pub fn common_integer_type(lt: TypeKind, rt: TypeKind) -> TypeKind {
+    let lt = promote_int(lt);
+    let rt = promote_int(rt);
+    if lt == rt {
+        return lt;
+    }
+    let lu = is_unsigned_int_kind(lt);
+    let ru = is_unsigned_int_kind(rt);
+    if lu == ru {
+        if int_rank(lt) >= int_rank(rt) {
+            return lt;
+        }
+        return rt;
+    }
+    let (signed, unsigned) = if lu { (rt, lt) } else { (lt, rt) };
+    if int_rank(unsigned) >= int_rank(signed) {
+        return unsigned;
+    }
+    if int_width(signed) > int_width(unsigned) {
+        return signed;
+    }
+    match signed {
+        TypeKind::Long => TypeKind::UnsignedLong,
+        TypeKind::LongLong => TypeKind::UnsignedLongLong,
+        _ => TypeKind::UnsignedInt,
+    }
+}
+
 /// Returns the pointer type whose pointee is `base`, when one exists.
 pub fn pointer_to(base: TypeKind) -> Option<TypeKind> {
     match base {

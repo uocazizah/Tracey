@@ -2,7 +2,7 @@
 
 use crate::ast::{
     BinaryOp, Expr, ExprKind, FuncSig, FunctionDecl, Program, Stmt, StmtKind, StructMember,
-    TypeKind, UnaryOp, pointer_to,
+    TypeKind, UnaryOp, common_integer_type, pointer_to, promote_int,
 };
 use crate::diagnostics::{DiagnosticEngine, Severity, Span};
 
@@ -727,23 +727,14 @@ impl<'d> Analyzer<'d> {
                     return TypeKind::Float;
                 }
                 if is_integer(lt) && is_integer(rt) {
-                    if lt == TypeKind::LongLong || rt == TypeKind::LongLong {
-                        return TypeKind::LongLong;
-                    }
-                    if lt == TypeKind::Long || rt == TypeKind::Long {
-                        return TypeKind::Long;
-                    }
-                    if lt == TypeKind::SizeT || rt == TypeKind::SizeT {
-                        return TypeKind::SizeT;
-                    }
-                    return TypeKind::Int;
+                    return common_integer_type(lt, rt);
                 }
                 self.error("Arithmetic requires numeric operands", loc);
                 TypeKind::Int
             }
             BinaryOp::Mod => {
                 if is_integer(lt) && is_integer(rt) {
-                    TypeKind::Int
+                    common_integer_type(lt, rt)
                 } else {
                     self.error("Modulo requires integer operands", loc);
                     TypeKind::Int
@@ -771,20 +762,14 @@ impl<'d> Analyzer<'d> {
             }
             BinaryOp::BitAnd | BinaryOp::BitOr | BinaryOp::BitXor => {
                 if is_integer(lt) && is_integer(rt) {
-                    if lt == TypeKind::LongLong || rt == TypeKind::LongLong {
-                        return TypeKind::LongLong;
-                    }
-                    if lt == TypeKind::Long || rt == TypeKind::Long {
-                        return TypeKind::Long;
-                    }
-                    return TypeKind::Int;
+                    return common_integer_type(lt, rt);
                 }
                 self.error("Bitwise requires integer operands", loc);
                 TypeKind::Int
             }
             BinaryOp::ShiftLeft | BinaryOp::ShiftRight => {
                 if is_integer(lt) && is_integer(rt) {
-                    return lt;
+                    return promote_int(lt);
                 }
                 self.error("Shift requires integer operands", loc);
                 TypeKind::Int

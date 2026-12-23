@@ -1,0 +1,20 @@
+// case_107.trc: unsigned 32-bit wrapping and rank-aware mixed comparisons
+// expect_exit: 0
+int main() {
+    unsigned int u = 0xFFFFFFFF;
+    if (u + 1 != 0) return 1;
+    if (u + 1 == 0) { } else return 2;
+    long a = -1;
+    unsigned short b = 1;
+    if (!(a < b)) return 3;
+    unsigned int c = 1;
+    if (!(a < c)) return 4;
+    unsigned long ul = (unsigned long)-1;
+    if (ul <= 0) return 5;
+    int sd = -1;
+    unsigned int d = 0x80000000;
+    if (!(sd > d)) return 6;
+    unsigned int m = (u + 1) * 2;
+    if (m != 0) return 7;
+    return 0;
+}

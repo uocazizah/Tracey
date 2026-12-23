@@ -19,10 +19,10 @@ The parser resolves `typedef` aliases before analysis. Array aliases keep their 
 
 - Redeclaration in the same scope and use of undefined identifiers.
 - Function calls: existence and arity. Calls through function pointers check arity and parameter types against the recorded signature.
-- Arithmetic: numeric operands; result follows the wider type (`double > float > long long > long > size_t > int`).
+- Arithmetic and bitwise operators: numeric operands; floating results follow the wider type (`double > float`), while integer results use usual arithmetic conversions: `char`, `short`, `unsigned short`, and `bool` promote to `int`, then the higher-rank type wins (`long long`/`unsigned long long`/`size_t` over `long`/`unsigned long` over `int`/`unsigned int`), with mixed signedness following rank and width (for example, `long` and `unsigned int` yield `long`, while `int` and `unsigned int` yield `unsigned int`). Shifts promote the left operand.
 - Comparisons: numeric operands producing `bool`.
 - Logical operators: `bool` operands producing `bool`.
-- Bitwise operators and shifts: integer operands.
+- Bitwise operators and shifts require integer operands; shift results use the promoted left operand type.
 - Equality: matching operand types, or any two numeric types (integer or floating point).
 - Assignment, initialization, struct initializer items, call arguments, and `return` values accept the widening conversions: integer to integer, integer to `float`/`double`, and `float` to `double`. Narrowing conversions (`double` to `float`, any float to an integer type, and `long`/`long long` to `int`) are errors in all four contexts (assignment, initialization, call arguments, and `return`) and require an explicit cast such as `(int)value`. `-Wtips` adds a fix-it tip to the error; `-Wno=narrowing` cannot silence it because it is an error, not a warning.
 - Casts: `(type)expression` converts numeric operands. The parser accepts scalar and pointer type names, including typedefs and struct tags. Casting between non-numeric types is an error.

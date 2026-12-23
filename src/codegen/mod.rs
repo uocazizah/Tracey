@@ -1,7 +1,8 @@
 //! AArch64 code generator mirroring `general/codegen/`.
 
 use crate::ast::{
-    BinaryOp, Expr, ExprKind, Program, Stmt, StmtKind, StructMember, TypeKind, UnaryOp, pointer_to,
+    BinaryOp, Expr, ExprKind, Program, Stmt, StmtKind, StructMember, TypeKind, UnaryOp,
+    common_integer_type, is_unsigned_int_kind, pointer_to, promote_int,
 };
 
 /// Target architectures; only AArch64 is implemented.
@@ -123,65 +124,11 @@ fn is_unsigned_integer_value(t: TypeKind) -> bool {
     )
 }
 
-fn is_unsigned_int_kind(t: TypeKind) -> bool {
-    matches!(
-        t,
-        TypeKind::UnsignedInt
-            | TypeKind::UnsignedShort
-            | TypeKind::UnsignedLong
-            | TypeKind::UnsignedLongLong
-            | TypeKind::SizeT
-    )
-}
-
-fn integer_rank(t: TypeKind) -> u8 {
-    match t {
-        TypeKind::LongLong | TypeKind::UnsignedLongLong => 4,
-        TypeKind::Long | TypeKind::UnsignedLong => 3,
-        TypeKind::SizeT => 2,
-        TypeKind::Int
-        | TypeKind::UnsignedInt
-        | TypeKind::Short
-        | TypeKind::UnsignedShort
-        | TypeKind::Char => 1,
-        _ => 0,
-    }
-}
-
-/// Integer promotion used to pick the result type of an integer binary op.
-fn promote_int(lt: TypeKind, rt: TypeKind) -> TypeKind {
-    let lr = integer_rank(lt);
-    let rr = integer_rank(rt);
-    if lr == 0 {
-        return rt;
-    }
-    if rr == 0 {
-        return lt;
-    }
-    if lr > rr {
-        return lt;
-    }
-    if rr > lr {
-        return rt;
-    }
-    if is_unsigned_int_kind(lt) {
-        return lt;
-    }
-    if is_unsigned_int_kind(rt) {
-        return rt;
-    }
-    match lr {
-        4 => TypeKind::LongLong,
-        3 => TypeKind::Long,
-        2 => TypeKind::SizeT,
-        _ => TypeKind::Int,
-    }
-}
-
 /// Element type produced when indexing a pointer or array of type `t`.
 fn element_type(t: TypeKind) -> TypeKind {
     match t {
         TypeKind::CharPtr => TypeKind::Char,
+        TypeKind::UnsignedIntPtr => TypeKind::UnsignedInt,
         TypeKind::ShortPtr => TypeKind::Short,
         TypeKind::UnsignedShortPtr => TypeKind::UnsignedShort,
         TypeKind::LongPtr => TypeKind::Long,
@@ -348,20 +295,20 @@ fn infer_type(program: &Program, locals: &[LocalVar], e: &Expr) -> TypeKind {
                 return TypeKind::Bool;
             }
             if matches!(op, BinaryOp::ShiftLeft | BinaryOp::ShiftRight) {
-                return lt;
+                return promote_int(lt);
             }
             if matches!(
                 op,
                 BinaryOp::Mod | BinaryOp::BitAnd | BinaryOp::BitOr | BinaryOp::BitXor
             ) {
-                return promote_int(lt, rt);
+                return common_integer_type(lt, rt);
             }
             if rt == TypeKind::Double || lt == TypeKind::Double {
                 TypeKind::Double
             } else if rt == TypeKind::Float || lt == TypeKind::Float {
                 TypeKind::Float
             } else {
-                promote_int(lt, rt)
+                common_integer_type(lt, rt)
             }
         }
         ExprKind::Call { callee, .. } => {
@@ -1038,6 +985,7 @@ impl<'a> Ctx<'a> {
                             self.emit("fmov w0, s0");
                         } else {
                             self.emit("neg x0, x0");
+                            self.emit_integer_cast(promote_int(t));
                         }
                     }
                     UnaryOp::LogNot => {
@@ -1045,7 +993,9 @@ impl<'a> Ctx<'a> {
                         self.emit("cset x0, eq");
                     }
                     UnaryOp::BitNot => {
+                        let t = infer_type(self.program, &self.locals, operand);
                         self.emit("mvn x0, x0");
+                        self.emit_integer_cast(promote_int(t));
                     }
                     UnaryOp::PreInc | UnaryOp::PreDec | UnaryOp::PostInc | UnaryOp::PostDec => {
                         let is_inc = matches!(op, UnaryOp::PreInc | UnaryOp::PostInc);
@@ -1803,15 +1753,17 @@ impl<'a> Ctx<'a> {
             && let ExprKind::Int { value, .. } = &right.kind
             && (0..64).contains(value)
         {
-            let left_unsigned = is_unsigned_int_kind(infer_type(self.program, &self.locals, left));
+            let shift_ty = promote_int(infer_type(self.program, &self.locals, left));
             self.gen_expr(left);
+            self.emit_integer_cast(shift_ty);
             if op == BinaryOp::ShiftLeft {
                 self.emitf(format!("lsl x0, x0, #{value}"));
-            } else if left_unsigned {
+            } else if is_unsigned_int_kind(shift_ty) {
                 self.emitf(format!("lsr x0, x0, #{value}"));
             } else {
                 self.emitf(format!("asr x0, x0, #{value}"));
             }
+            self.emit_integer_cast(shift_ty);
             return;
         }
 
@@ -1948,8 +1900,29 @@ impl<'a> Ctx<'a> {
             return;
         }
 
-        let unsigned = is_unsigned_int_kind(ltt) || is_unsigned_int_kind(rtt);
-        let left_unsigned = is_unsigned_int_kind(ltt);
+        if matches!(op, BinaryOp::ShiftLeft | BinaryOp::ShiftRight) {
+            let shift_ty = promote_int(ltt);
+            self.emit_integer_cast(shift_ty);
+            self.emit("mov x9, x0");
+            self.emit("mov x0, x1");
+            if op == BinaryOp::ShiftLeft {
+                self.emit("lsl x0, x9, x0");
+            } else if is_unsigned_int_kind(shift_ty) {
+                self.emit("lsr x0, x9, x0");
+            } else {
+                self.emit("asr x0, x9, x0");
+            }
+            self.emit_integer_cast(shift_ty);
+            return;
+        }
+        let common = common_integer_type(ltt, rtt);
+        self.emit_integer_cast(common);
+        self.emit("mov x9, x0");
+        self.emit("mov x0, x1");
+        self.emit_integer_cast(common);
+        self.emit("mov x1, x0");
+        self.emit("mov x0, x9");
+        let unsigned = is_unsigned_int_kind(common);
         match op {
             BinaryOp::Add => self.emit("add x0, x0, x1"),
             BinaryOp::Sub => self.emit("sub x0, x0, x1"),
@@ -2024,13 +1997,20 @@ impl<'a> Ctx<'a> {
             BinaryOp::BitAnd => self.emit("and x0, x0, x1"),
             BinaryOp::BitOr => self.emit("orr x0, x0, x1"),
             BinaryOp::BitXor => self.emit("eor x0, x0, x1"),
-            BinaryOp::ShiftLeft => self.emit("lsl x0, x0, x1"),
-            BinaryOp::ShiftRight => self.emit(if left_unsigned {
-                "lsr x0, x0, x1"
-            } else {
-                "asr x0, x0, x1"
-            }),
             _ => {}
+        }
+        if matches!(
+            op,
+            BinaryOp::Add
+                | BinaryOp::Sub
+                | BinaryOp::Mul
+                | BinaryOp::Div
+                | BinaryOp::Mod
+                | BinaryOp::BitAnd
+                | BinaryOp::BitOr
+                | BinaryOp::BitXor
+        ) {
+            self.emit_integer_cast(common);
         }
     }
 
@@ -2077,6 +2057,9 @@ impl<'a> Ctx<'a> {
             BinaryOp::OrAssign => self.emit("orr x0, x0, x1"),
             BinaryOp::XorAssign => self.emit("eor x0, x0, x1"),
             _ => {}
+        }
+        if !is_float_type(ty) {
+            self.emit_integer_cast(ty);
         }
     }
 
