@@ -2,7 +2,7 @@
 
 use crate::ast::{
     BinaryOp, Expr, ExprKind, FuncSig, FunctionDecl, Program, Stmt, StmtKind, StructMember,
-    TypeKind, UnaryOp,
+    TypeKind, UnaryOp, pointer_to,
 };
 use crate::diagnostics::{DiagnosticEngine, Severity, Span};
 
@@ -61,6 +61,7 @@ pub fn is_pointer(t: TypeKind) -> bool {
         t,
         TypeKind::CharPtr
             | TypeKind::IntPtr
+            | TypeKind::UnsignedIntPtr
             | TypeKind::ShortPtr
             | TypeKind::UnsignedShortPtr
             | TypeKind::LongPtr
@@ -70,17 +71,22 @@ pub fn is_pointer(t: TypeKind) -> bool {
             | TypeKind::SizeTPtr
             | TypeKind::FloatPtr
             | TypeKind::DoublePtr
+            | TypeKind::StructPtr
             | TypeKind::PtrPtr
     )
 }
 
 pub fn decay_array_type(t: TypeKind) -> TypeKind {
     match t {
-        TypeKind::Int | TypeKind::UnsignedInt => TypeKind::IntPtr,
+        TypeKind::Int => TypeKind::IntPtr,
+        TypeKind::UnsignedInt => TypeKind::UnsignedIntPtr,
         TypeKind::Char => TypeKind::CharPtr,
-        TypeKind::Short | TypeKind::UnsignedShort => TypeKind::ShortPtr,
-        TypeKind::Long | TypeKind::UnsignedLong => TypeKind::LongPtr,
-        TypeKind::LongLong | TypeKind::UnsignedLongLong => TypeKind::LongLongPtr,
+        TypeKind::Short => TypeKind::ShortPtr,
+        TypeKind::UnsignedShort => TypeKind::UnsignedShortPtr,
+        TypeKind::Long => TypeKind::LongPtr,
+        TypeKind::UnsignedLong => TypeKind::UnsignedLongPtr,
+        TypeKind::LongLong => TypeKind::LongLongPtr,
+        TypeKind::UnsignedLongLong => TypeKind::UnsignedLongLongPtr,
         TypeKind::SizeT => TypeKind::SizeTPtr,
         TypeKind::Float => TypeKind::FloatPtr,
         TypeKind::Double => TypeKind::DoublePtr,
@@ -92,6 +98,7 @@ pub fn pointer_element_type(t: TypeKind) -> TypeKind {
     match t {
         TypeKind::CharPtr => TypeKind::Char,
         TypeKind::IntPtr => TypeKind::Int,
+        TypeKind::UnsignedIntPtr => TypeKind::UnsignedInt,
         TypeKind::ShortPtr => TypeKind::Short,
         TypeKind::UnsignedShortPtr => TypeKind::UnsignedShort,
         TypeKind::LongPtr => TypeKind::Long,
@@ -362,23 +369,13 @@ impl<'d> Analyzer<'d> {
                 if it != TypeKind::Int {
                     self.error("Array index must be int", expr.loc);
                 }
-                match bt {
-                    TypeKind::IntPtr => TypeKind::Int,
-                    TypeKind::CharPtr => TypeKind::Char,
-                    TypeKind::ShortPtr => TypeKind::Short,
-                    TypeKind::UnsignedShortPtr => TypeKind::Short,
-                    TypeKind::LongPtr => TypeKind::Long,
-                    TypeKind::UnsignedLongPtr => TypeKind::Long,
-                    TypeKind::LongLongPtr => TypeKind::LongLong,
-                    TypeKind::UnsignedLongLongPtr => TypeKind::LongLong,
-                    TypeKind::SizeTPtr => TypeKind::SizeT,
-                    TypeKind::FloatPtr => TypeKind::Float,
-                    TypeKind::Struct => TypeKind::Struct,
-                    TypeKind::DoublePtr => TypeKind::Double,
-                    _ => {
-                        self.error("Subscript requires array or pointer", expr.loc);
-                        TypeKind::Int
-                    }
+                if bt == TypeKind::Struct {
+                    TypeKind::Struct
+                } else if is_pointer(bt) {
+                    pointer_element_type(bt)
+                } else {
+                    self.error("Subscript requires array or pointer", expr.loc);
+                    TypeKind::Int
                 }
             }
             ExprKind::InitList { .. } => TypeKind::Void,
@@ -415,14 +412,9 @@ impl<'d> Analyzer<'d> {
             }
             ExprKind::Addr { operand } => {
                 let t = self.check_expr(program, operand);
-                match t {
-                    TypeKind::Int => TypeKind::IntPtr,
-                    TypeKind::Char => TypeKind::CharPtr,
-                    TypeKind::Float => TypeKind::FloatPtr,
-                    TypeKind::Double => TypeKind::DoublePtr,
-                    TypeKind::Struct => TypeKind::StructPtr,
-                    _ if is_pointer(t) => TypeKind::PtrPtr,
-                    _ => {
+                match pointer_to(t) {
+                    Some(ptr) => ptr,
+                    None => {
                         self.error("Cannot take address", expr.loc);
                         TypeKind::IntPtr
                     }
@@ -430,20 +422,11 @@ impl<'d> Analyzer<'d> {
             }
             ExprKind::Deref { operand } => {
                 let t = self.check_expr(program, operand);
-                match t {
-                    TypeKind::IntPtr => TypeKind::Int,
-                    TypeKind::CharPtr => TypeKind::Char,
-                    TypeKind::ShortPtr => TypeKind::Short,
-                    TypeKind::LongPtr => TypeKind::Long,
-                    TypeKind::SizeTPtr => TypeKind::SizeT,
-                    TypeKind::FloatPtr => TypeKind::Float,
-                    TypeKind::DoublePtr => TypeKind::Double,
-                    TypeKind::StructPtr => TypeKind::Struct,
-                    TypeKind::PtrPtr => TypeKind::IntPtr,
-                    _ => {
-                        self.error("Cannot dereference non-pointer", expr.loc);
-                        TypeKind::Int
-                    }
+                if is_pointer(t) {
+                    pointer_element_type(t)
+                } else {
+                    self.error("Cannot dereference non-pointer", expr.loc);
+                    TypeKind::Int
                 }
             }
             ExprKind::Unary { op, operand } => {
@@ -615,25 +598,14 @@ impl<'d> Analyzer<'d> {
             }
             if let ExprKind::Deref { operand } = &left.kind {
                 let pt = self.check_expr(program, operand);
-                let mut elem = TypeKind::Int;
-                if pt == TypeKind::CharPtr {
-                    elem = TypeKind::Char;
-                } else if pt == TypeKind::FloatPtr {
-                    elem = TypeKind::Float;
-                } else if pt == TypeKind::DoublePtr {
-                    elem = TypeKind::Double;
-                } else if pt != TypeKind::IntPtr {
+                let elem = if is_pointer(pt) {
+                    pointer_element_type(pt)
+                } else {
                     self.error("Cannot dereference non-pointer", left.loc);
-                }
+                    TypeKind::Int
+                };
                 let rt = self.check_expr(program, right);
-                if rt != elem {
-                    if is_narrowing_conversion(elem, rt) {
-                        self.error("Narrowing conversion requires an explicit cast", left.loc);
-                        self.diag.tip("insert an explicit cast such as (int)value");
-                    } else {
-                        self.error("Type mismatch in assignment", left.loc);
-                    }
-                }
+                self.check_assignability(elem, rt, left.loc, left.loc);
                 return elem;
             }
             if let ExprKind::Member { base, field } = &left.kind {
@@ -702,19 +674,10 @@ impl<'d> Analyzer<'d> {
                     if it != TypeKind::Int {
                         self.error("Array index must be int", left.loc);
                     }
-                    match bt {
-                        TypeKind::CharPtr => elem = TypeKind::Char,
-                        TypeKind::FloatPtr => elem = TypeKind::Float,
-                        TypeKind::DoublePtr => elem = TypeKind::Double,
-                        TypeKind::LongPtr => elem = TypeKind::Long,
-                        TypeKind::UnsignedLongPtr => elem = TypeKind::UnsignedLong,
-                        TypeKind::LongLongPtr => elem = TypeKind::LongLong,
-                        TypeKind::UnsignedLongLongPtr => elem = TypeKind::UnsignedLongLong,
-                        TypeKind::ShortPtr => elem = TypeKind::Short,
-                        TypeKind::UnsignedShortPtr => elem = TypeKind::UnsignedShort,
-                        TypeKind::SizeTPtr => elem = TypeKind::SizeT,
-                        TypeKind::IntPtr => {}
-                        _ => self.error("Subscript requires array or pointer", left.loc),
+                    if is_pointer(bt) {
+                        elem = pointer_element_type(bt);
+                    } else {
+                        self.error("Subscript requires array or pointer", left.loc);
                     }
                     let rt2 = self.check_expr(program, right);
                     self.check_assignability(elem, rt2, loc, loc);
@@ -1030,17 +993,7 @@ impl<'d> Analyzer<'d> {
                     return;
                 }
                 if *array_size > 0 {
-                    vt = match vt {
-                        TypeKind::Int | TypeKind::UnsignedInt => TypeKind::IntPtr,
-                        TypeKind::Char => TypeKind::CharPtr,
-                        TypeKind::Short | TypeKind::UnsignedShort => TypeKind::ShortPtr,
-                        TypeKind::Long | TypeKind::UnsignedLong => TypeKind::LongPtr,
-                        TypeKind::LongLong | TypeKind::UnsignedLongLong => TypeKind::LongLongPtr,
-                        TypeKind::SizeT => TypeKind::SizeTPtr,
-                        TypeKind::Float => TypeKind::FloatPtr,
-                        TypeKind::Double => TypeKind::DoublePtr,
-                        other => other,
-                    };
+                    vt = decay_array_type(vt);
                 }
                 let sym = Symbol {
                     ty: vt,

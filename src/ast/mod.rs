@@ -24,6 +24,7 @@ pub enum TypeKind {
     SizeT,
     CharPtr,
     IntPtr,
+    UnsignedIntPtr,
     ShortPtr,
     UnsignedShortPtr,
     LongPtr,
@@ -39,6 +40,41 @@ pub enum TypeKind {
     StructPtr,
     FuncPtr,
     PtrPtr,
+}
+
+/// Returns the pointer type whose pointee is `base`, when one exists.
+pub fn pointer_to(base: TypeKind) -> Option<TypeKind> {
+    match base {
+        TypeKind::Int => Some(TypeKind::IntPtr),
+        TypeKind::UnsignedInt => Some(TypeKind::UnsignedIntPtr),
+        TypeKind::Char => Some(TypeKind::CharPtr),
+        TypeKind::Short => Some(TypeKind::ShortPtr),
+        TypeKind::UnsignedShort => Some(TypeKind::UnsignedShortPtr),
+        TypeKind::Long => Some(TypeKind::LongPtr),
+        TypeKind::UnsignedLong => Some(TypeKind::UnsignedLongPtr),
+        TypeKind::LongLong => Some(TypeKind::LongLongPtr),
+        TypeKind::UnsignedLongLong => Some(TypeKind::UnsignedLongLongPtr),
+        TypeKind::SizeT => Some(TypeKind::SizeTPtr),
+        TypeKind::Float => Some(TypeKind::FloatPtr),
+        TypeKind::Double => Some(TypeKind::DoublePtr),
+        TypeKind::Struct => Some(TypeKind::StructPtr),
+        TypeKind::CharPtr
+        | TypeKind::IntPtr
+        | TypeKind::UnsignedIntPtr
+        | TypeKind::ShortPtr
+        | TypeKind::UnsignedShortPtr
+        | TypeKind::LongPtr
+        | TypeKind::UnsignedLongPtr
+        | TypeKind::LongLongPtr
+        | TypeKind::UnsignedLongLongPtr
+        | TypeKind::SizeTPtr
+        | TypeKind::FloatPtr
+        | TypeKind::DoublePtr
+        | TypeKind::StructPtr
+        | TypeKind::FuncPtr
+        | TypeKind::PtrPtr => Some(TypeKind::PtrPtr),
+        _ => None,
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

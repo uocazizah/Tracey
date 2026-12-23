@@ -1,7 +1,7 @@
 //! AArch64 code generator mirroring `general/codegen/`.
 
 use crate::ast::{
-    BinaryOp, Expr, ExprKind, Program, Stmt, StmtKind, StructMember, TypeKind, UnaryOp,
+    BinaryOp, Expr, ExprKind, Program, Stmt, StmtKind, StructMember, TypeKind, UnaryOp, pointer_to,
 };
 
 /// Target architectures; only AArch64 is implemented.
@@ -191,17 +191,23 @@ fn element_type(t: TypeKind) -> TypeKind {
         TypeKind::SizeTPtr => TypeKind::SizeT,
         TypeKind::FloatPtr => TypeKind::Float,
         TypeKind::DoublePtr => TypeKind::Double,
+        TypeKind::StructPtr => TypeKind::Struct,
+        TypeKind::PtrPtr => TypeKind::IntPtr,
         _ => TypeKind::Int,
     }
 }
 
 fn decay_array_type(t: TypeKind) -> TypeKind {
     match t {
-        TypeKind::Int | TypeKind::UnsignedInt => TypeKind::IntPtr,
+        TypeKind::Int => TypeKind::IntPtr,
+        TypeKind::UnsignedInt => TypeKind::UnsignedIntPtr,
         TypeKind::Char => TypeKind::CharPtr,
-        TypeKind::Short | TypeKind::UnsignedShort => TypeKind::ShortPtr,
-        TypeKind::Long | TypeKind::UnsignedLong => TypeKind::LongPtr,
-        TypeKind::LongLong | TypeKind::UnsignedLongLong => TypeKind::LongLongPtr,
+        TypeKind::Short => TypeKind::ShortPtr,
+        TypeKind::UnsignedShort => TypeKind::UnsignedShortPtr,
+        TypeKind::Long => TypeKind::LongPtr,
+        TypeKind::UnsignedLong => TypeKind::UnsignedLongPtr,
+        TypeKind::LongLong => TypeKind::LongLongPtr,
+        TypeKind::UnsignedLongLong => TypeKind::UnsignedLongLongPtr,
         TypeKind::SizeT => TypeKind::SizeTPtr,
         TypeKind::Float => TypeKind::FloatPtr,
         TypeKind::Double => TypeKind::DoublePtr,
@@ -304,62 +310,19 @@ fn infer_type(program: &Program, locals: &[LocalVar], e: &Expr) -> TypeKind {
         },
         ExprKind::Index { base, .. } => {
             let bt = infer_type(program, locals, base);
-            match bt {
-                TypeKind::IntPtr => TypeKind::Int,
-                TypeKind::CharPtr => TypeKind::Char,
-                TypeKind::Struct => TypeKind::Struct,
-                TypeKind::FloatPtr => TypeKind::Float,
-                TypeKind::DoublePtr => TypeKind::Double,
-                TypeKind::LongPtr => TypeKind::Long,
-                TypeKind::LongLongPtr => TypeKind::LongLong,
-                TypeKind::ShortPtr => TypeKind::Short,
-                TypeKind::SizeTPtr => TypeKind::SizeT,
-                _ => TypeKind::Int,
+            if bt == TypeKind::Struct {
+                TypeKind::Struct
+            } else {
+                element_type(bt)
             }
         }
         ExprKind::Addr { operand } => {
             let t = infer_type(program, locals, operand);
-            match t {
-                TypeKind::Int => TypeKind::IntPtr,
-                TypeKind::Char => TypeKind::CharPtr,
-                TypeKind::Short => TypeKind::ShortPtr,
-                TypeKind::Long => TypeKind::LongPtr,
-                TypeKind::LongLong => TypeKind::LongLongPtr,
-                TypeKind::SizeT => TypeKind::SizeTPtr,
-                TypeKind::Float => TypeKind::FloatPtr,
-                TypeKind::Double => TypeKind::DoublePtr,
-                TypeKind::Struct => TypeKind::StructPtr,
-                TypeKind::CharPtr
-                | TypeKind::IntPtr
-                | TypeKind::ShortPtr
-                | TypeKind::UnsignedShortPtr
-                | TypeKind::LongPtr
-                | TypeKind::UnsignedLongPtr
-                | TypeKind::LongLongPtr
-                | TypeKind::UnsignedLongLongPtr
-                | TypeKind::SizeTPtr
-                | TypeKind::FloatPtr
-                | TypeKind::DoublePtr
-                | TypeKind::StructPtr
-                | TypeKind::PtrPtr => TypeKind::PtrPtr,
-                _ => TypeKind::IntPtr,
-            }
+            pointer_to(t).unwrap_or(TypeKind::IntPtr)
         }
         ExprKind::Deref { operand } => {
             let t = infer_type(program, locals, operand);
-            match t {
-                TypeKind::IntPtr => TypeKind::Int,
-                TypeKind::CharPtr => TypeKind::Char,
-                TypeKind::ShortPtr => TypeKind::Short,
-                TypeKind::LongPtr => TypeKind::Long,
-                TypeKind::SizeTPtr => TypeKind::SizeT,
-                TypeKind::LongLongPtr => TypeKind::LongLong,
-                TypeKind::FloatPtr => TypeKind::Float,
-                TypeKind::DoublePtr => TypeKind::Double,
-                TypeKind::StructPtr => TypeKind::Struct,
-                TypeKind::PtrPtr => TypeKind::IntPtr,
-                _ => TypeKind::Int,
-            }
+            element_type(t)
         }
         ExprKind::Unary { op, operand } => {
             if *op == UnaryOp::LogNot {
@@ -719,6 +682,7 @@ impl<'a> Ctx<'a> {
             TypeKind::ShortPtr => self.emit_mem_load(TypeKind::Short),
             TypeKind::UnsignedShortPtr => self.emit_mem_load(TypeKind::UnsignedShort),
             TypeKind::IntPtr => self.emit_mem_load(TypeKind::Int),
+            TypeKind::UnsignedIntPtr => self.emit_mem_load(TypeKind::UnsignedInt),
             TypeKind::FloatPtr => self.emit_mem_load(TypeKind::Float),
             _ => self.emit("ldr x0, [x0]"),
         }
@@ -729,7 +693,9 @@ impl<'a> Ctx<'a> {
         match bt {
             TypeKind::CharPtr => self.emit("strb w0, [x1]"),
             TypeKind::ShortPtr | TypeKind::UnsignedShortPtr => self.emit("strh w0, [x1]"),
-            TypeKind::IntPtr | TypeKind::FloatPtr => self.emit("str w0, [x1]"),
+            TypeKind::IntPtr | TypeKind::UnsignedIntPtr | TypeKind::FloatPtr => {
+                self.emit("str w0, [x1]")
+            }
             _ => self.emit("str x0, [x1]"),
         }
     }

@@ -2,7 +2,7 @@
 
 use crate::ast::{
     BinaryOp, Expr, ExprKind, FuncSig, FunctionDecl, Param, Program, Stmt, StmtKind, SwitchCase,
-    TypeKind, UnaryOp,
+    TypeKind, UnaryOp, pointer_to,
 };
 use crate::diagnostics::{DiagnosticEngine, Severity, Span};
 use crate::lexer::{Lexer, Token, TokenType, token_type_string};
@@ -69,6 +69,7 @@ fn is_pointer_kind(t: TypeKind) -> bool {
         t,
         TypeKind::CharPtr
             | TypeKind::IntPtr
+            | TypeKind::UnsignedIntPtr
             | TypeKind::ShortPtr
             | TypeKind::UnsignedShortPtr
             | TypeKind::LongPtr
@@ -462,16 +463,8 @@ impl<'a, 's> Parser<'a, 's> {
                     out.array_size = 0;
                     out.ty = if base_was_pointer || stars >= 2 {
                         TypeKind::PtrPtr
-                    } else if td.ty == TypeKind::Struct {
-                        TypeKind::StructPtr
                     } else {
-                        match td.ty {
-                            TypeKind::Int => TypeKind::IntPtr,
-                            TypeKind::Char => TypeKind::CharPtr,
-                            TypeKind::Float => TypeKind::FloatPtr,
-                            TypeKind::Double => TypeKind::DoublePtr,
-                            other => other,
-                        }
+                        pointer_to(td.ty).unwrap_or(td.ty)
                     };
                     return out;
                 }
@@ -543,50 +536,38 @@ impl<'a, 's> Parser<'a, 's> {
             pointer_stars += 1;
         }
 
-        if pointer_stars == 0 {
-            out.ty = if long_count == 2 {
-                if is_unsigned {
-                    TypeKind::UnsignedLongLong
-                } else {
-                    TypeKind::LongLong
-                }
-            } else if long_count == 1 {
-                if is_unsigned {
-                    TypeKind::UnsignedLong
-                } else {
-                    TypeKind::Long
-                }
-            } else if is_short {
-                if is_unsigned {
-                    TypeKind::UnsignedShort
-                } else {
-                    TypeKind::Short
-                }
-            } else if is_unsigned {
-                TypeKind::UnsignedInt
+        let scalar = if long_count == 2 {
+            if is_unsigned {
+                TypeKind::UnsignedLongLong
             } else {
-                base
-            };
+                TypeKind::LongLong
+            }
+        } else if long_count == 1 {
+            if is_unsigned {
+                TypeKind::UnsignedLong
+            } else {
+                TypeKind::Long
+            }
+        } else if is_short {
+            if is_unsigned {
+                TypeKind::UnsignedShort
+            } else {
+                TypeKind::Short
+            }
+        } else if is_unsigned {
+            TypeKind::UnsignedInt
+        } else {
+            base
+        };
+        if pointer_stars == 0 {
+            out.ty = scalar;
             return out;
         }
 
         out.ty = if pointer_stars >= 2 {
             TypeKind::PtrPtr
-        } else if long_count == 2 {
-            TypeKind::LongLongPtr
-        } else if long_count == 1 {
-            TypeKind::LongPtr
-        } else if is_short {
-            TypeKind::ShortPtr
         } else {
-            match base {
-                TypeKind::Int => TypeKind::IntPtr,
-                TypeKind::Char => TypeKind::CharPtr,
-                TypeKind::Float => TypeKind::FloatPtr,
-                TypeKind::Double => TypeKind::DoublePtr,
-                TypeKind::SizeT => TypeKind::SizeTPtr,
-                _ => TypeKind::IntPtr,
-            }
+            pointer_to(scalar).unwrap_or(TypeKind::IntPtr)
         };
         out
     }

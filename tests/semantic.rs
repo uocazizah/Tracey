@@ -369,3 +369,17 @@ fn semantic_duplicate_case_value_rejected() {
         "int main() { switch (1) { case 1: break; case 1: break; } return 0; }"
     ));
 }
+
+#[test]
+fn semantic_long_pointer_deref_assignment_ok() {
+    assert!(semantic_ok(
+        "int main() { long lv = 1; long *lp = &lv; *lp = 2; return 0; }"
+    ));
+}
+
+#[test]
+fn semantic_unsigned_pointer_arithmetic() {
+    assert!(semantic_ok(
+        "int main() { unsigned int a[1]; unsigned int *p = &a[0]; *p = *p / 2; return 0; }"
+    ));
+}

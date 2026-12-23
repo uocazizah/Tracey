@@ -11,7 +11,7 @@ Value types include:
 - Integers: `int`, `unsigned int`, `short`, `unsigned short`, `long`, `unsigned long`, `long long`, `unsigned long long`, `char`, and `size_t`.
 - Floating point: `float` and `double`.
 - Other: `bool`, `void`, struct values, and pointers to scalar, struct, pointer, or function types.
-- Arrays are represented as pointers to their element type. A fixed-size array struct member decays to a pointer to its element type when read as a value; assigning to the whole member is rejected.
+- Arrays are represented as pointers to their element type, and unsigned arrays and pointers preserve their element signedness (`unsigned int`, `unsigned short`, `unsigned long`, and `unsigned long long` have distinct pointer types). A fixed-size array struct member decays to a pointer to its element type when read as a value; assigning to the whole member is rejected.
 
 The parser resolves `typedef` aliases before analysis. Array aliases keep their element count, struct aliases keep the struct index, and nested pointer aliases use `TypeKind::PtrPtr`. A file-scope struct definition introduces a struct value type with an index that member access uses to find member types. Function pointer types store a `FuncSig` with return and parameter types.
 

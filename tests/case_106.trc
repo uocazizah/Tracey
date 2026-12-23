@@ -1,0 +1,23 @@
+// case_106.trc: unsigned arrays/pointers preserve signedness and width
+// expect_exit: 0
+int main() {
+    unsigned int a[2];
+    unsigned short b[1];
+    unsigned long c[1];
+    unsigned int *p = &a[0];
+    a[0] = 0xFFFFFFFF;
+    if (a[0] <= 0) return 1;
+    if (a[0] / 2 != 0x7FFFFFFF) return 2;
+    *p = 0xFFFFFFFE;
+    if (a[0] != 0xFFFFFFFE) return 3;
+    b[0] = 0xFFFF;
+    if (b[0] != 65535) return 4;
+    if (b[0] <= 0) return 5;
+    c[0] = (unsigned long)-1;
+    if (c[0] <= 0) return 6;
+    long lv = 5;
+    long *lp = &lv;
+    *lp = 7;
+    if (lv != 7) return 7;
+    return 0;
+}
