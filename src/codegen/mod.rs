@@ -2015,6 +2015,49 @@ impl<'a> Ctx<'a> {
     }
 
     fn emit_compound(&mut self, op: BinaryOp, right: &Expr, ty: TypeKind) {
+        if is_float_type(ty) {
+            let rt = infer_type(self.program, &self.locals, right);
+            let use_double = ty == TypeKind::Double;
+            let (freg0, freg1) = if use_double {
+                ("d0", "d1")
+            } else {
+                ("s0", "s1")
+            };
+            self.emit_fp_operand(freg0, "x0", ty, use_double);
+            self.emit_fp_operand(freg1, "x1", rt, use_double);
+            let opcode = match op {
+                BinaryOp::AddAssign => Some(if use_double {
+                    "fadd d0, d0, d1"
+                } else {
+                    "fadd s0, s0, s1"
+                }),
+                BinaryOp::SubAssign => Some(if use_double {
+                    "fsub d0, d0, d1"
+                } else {
+                    "fsub s0, s0, s1"
+                }),
+                BinaryOp::MulAssign => Some(if use_double {
+                    "fmul d0, d0, d1"
+                } else {
+                    "fmul s0, s0, s1"
+                }),
+                BinaryOp::DivAssign => Some(if use_double {
+                    "fdiv d0, d0, d1"
+                } else {
+                    "fdiv s0, s0, s1"
+                }),
+                _ => None,
+            };
+            if let Some(insn) = opcode {
+                self.emit(insn);
+            }
+            if use_double {
+                self.emit("fmov x0, d0");
+            } else {
+                self.emit("fmov w0, s0");
+            }
+            return;
+        }
         let unsigned = is_unsigned_int_kind(ty);
         match op {
             BinaryOp::AddAssign => self.emit("add x0, x0, x1"),

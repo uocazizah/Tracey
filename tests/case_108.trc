@@ -1,0 +1,23 @@
+// case_108.trc: floating-point compound assignment uses FP arithmetic
+// expect_exit: 0
+int main() {
+    double d = 1.5;
+    d += 1.0;
+    if (d != 2.5) return 1;
+    d -= 0.5;
+    if (d != 2.0) return 2;
+    d *= 3.0;
+    if (d != 6.0) return 3;
+    d /= 2.0;
+    if (d != 3.0) return 4;
+    d += 1;
+    if (d != 4.0) return 5;
+    float f = (float)1.5;
+    f += (float)1.0;
+    if (f != 2.5) return 6;
+    double arr[1];
+    arr[0] = 1.5;
+    arr[0] += 1.0;
+    if (arr[0] != 2.5) return 7;
+    return 0;
+}
