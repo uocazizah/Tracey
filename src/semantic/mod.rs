@@ -1144,6 +1144,7 @@ impl<'d> Analyzer<'d> {
                 body,
             } => {
                 self.loop_depth += 1;
+                self.push_scope();
                 if let Some(init_stmt) = init {
                     self.check_stmt(program, init_stmt, expected_return);
                 }
@@ -1157,6 +1158,7 @@ impl<'d> Analyzer<'d> {
                     let _ = self.check_expr(program, update_expr);
                 }
                 self.check_stmt(program, body, expected_return);
+                self.pop_scope();
                 self.loop_depth -= 1;
             }
             StmtKind::Break => {

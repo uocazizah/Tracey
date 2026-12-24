@@ -4,7 +4,7 @@
 
 ## Symbol table and types
 
-Scopes form a stack. Each scope maps names to symbols that record type, function or variable kind, arity for functions, and struct identity where applicable.
+Scopes form a stack. Each scope maps names to symbols that record type, function or variable kind, arity for functions, and struct identity where applicable. `for`-init declarations are scoped to the loop.
 
 Value types include:
 

@@ -1,0 +1,9 @@
+// case_110.trc: each for loop has its own declaration scope
+// expect_exit: 0
+int main() {
+    int sum = 0;
+    for (int i = 0; i < 3; i++) sum += i;
+    for (int i = 0; i < 3; i++) sum += i;
+    if (sum != 6) return 1;
+    return 0;
+}

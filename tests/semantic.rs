@@ -383,3 +383,17 @@ fn semantic_unsigned_pointer_arithmetic() {
         "int main() { unsigned int a[1]; unsigned int *p = &a[0]; *p = *p / 2; return 0; }"
     ));
 }
+
+#[test]
+fn semantic_for_loop_variable_scope() {
+    assert!(semantic_ok(
+        "int main() { for (int i = 0; i < 1; i++) {} for (int i = 0; i < 1; i++) {} return 0; }"
+    ));
+}
+
+#[test]
+fn semantic_for_loop_variable_not_visible_after() {
+    assert!(!semantic_ok(
+        "int main() { for (int i = 0; i < 1; i++) {} return i; }"
+    ));
+}
