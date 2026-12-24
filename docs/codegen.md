@@ -16,7 +16,7 @@ Generated code is AArch64 regardless of the host that runs `traceyc`.
 
 ## Strategy
 
-- Each function gets a stack frame. Locals use eight-byte slots for scalars and full storage for arrays and structs. Scalar local loads and stores use the declared width: `char` uses `ldrsb`/`strb`, `short` uses `ldrsh`/`strh`, `unsigned short` uses `ldrh`/`strh`, `int` uses `ldrsw`/`str w`, `unsigned int` and `float` use `ldr w`/`str w`, and wider types and pointers use `ldr x`/`str x`.
+- Each function gets a stack frame. Locals use eight-byte slots for scalars and full storage for arrays and structs. Locals are resolved by lexical depth, so shadowed declarations get distinct stack slots, and `for`-init declarations are scoped to the loop. Scalar local loads and stores use the declared width: `char` uses `ldrsb`/`strb`, `short` uses `ldrsh`/`strh`, `unsigned short` uses `ldrh`/`strh`, `int` uses `ldrsw`/`str w`, `unsigned int` and `float` use `ldr w`/`str w`, and wider types and pointers use `ldr x`/`str x`.
 - Expressions leave results in `x0`; temporaries use scratch registers and stack slots where needed.
 - `if`, `while`, `do`/`while`, and `for` use labels and conditional branches.
 - `switch` lowers to a comparison chain. Case bodies fall through into the next case unless `break` exits the switch.

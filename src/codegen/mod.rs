@@ -45,6 +45,8 @@ struct LocalVar {
     is_array: bool,
     ty: TypeKind,
     struct_id: i32,
+    depth: i32,
+    offset: i32,
 }
 
 #[derive(Debug, Clone)]
@@ -63,25 +65,17 @@ struct Ctx<'a> {
     module_id: i32,
     break_stack: Vec<String>,
     continue_stack: Vec<String>,
+    depth: i32,
     program: &'a Program,
 }
 
-fn find_local(locals: &[LocalVar], name: &str) -> Option<usize> {
-    locals.iter().position(|l| l.name == name)
-}
-
-fn local_offset(locals: &[LocalVar], name: &str) -> i32 {
-    let mut cursor: i32 = 0;
-    for local in locals {
-        cursor += local.size;
-        if cursor % 8 != 0 {
-            cursor += 8 - (cursor % 8);
-        }
-        if local.name == name {
-            return -cursor;
-        }
-    }
-    0
+fn find_local(locals: &[LocalVar], name: &str, depth: i32) -> Option<usize> {
+    locals
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|(_, l)| l.name == name && l.depth <= depth)
+        .map(|(i, _)| i)
 }
 
 fn member<'p>(program: &'p Program, base_sid: i32, field: &str) -> Option<&'p StructMember> {
@@ -162,9 +156,9 @@ fn decay_array_type(t: TypeKind) -> TypeKind {
     }
 }
 
-fn infer_struct_id(program: &Program, locals: &[LocalVar], e: &Expr) -> i32 {
+fn infer_struct_id(program: &Program, locals: &[LocalVar], depth: i32, e: &Expr) -> i32 {
     match &e.kind {
-        ExprKind::Ident { name } => match find_local(locals, name) {
+        ExprKind::Ident { name } => match find_local(locals, name, depth) {
             Some(idx) => match locals.get(idx) {
                 Some(local) if matches!(local.ty, TypeKind::Struct | TypeKind::StructPtr) => {
                     local.struct_id
@@ -183,29 +177,29 @@ fn infer_struct_id(program: &Program, locals: &[LocalVar], e: &Expr) -> i32 {
         }
         ExprKind::Deref { operand } => {
             if let ExprKind::Ident { name } = &operand.kind
-                && let Some(idx) = find_local(locals, name)
+                && let Some(idx) = find_local(locals, name, depth)
                 && let Some(local) = locals.get(idx)
                 && local.ty == TypeKind::StructPtr
             {
                 return local.struct_id;
             }
-            infer_struct_id(program, locals, operand)
+            infer_struct_id(program, locals, depth, operand)
         }
         ExprKind::Addr { operand } => {
             if let ExprKind::Ident { name } = &operand.kind
-                && let Some(idx) = find_local(locals, name)
+                && let Some(idx) = find_local(locals, name, depth)
                 && let Some(local) = locals.get(idx)
                 && local.ty == TypeKind::Struct
             {
                 return local.struct_id;
             }
-            infer_struct_id(program, locals, operand)
+            infer_struct_id(program, locals, depth, operand)
         }
         ExprKind::Index { base, .. } => {
-            let base_sid = infer_struct_id(program, locals, base);
+            let base_sid = infer_struct_id(program, locals, depth, base);
             if base_sid < 0
                 && let ExprKind::Ident { name } = &base.kind
-                && let Some(idx) = find_local(locals, name)
+                && let Some(idx) = find_local(locals, name, depth)
                 && let Some(local) = locals.get(idx)
                 && local.ty == TypeKind::Struct
             {
@@ -214,7 +208,7 @@ fn infer_struct_id(program: &Program, locals: &[LocalVar], e: &Expr) -> i32 {
             base_sid
         }
         ExprKind::Member { base, field } => {
-            let base_sid = infer_struct_id(program, locals, base);
+            let base_sid = infer_struct_id(program, locals, depth, base);
             if base_sid < 0 {
                 return -1;
             }
@@ -232,7 +226,7 @@ fn infer_struct_id(program: &Program, locals: &[LocalVar], e: &Expr) -> i32 {
     }
 }
 
-fn infer_type(program: &Program, locals: &[LocalVar], e: &Expr) -> TypeKind {
+fn infer_type(program: &Program, locals: &[LocalVar], depth: i32, e: &Expr) -> TypeKind {
     match &e.kind {
         ExprKind::Int { ty, .. } => {
             if *ty == TypeKind::Void {
@@ -251,12 +245,12 @@ fn infer_type(program: &Program, locals: &[LocalVar], e: &Expr) -> TypeKind {
         }
         ExprKind::String { .. } => TypeKind::CharPtr,
         ExprKind::Char { .. } => TypeKind::Char,
-        ExprKind::Ident { name } => match find_local(locals, name) {
+        ExprKind::Ident { name } => match find_local(locals, name, depth) {
             Some(idx) => locals.get(idx).map(|l| l.ty).unwrap_or(TypeKind::Int),
             None => TypeKind::Int,
         },
         ExprKind::Index { base, .. } => {
-            let bt = infer_type(program, locals, base);
+            let bt = infer_type(program, locals, depth, base);
             if bt == TypeKind::Struct {
                 TypeKind::Struct
             } else {
@@ -264,23 +258,23 @@ fn infer_type(program: &Program, locals: &[LocalVar], e: &Expr) -> TypeKind {
             }
         }
         ExprKind::Addr { operand } => {
-            let t = infer_type(program, locals, operand);
+            let t = infer_type(program, locals, depth, operand);
             pointer_to(t).unwrap_or(TypeKind::IntPtr)
         }
         ExprKind::Deref { operand } => {
-            let t = infer_type(program, locals, operand);
+            let t = infer_type(program, locals, depth, operand);
             element_type(t)
         }
         ExprKind::Unary { op, operand } => {
             if *op == UnaryOp::LogNot {
                 TypeKind::Bool
             } else {
-                infer_type(program, locals, operand)
+                infer_type(program, locals, depth, operand)
             }
         }
         ExprKind::Binary { op, left, right } => {
-            let lt = infer_type(program, locals, left);
-            let rt = infer_type(program, locals, right);
+            let lt = infer_type(program, locals, depth, left);
+            let rt = infer_type(program, locals, depth, right);
             if matches!(
                 op,
                 BinaryOp::Eq
@@ -325,10 +319,10 @@ fn infer_type(program: &Program, locals: &[LocalVar], e: &Expr) -> TypeKind {
             }
             TypeKind::Int
         }
-        ExprKind::Ternary { then_branch, .. } => infer_type(program, locals, then_branch),
+        ExprKind::Ternary { then_branch, .. } => infer_type(program, locals, depth, then_branch),
         ExprKind::Sizeof { .. } => TypeKind::Int,
         ExprKind::Member { base, field } => {
-            let base_sid = infer_struct_id(program, locals, base);
+            let base_sid = infer_struct_id(program, locals, depth, base);
             let Some(m) = member(program, base_sid, field) else {
                 return TypeKind::Int;
             };
@@ -361,11 +355,11 @@ fn type_size(program: &Program, ty: TypeKind, struct_id: i32) -> usize {
     }
 }
 
-fn member_array_size(program: &Program, locals: &[LocalVar], e: &Expr) -> Option<usize> {
+fn member_array_size(program: &Program, locals: &[LocalVar], depth: i32, e: &Expr) -> Option<usize> {
     let ExprKind::Member { base, field } = &e.kind else {
         return None;
     };
-    let base_sid = infer_struct_id(program, locals, base);
+    let base_sid = infer_struct_id(program, locals, depth, base);
     let m = member(program, base_sid, field)?;
     if !m.is_array {
         return None;
@@ -381,7 +375,7 @@ fn member_array_size(program: &Program, locals: &[LocalVar], e: &Expr) -> Option
     }
 }
 
-fn eval_const(program: &Program, locals: &[LocalVar], e: &Expr) -> Option<i64> {
+fn eval_const(program: &Program, locals: &[LocalVar], depth: i32, e: &Expr) -> Option<i64> {
     match &e.kind {
         ExprKind::Int { value, .. } => Some(*value),
         ExprKind::Bool { value } => Some(if *value { 1 } else { 0 }),
@@ -397,13 +391,13 @@ fn eval_const(program: &Program, locals: &[LocalVar], e: &Expr) -> Option<i64> {
             if *is_type {
                 sz = type_size(program, *ty, *struct_id);
             } else if let Some(inner) = operand
-                && let Some(s) = member_array_size(program, locals, inner)
+                && let Some(s) = member_array_size(program, locals, depth, inner)
             {
                 sz = s;
             } else if let Some(inner) = operand {
-                let t = infer_type(program, locals, inner);
+                let t = infer_type(program, locals, depth, inner);
                 let sid = if t == TypeKind::Struct {
-                    infer_struct_id(program, locals, inner)
+                    infer_struct_id(program, locals, depth, inner)
                 } else {
                     -1
                 };
@@ -414,7 +408,7 @@ fn eval_const(program: &Program, locals: &[LocalVar], e: &Expr) -> Option<i64> {
             Some(sz as i64)
         }
         ExprKind::Unary { op, operand } => {
-            let v = eval_const(program, locals, operand)?;
+            let v = eval_const(program, locals, depth, operand)?;
             match op {
                 UnaryOp::Neg => Some(v.wrapping_neg()),
                 UnaryOp::LogNot => Some(i64::from(v == 0)),
@@ -423,8 +417,8 @@ fn eval_const(program: &Program, locals: &[LocalVar], e: &Expr) -> Option<i64> {
             }
         }
         ExprKind::Binary { op, left, right } => {
-            let a = eval_const(program, locals, left)?;
-            let b = eval_const(program, locals, right)?;
+            let a = eval_const(program, locals, depth, left)?;
+            let b = eval_const(program, locals, depth, right)?;
             match op {
                 BinaryOp::Add => Some(a.wrapping_add(b)),
                 BinaryOp::Sub => Some(a.wrapping_sub(b)),
@@ -506,17 +500,35 @@ impl<'a> Ctx<'a> {
         index
     }
 
-    fn add_local(&mut self, name: &str, size: i32, is_array: bool, ty: TypeKind, struct_id: i32) {
-        if find_local(&self.locals, name).is_some() {
-            return;
-        }
+    fn add_local(
+        &mut self,
+        name: &str,
+        size: i32,
+        is_array: bool,
+        ty: TypeKind,
+        struct_id: i32,
+        depth: i32,
+    ) {
         self.locals.push(LocalVar {
             name: name.to_string(),
             size,
             is_array,
             ty,
             struct_id,
+            depth,
+            offset: 0,
         });
+    }
+
+    fn resolve_local(&self, name: &str) -> Option<usize> {
+        find_local(&self.locals, name, self.depth)
+    }
+
+    fn resolved_offset(&self, name: &str) -> i32 {
+        self.resolve_local(name)
+            .and_then(|i| self.locals.get(i))
+            .map(|l| l.offset)
+            .unwrap_or(0)
     }
 
     fn load_imm_reg(&mut self, reg: &str, bits: u64) {
@@ -577,7 +589,7 @@ impl<'a> Ctx<'a> {
     }
 
     fn local_type(&self, name: &str) -> TypeKind {
-        find_local(&self.locals, name)
+        self.resolve_local(name)
             .and_then(|i| self.locals.get(i))
             .map(|l| l.ty)
             .unwrap_or(TypeKind::Int)
@@ -664,11 +676,11 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    fn collect_vars_stmt(&mut self, s: &Stmt) -> Result<(), CodegenError> {
+    fn collect_vars_stmt(&mut self, s: &Stmt, depth: i32) -> Result<(), CodegenError> {
         match &s.kind {
             StmtKind::Block { statements } => {
                 for st in statements {
-                    self.collect_vars_stmt(st)?;
+                    self.collect_vars_stmt(st, depth + 1)?;
                 }
             }
             StmtKind::VarDecl {
@@ -701,19 +713,19 @@ impl<'a> Ctx<'a> {
                     sz = i32::try_from(total).map_err(|_| CodegenError::FrameTooLarge)?;
                     t = decay_array_type(t);
                 }
-                self.add_local(name, sz, *array_size > 0, t, sid);
+                self.add_local(name, sz, *array_size > 0, t, sid, depth);
             }
             StmtKind::If {
                 then_branch,
                 else_branch,
                 ..
             } => {
-                self.collect_vars_stmt(then_branch)?;
+                self.collect_vars_stmt(then_branch, depth)?;
                 if let Some(branch) = else_branch {
-                    self.collect_vars_stmt(branch)?;
+                    self.collect_vars_stmt(branch, depth)?;
                 }
             }
-            StmtKind::DoWhile { body, .. } => self.collect_vars_stmt(body)?,
+            StmtKind::DoWhile { body, .. } => self.collect_vars_stmt(body, depth)?,
             StmtKind::Switch {
                 cases,
                 default_body,
@@ -721,19 +733,19 @@ impl<'a> Ctx<'a> {
             } => {
                 for case in cases {
                     if let Some(body) = &case.body {
-                        self.collect_vars_stmt(body)?;
+                        self.collect_vars_stmt(body, depth)?;
                     }
                 }
                 if let Some(body) = default_body {
-                    self.collect_vars_stmt(body)?;
+                    self.collect_vars_stmt(body, depth)?;
                 }
             }
-            StmtKind::While { body, .. } => self.collect_vars_stmt(body)?,
+            StmtKind::While { body, .. } => self.collect_vars_stmt(body, depth)?,
             StmtKind::For { init, body, .. } => {
                 if let Some(init_stmt) = init {
-                    self.collect_vars_stmt(init_stmt)?;
+                    self.collect_vars_stmt(init_stmt, depth + 1)?;
                 }
-                self.collect_vars_stmt(body)?;
+                self.collect_vars_stmt(body, depth + 1)?;
             }
             _ => {}
         }
@@ -818,8 +830,8 @@ impl<'a> Ctx<'a> {
     fn gen_addr(&mut self, e: &Expr) {
         match &e.kind {
             ExprKind::Ident { name } => {
-                let idx = find_local(&self.locals, name);
-                let o = local_offset(&self.locals, name);
+                let idx = self.resolve_local(name);
+                let o = self.resolved_offset(name);
                 if let Some(idx) = idx
                     && let Some(local) = self.locals.get(idx)
                     && local.ty == TypeKind::StructPtr
@@ -830,7 +842,7 @@ impl<'a> Ctx<'a> {
                 self.emit_local_addr("x0", o);
             }
             ExprKind::Member { base, field } => {
-                let base_sid = infer_struct_id(self.program, &self.locals, base);
+                let base_sid = infer_struct_id(self.program, &self.locals, self.depth, base);
                 let off = member(self.program, base_sid, field)
                     .map(|m| m.offset)
                     .unwrap_or(0);
@@ -840,20 +852,20 @@ impl<'a> Ctx<'a> {
                 }
             }
             ExprKind::Index { base, index } => {
-                let bt = infer_type(self.program, &self.locals, base);
+                let bt = infer_type(self.program, &self.locals, self.depth, base);
                 let mut stride: i32 = 8;
                 if bt == TypeKind::CharPtr {
                     stride = 1;
                 } else if bt == TypeKind::Struct {
                     let mut sid: i32 = -1;
                     if let ExprKind::Ident { name } = &base.kind {
-                        if let Some(li) = find_local(&self.locals, name)
+                        if let Some(li) = self.resolve_local(name)
                             && let Some(local) = self.locals.get(li)
                         {
                             sid = local.struct_id;
                         }
                     } else {
-                        sid = infer_struct_id(self.program, &self.locals, base);
+                        sid = infer_struct_id(self.program, &self.locals, self.depth, base);
                     }
                     if sid >= 0
                         && let Some(def) = self.program.structs.get(sid as usize)
@@ -886,7 +898,7 @@ impl<'a> Ctx<'a> {
 
     fn gen_expr(&mut self, e: &Expr) {
         if self.optimization_level >= 1
-            && let Some(cv) = eval_const(self.program, &self.locals, e)
+            && let Some(cv) = eval_const(self.program, &self.locals, self.depth, e)
         {
             self.load_immediate(cv as u64);
             return;
@@ -916,8 +928,8 @@ impl<'a> Ctx<'a> {
                 self.emitf(format!("adr x0, L{}str{}", self.module_id, idx));
             }
             ExprKind::Ident { name } => {
-                let li = find_local(&self.locals, name);
-                let o = local_offset(&self.locals, name);
+                let li = self.resolve_local(name);
+                let o = self.resolved_offset(name);
                 let is_array = li
                     .and_then(|idx| self.locals.get(idx))
                     .map(|l| l.is_array)
@@ -938,7 +950,7 @@ impl<'a> Ctx<'a> {
                 }
             }
             ExprKind::Index { base, index } => {
-                let bt = infer_type(self.program, &self.locals, base);
+                let bt = infer_type(self.program, &self.locals, self.depth, base);
                 let mut stride: i32 = 8;
                 if bt == TypeKind::CharPtr {
                     stride = 1;
@@ -957,7 +969,7 @@ impl<'a> Ctx<'a> {
             }
             ExprKind::Addr { operand } => match &operand.kind {
                 ExprKind::Ident { name } => {
-                    let o = local_offset(&self.locals, name);
+                    let o = self.resolved_offset(name);
                     self.emit_local_addr("x0", o);
                 }
                 ExprKind::Member { .. } | ExprKind::Index { .. } => {
@@ -966,7 +978,7 @@ impl<'a> Ctx<'a> {
                 _ => self.gen_expr(operand),
             },
             ExprKind::Deref { operand } => {
-                let pt = infer_type(self.program, &self.locals, operand);
+                let pt = infer_type(self.program, &self.locals, self.depth, operand);
                 self.gen_expr(operand);
                 self.emit_index_load(pt);
             }
@@ -974,7 +986,7 @@ impl<'a> Ctx<'a> {
                 self.gen_expr(operand);
                 match op {
                     UnaryOp::Neg => {
-                        let t = infer_type(self.program, &self.locals, operand);
+                        let t = infer_type(self.program, &self.locals, self.depth, operand);
                         if t == TypeKind::Double {
                             self.emit("fmov d0, x0");
                             self.emit("fneg d0, d0");
@@ -993,7 +1005,7 @@ impl<'a> Ctx<'a> {
                         self.emit("cset x0, eq");
                     }
                     UnaryOp::BitNot => {
-                        let t = infer_type(self.program, &self.locals, operand);
+                        let t = infer_type(self.program, &self.locals, self.depth, operand);
                         self.emit("mvn x0, x0");
                         self.emit_integer_cast(promote_int(t));
                     }
@@ -1001,7 +1013,7 @@ impl<'a> Ctx<'a> {
                         let is_inc = matches!(op, UnaryOp::PreInc | UnaryOp::PostInc);
                         let is_post = matches!(op, UnaryOp::PostInc | UnaryOp::PostDec);
                         if let ExprKind::Ident { name } = &operand.kind {
-                            let o = local_offset(&self.locals, name);
+                            let o = self.resolved_offset(name);
                             let ty = self.local_type(name);
                             self.emit_scalar_load("x1", o, ty);
                             // Reserve a scratch slot: [sp] is the bottom of the
@@ -1028,7 +1040,7 @@ impl<'a> Ctx<'a> {
                                     self.gen_addr(operand);
                                 }
                                 ExprKind::Index { base, index } => {
-                                    let bt = infer_type(self.program, &self.locals, base);
+                                    let bt = infer_type(self.program, &self.locals, self.depth, base);
                                     let stride: i32 = if bt == TypeKind::CharPtr { 1 } else { 8 };
                                     self.gen_expr(base);
                                     self.emit("sub sp, sp, #16");
@@ -1084,7 +1096,7 @@ impl<'a> Ctx<'a> {
                 self.emitf(format!("{end_l}:"));
             }
             ExprKind::Member { base, field } => {
-                let base_sid = infer_struct_id(self.program, &self.locals, base);
+                let base_sid = infer_struct_id(self.program, &self.locals, self.depth, base);
                 let member_ref = member(self.program, base_sid, field);
                 let mt = member_ref.map(|m| m.ty).unwrap_or(TypeKind::Int);
                 let is_array = member_ref.map(|m| m.is_array).unwrap_or(false);
@@ -1123,12 +1135,12 @@ impl<'a> Ctx<'a> {
                 if *is_type {
                     sz = type_size(self.program, *ty, *struct_id);
                 } else if let Some(inner) = operand
-                    && let Some(s) = member_array_size(self.program, &self.locals, inner)
+                    && let Some(s) = member_array_size(self.program, &self.locals, self.depth, inner)
                 {
                     sz = s;
                 } else if let Some(inner) = operand {
                     if let ExprKind::Ident { name } = &inner.kind {
-                        let idx = find_local(&self.locals, name);
+                        let idx = self.resolve_local(name);
                         let is_array_local = idx
                             .and_then(|i| self.locals.get(i))
                             .map(|l| l.is_array)
@@ -1139,18 +1151,18 @@ impl<'a> Ctx<'a> {
                                 .map(|l| l.size as usize)
                                 .unwrap_or(8);
                         } else {
-                            let t = infer_type(self.program, &self.locals, inner);
+                            let t = infer_type(self.program, &self.locals, self.depth, inner);
                             let sid = if t == TypeKind::Struct {
-                                infer_struct_id(self.program, &self.locals, inner)
+                                infer_struct_id(self.program, &self.locals, self.depth, inner)
                             } else {
                                 -1
                             };
                             sz = type_size(self.program, t, sid);
                         }
                     } else {
-                        let t = infer_type(self.program, &self.locals, inner);
+                        let t = infer_type(self.program, &self.locals, self.depth, inner);
                         let sid = if t == TypeKind::Struct {
-                            infer_struct_id(self.program, &self.locals, inner)
+                            infer_struct_id(self.program, &self.locals, self.depth, inner)
                         } else {
                             -1
                         };
@@ -1164,7 +1176,7 @@ impl<'a> Ctx<'a> {
             }
             ExprKind::Cast { ty, operand, .. } => {
                 self.gen_expr(operand);
-                let from = infer_type(self.program, &self.locals, operand);
+                let from = infer_type(self.program, &self.locals, self.depth, operand);
                 self.emit_conversion(from, *ty);
             }
         }
@@ -1335,7 +1347,7 @@ impl<'a> Ctx<'a> {
                 if let Some(a) = args.first() {
                     self.gen_expr(a);
                     if matches!(a.kind, ExprKind::String { .. })
-                        || infer_type(self.program, &self.locals, a) == TypeKind::CharPtr
+                        || infer_type(self.program, &self.locals, self.depth, a) == TypeKind::CharPtr
                     {
                         is_string_arg = true;
                     }
@@ -1470,7 +1482,7 @@ impl<'a> Ctx<'a> {
             .map(|f| f.params.iter().map(|p| p.ty).collect())
             .unwrap_or_default();
         for (i, arg) in args.iter().enumerate() {
-            let arg_ty = infer_type(self.program, &self.locals, arg);
+            let arg_ty = infer_type(self.program, &self.locals, self.depth, arg);
             if arg_ty == TypeKind::Struct {
                 self.gen_addr(arg);
             } else {
@@ -1500,13 +1512,13 @@ impl<'a> Ctx<'a> {
             self.emit("add sp, sp, #64");
         }
 
-        let fpi = find_local(&self.locals, callee);
+        let fpi = self.resolve_local(callee);
         let is_func_ptr = fpi
             .and_then(|idx| self.locals.get(idx))
             .map(|l| l.ty == TypeKind::FuncPtr)
             .unwrap_or(false);
         if is_func_ptr {
-            let o = local_offset(&self.locals, callee);
+            let o = self.resolved_offset(callee);
             self.emit_local_load("ldr", "x9", o);
             self.emit("blr x9");
         } else {
@@ -1526,13 +1538,13 @@ impl<'a> Ctx<'a> {
         if op == BinaryOp::Assign {
             match &left.kind {
                 ExprKind::Ident { name } => {
-                    let o = local_offset(&self.locals, name);
-                    let li = find_local(&self.locals, name);
+                    let o = self.resolved_offset(name);
+                    let li = self.resolve_local(name);
                     let is_struct = li
                         .and_then(|idx| self.locals.get(idx))
                         .map(|l| l.ty == TypeKind::Struct)
                         .unwrap_or(false);
-                    let rhs_ty = infer_type(self.program, &self.locals, right);
+                    let rhs_ty = infer_type(self.program, &self.locals, self.depth, right);
                     if is_struct && matches!(rhs_ty, TypeKind::Struct | TypeKind::StructPtr) {
                         let sid = li
                             .and_then(|idx| self.locals.get(idx))
@@ -1579,12 +1591,12 @@ impl<'a> Ctx<'a> {
                     return;
                 }
                 ExprKind::Index { base, index } => {
-                    let bt = infer_type(self.program, &self.locals, base);
+                    let bt = infer_type(self.program, &self.locals, self.depth, base);
                     let mut stride: i32 = 8;
                     if bt == TypeKind::CharPtr {
                         stride = 1;
                     } else if bt == TypeKind::Struct {
-                        let sid = infer_struct_id(self.program, &self.locals, base);
+                        let sid = infer_struct_id(self.program, &self.locals, self.depth, base);
                         if sid >= 0
                             && let Some(def) = self.program.structs.get(sid as usize)
                         {
@@ -1607,7 +1619,7 @@ impl<'a> Ctx<'a> {
                     self.emit("sub sp, sp, #16");
                     self.emit("str x0, [sp]");
                     self.gen_expr(right);
-                    let rhs = infer_type(self.program, &self.locals, right);
+                    let rhs = infer_type(self.program, &self.locals, self.depth, right);
                     self.emit_conversion(rhs, element_type(bt));
                     self.emit("ldr x1, [sp]");
                     self.emit("add sp, sp, #16");
@@ -1615,12 +1627,12 @@ impl<'a> Ctx<'a> {
                     return;
                 }
                 ExprKind::Deref { operand } => {
-                    let pt = infer_type(self.program, &self.locals, operand);
+                    let pt = infer_type(self.program, &self.locals, self.depth, operand);
                     self.gen_expr(operand);
                     self.emit("sub sp, sp, #16");
                     self.emit("str x0, [sp]");
                     self.gen_expr(right);
-                    let rhs = infer_type(self.program, &self.locals, right);
+                    let rhs = infer_type(self.program, &self.locals, self.depth, right);
                     self.emit_conversion(rhs, element_type(pt));
                     self.emit("ldr x1, [sp]");
                     self.emit("add sp, sp, #16");
@@ -1628,14 +1640,14 @@ impl<'a> Ctx<'a> {
                     return;
                 }
                 ExprKind::Member { base, field } => {
-                    let base_sid = infer_struct_id(self.program, &self.locals, base);
+                    let base_sid = infer_struct_id(self.program, &self.locals, self.depth, base);
                     let member_ref = member(self.program, base_sid, field);
                     let mt = member_ref.map(|m| m.ty).unwrap_or(TypeKind::Int);
                     self.gen_addr(left);
                     self.emit("sub sp, sp, #16");
                     self.emit("str x0, [sp]");
                     self.gen_expr(right);
-                    let rhs = infer_type(self.program, &self.locals, right);
+                    let rhs = infer_type(self.program, &self.locals, self.depth, right);
                     self.emit_conversion(rhs, mt);
                     self.emit("ldr x1, [sp]");
                     self.emit("add sp, sp, #16");
@@ -1671,7 +1683,7 @@ impl<'a> Ctx<'a> {
                 | BinaryOp::XorAssign
         ) {
             if let ExprKind::Member { base, field } = &left.kind {
-                let base_sid = infer_struct_id(self.program, &self.locals, base);
+                let base_sid = infer_struct_id(self.program, &self.locals, self.depth, base);
                 let mt = member(self.program, base_sid, field)
                     .map(|m| m.ty)
                     .unwrap_or(TypeKind::Int);
@@ -1699,7 +1711,7 @@ impl<'a> Ctx<'a> {
                 return;
             }
             if let ExprKind::Ident { name } = &left.kind {
-                let o = local_offset(&self.locals, name);
+                let o = self.resolved_offset(name);
                 let ty = self.local_type(name);
                 self.emit_scalar_load("x0", o, ty);
                 self.emit("sub sp, sp, #16");
@@ -1713,7 +1725,7 @@ impl<'a> Ctx<'a> {
                 return;
             }
             if let ExprKind::Index { base, .. } = &left.kind {
-                let bt = infer_type(self.program, &self.locals, base);
+                let bt = infer_type(self.program, &self.locals, self.depth, base);
                 self.gen_addr(left);
                 self.emit("sub sp, sp, #16");
                 self.emit("str x0, [sp]");
@@ -1730,7 +1742,7 @@ impl<'a> Ctx<'a> {
                 return;
             }
             if let ExprKind::Deref { operand } = &left.kind {
-                let pt = infer_type(self.program, &self.locals, operand);
+                let pt = infer_type(self.program, &self.locals, self.depth, operand);
                 self.gen_addr(left);
                 self.emit("sub sp, sp, #16");
                 self.emit("str x0, [sp]");
@@ -1753,7 +1765,7 @@ impl<'a> Ctx<'a> {
             && let ExprKind::Int { value, .. } = &right.kind
             && (0..64).contains(value)
         {
-            let shift_ty = promote_int(infer_type(self.program, &self.locals, left));
+            let shift_ty = promote_int(infer_type(self.program, &self.locals, self.depth, left));
             self.gen_expr(left);
             self.emit_integer_cast(shift_ty);
             if op == BinaryOp::ShiftLeft {
@@ -1803,8 +1815,8 @@ impl<'a> Ctx<'a> {
         self.emit("ldr x0, [sp]");
         self.emit("add sp, sp, #16");
 
-        let ltt = infer_type(self.program, &self.locals, left);
-        let rtt = infer_type(self.program, &self.locals, right);
+        let ltt = infer_type(self.program, &self.locals, self.depth, left);
+        let rtt = infer_type(self.program, &self.locals, self.depth, right);
         let floating = matches!(ltt, TypeKind::Float | TypeKind::Double)
             || matches!(rtt, TypeKind::Float | TypeKind::Double);
         let use_double = ltt == TypeKind::Double || rtt == TypeKind::Double;
@@ -2016,7 +2028,7 @@ impl<'a> Ctx<'a> {
 
     fn emit_compound(&mut self, op: BinaryOp, right: &Expr, ty: TypeKind) {
         if is_float_type(ty) {
-            let rt = infer_type(self.program, &self.locals, right);
+            let rt = infer_type(self.program, &self.locals, self.depth, right);
             let use_double = ty == TypeKind::Double;
             let (freg0, freg1) = if use_double {
                 ("d0", "d1")
@@ -2132,9 +2144,11 @@ impl<'a> Ctx<'a> {
         }
         match &s.kind {
             StmtKind::Block { statements } => {
+                self.depth += 1;
                 for st in statements {
                     self.gen_stmt(st, fn_name);
                 }
+                self.depth -= 1;
             }
             StmtKind::VarDecl {
                 ty,
@@ -2147,7 +2161,7 @@ impl<'a> Ctx<'a> {
                     return;
                 };
                 if let ExprKind::InitList { items } = &init_expr.kind {
-                    let base = local_offset(&self.locals, name);
+                    let base = self.resolved_offset(name);
                     let sid = *struct_id;
                     if sid >= 0
                         && let Some(def) = self.program.structs.get(sid as usize)
@@ -2162,9 +2176,9 @@ impl<'a> Ctx<'a> {
                         }
                     }
                 } else {
-                    let o = local_offset(&self.locals, name);
+                    let o = self.resolved_offset(name);
                     let is_struct = *ty == TypeKind::Struct;
-                    let init_ty = infer_type(self.program, &self.locals, init_expr);
+                    let init_ty = infer_type(self.program, &self.locals, self.depth, init_expr);
                     if is_struct && matches!(init_ty, TypeKind::Struct | TypeKind::StructPtr) {
                         let sid = *struct_id;
                         let mut sz: usize = 8;
@@ -2210,7 +2224,7 @@ impl<'a> Ctx<'a> {
                 else_branch,
             } => {
                 if self.optimization_level >= 2
-                    && let Some(cv) = eval_const(self.program, &self.locals, condition)
+                    && let Some(cv) = eval_const(self.program, &self.locals, self.depth, condition)
                 {
                     if cv != 0 {
                         self.gen_stmt(then_branch, fn_name);
@@ -2325,6 +2339,7 @@ impl<'a> Ctx<'a> {
                 let saved_continue = self.continue_stack.len();
                 self.break_stack.push(end_l.clone());
                 self.continue_stack.push(incr_l.clone());
+                self.depth += 1;
                 if let Some(init_stmt) = init {
                     self.gen_stmt(init_stmt, fn_name);
                 }
@@ -2341,6 +2356,7 @@ impl<'a> Ctx<'a> {
                 }
                 self.emitf(format!("b {start_l}"));
                 self.emitf(format!("{end_l}:"));
+                self.depth -= 1;
                 self.break_stack.truncate(saved_break);
                 self.continue_stack.truncate(saved_continue);
             }
@@ -2379,7 +2395,7 @@ impl<'a> Ctx<'a> {
                     if sz == 0 {
                         sz = 8;
                     }
-                    let value_ty = infer_type(self.program, &self.locals, value_expr);
+                    let value_ty = infer_type(self.program, &self.locals, self.depth, value_expr);
                     if returns_struct && value_ty == TypeKind::Struct {
                         self.gen_addr(value_expr);
                     } else {
@@ -2397,7 +2413,7 @@ impl<'a> Ctx<'a> {
                     if returns_struct {
                         self.emit("sub sp, sp, #16");
                         self.emit("str x0, [sp]");
-                        let ret_off = local_offset(&self.locals, "__ret");
+                        let ret_off = self.resolved_offset("__ret");
                         self.emit_local_load("ldr", "x1", ret_off);
                         self.emit("ldr x0, [sp]");
                         self.emit("add sp, sp, #16");
@@ -2545,6 +2561,7 @@ pub fn generate(
         module_id: options.module_id,
         break_stack: Vec::new(),
         continue_stack: Vec::new(),
+        depth: 0,
         program,
     };
 
@@ -2584,7 +2601,7 @@ pub fn generate(
                 }
                 psz = ssz as i32;
             }
-            ctx.add_local(&param.name, psz, false, param.ty, param.struct_id);
+            ctx.add_local(&param.name, psz, false, param.ty, param.struct_id, 0);
         }
         let returns_struct = program
             .functions
@@ -2597,12 +2614,13 @@ pub fn generate(
                 false,
                 TypeKind::StructPtr,
                 fn_decl.return_struct_id,
+                0,
             );
         }
-        ctx.collect_vars_stmt(body)?;
+        ctx.collect_vars_stmt(body, 0)?;
 
         let mut cursor: i32 = 0;
-        for local in &ctx.locals {
+        for local in &mut ctx.locals {
             cursor = cursor
                 .checked_add(local.size)
                 .ok_or(CodegenError::FrameTooLarge)?;
@@ -2612,6 +2630,7 @@ pub fn generate(
                     .checked_add(8 - rem)
                     .ok_or(CodegenError::FrameTooLarge)?;
             }
+            local.offset = -cursor;
         }
         let rem = cursor % 16;
         let frame_size = if rem != 0 {
@@ -2636,9 +2655,9 @@ pub fn generate(
             remaining -= chunk;
         }
         for (i, param) in fn_decl.params.iter().enumerate().take(8) {
-            let off = local_offset(&ctx.locals, &param.name);
+            let off = ctx.resolved_offset(&param.name);
             if param.ty == TypeKind::Struct {
-                let sz = find_local(&ctx.locals, &param.name)
+                let sz = ctx.resolve_local(&param.name)
                     .and_then(|li| ctx.locals.get(li))
                     .map(|l| l.size)
                     .unwrap_or(8);
@@ -2650,10 +2669,10 @@ pub fn generate(
             }
         }
         for (i, param) in fn_decl.params.iter().enumerate().skip(8) {
-            let off = local_offset(&ctx.locals, &param.name);
+            let off = ctx.resolved_offset(&param.name);
             out_local_load_x(&mut out, "x9", 16 + ((i - 8) * 8) as i32);
             if param.ty == TypeKind::Struct {
-                let sz = find_local(&ctx.locals, &param.name)
+                let sz = ctx.resolve_local(&param.name)
                     .and_then(|li| ctx.locals.get(li))
                     .map(|l| l.size)
                     .unwrap_or(8);
@@ -2663,7 +2682,7 @@ pub fn generate(
             }
         }
         if returns_struct {
-            let off = local_offset(&ctx.locals, "__ret");
+            let off = ctx.resolved_offset("__ret");
             out_local_store_x(&mut out, "x8", off);
         }
         if fn_decl.loc.line > 0 {
