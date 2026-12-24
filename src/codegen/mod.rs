@@ -1871,7 +1871,7 @@ impl<'a> Ctx<'a> {
                     } else {
                         "fcmp s0, s1"
                     });
-                    self.emit("cset x0, lt");
+                    self.emit("cset x0, mi");
                 }
                 BinaryOp::Gt => {
                     self.emit(if use_double {
@@ -1887,7 +1887,7 @@ impl<'a> Ctx<'a> {
                     } else {
                         "fcmp s0, s1"
                     });
-                    self.emit("cset x0, le");
+                    self.emit("cset x0, ls");
                 }
                 BinaryOp::Ge => {
                     self.emit(if use_double {

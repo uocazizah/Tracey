@@ -1,0 +1,15 @@
+// case_111.trc: NaN comparisons follow IEEE rules
+// expect_exit: 0
+int main() {
+    double nan = 0.0 / 0.0;
+    if (nan < 1.0) return 1;
+    if (nan <= 1.0) return 2;
+    if (nan > 1.0) return 3;
+    if (nan >= 1.0) return 4;
+    if (nan == nan) return 5;
+    if (!(nan != nan)) return 6;
+    double one = 1.0;
+    if (!(one < 2.0)) return 7;
+    if (!(one <= 1.0)) return 8;
+    return 0;
+}
