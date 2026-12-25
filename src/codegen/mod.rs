@@ -634,6 +634,18 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    /// Stores x0 at the address in x1 using the pointee width.
+    fn emit_mem_store(&mut self, ty: TypeKind) {
+        match ty {
+            TypeKind::Char | TypeKind::Bool => self.emit("strb w0, [x1]"),
+            TypeKind::Short | TypeKind::UnsignedShort => self.emit("strh w0, [x1]"),
+            TypeKind::Int | TypeKind::UnsignedInt | TypeKind::Float => {
+                self.emit("str w0, [x1]")
+            }
+            _ => self.emit("str x0, [x1]"),
+        }
+    }
+
     /// Loads through a pointer/array base type at the address in x0.
     fn emit_index_load(&mut self, bt: TypeKind) {
         match bt {
@@ -1055,19 +1067,18 @@ impl<'a> Ctx<'a> {
                                 }
                                 _ => {}
                             }
+                            let ty = infer_type(self.program, &self.locals, self.depth, operand);
                             self.emit("sub sp, sp, #32");
                             self.emit("str x0, [sp]");
-                            self.emit("ldr x1, [sp]");
-                            self.emit("ldr x1, [x1]");
-                            self.emit("str x1, [sp, #8]");
-                            self.emit("ldr x0, [sp, #8]");
+                            self.emit_mem_load(ty);
+                            self.emit("str x0, [sp, #8]");
                             if is_inc {
                                 self.emit("add x0, x0, #1");
                             } else {
                                 self.emit("sub x0, x0, #1");
                             }
                             self.emit("ldr x1, [sp]");
-                            self.emit("str x0, [x1]");
+                            self.emit_mem_store(ty);
                             if is_post {
                                 self.emit("ldr x0, [sp, #8]");
                             }

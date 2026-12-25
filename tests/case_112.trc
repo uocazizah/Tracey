@@ -1,0 +1,25 @@
+// case_112.trc: increment and decrement respect declared widths
+// expect_exit: 0
+struct S { char a; char b; int c; };
+int main() {
+    struct S s;
+    s.a = 255;
+    s.b = 9;
+    s.c = 3;
+    s.a++;
+    if (s.b != 9) return 1;
+    if (s.c != 3) return 2;
+    if (s.a != 0) return 3;
+    char buf[2];
+    char *p = buf;
+    p[0] = 255;
+    p[1] = 9;
+    (*p)++;
+    if (p[1] != 9) return 4;
+    if (p[0] != 0) return 5;
+    short v = 7;
+    short *sp = &v;
+    (*sp)--;
+    if (v != 6) return 6;
+    return 0;
+}
