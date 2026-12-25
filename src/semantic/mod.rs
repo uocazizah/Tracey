@@ -60,6 +60,7 @@ pub fn is_pointer(t: TypeKind) -> bool {
     matches!(
         t,
         TypeKind::CharPtr
+            | TypeKind::BoolPtr
             | TypeKind::IntPtr
             | TypeKind::UnsignedIntPtr
             | TypeKind::ShortPtr
@@ -81,6 +82,7 @@ pub fn decay_array_type(t: TypeKind) -> TypeKind {
         TypeKind::Int => TypeKind::IntPtr,
         TypeKind::UnsignedInt => TypeKind::UnsignedIntPtr,
         TypeKind::Char => TypeKind::CharPtr,
+        TypeKind::Bool => TypeKind::BoolPtr,
         TypeKind::Short => TypeKind::ShortPtr,
         TypeKind::UnsignedShort => TypeKind::UnsignedShortPtr,
         TypeKind::Long => TypeKind::LongPtr,
@@ -97,6 +99,7 @@ pub fn decay_array_type(t: TypeKind) -> TypeKind {
 pub fn pointer_element_type(t: TypeKind) -> TypeKind {
     match t {
         TypeKind::CharPtr => TypeKind::Char,
+        TypeKind::BoolPtr => TypeKind::Bool,
         TypeKind::IntPtr => TypeKind::Int,
         TypeKind::UnsignedIntPtr => TypeKind::UnsignedInt,
         TypeKind::ShortPtr => TypeKind::Short,

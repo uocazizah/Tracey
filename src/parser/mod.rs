@@ -68,6 +68,7 @@ fn is_pointer_kind(t: TypeKind) -> bool {
     matches!(
         t,
         TypeKind::CharPtr
+            | TypeKind::BoolPtr
             | TypeKind::IntPtr
             | TypeKind::UnsignedIntPtr
             | TypeKind::ShortPtr

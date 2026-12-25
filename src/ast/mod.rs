@@ -23,6 +23,7 @@ pub enum TypeKind {
     UnsignedLongLong,
     SizeT,
     CharPtr,
+    BoolPtr,
     IntPtr,
     UnsignedIntPtr,
     ShortPtr,
@@ -115,6 +116,7 @@ pub fn pointer_to(base: TypeKind) -> Option<TypeKind> {
         TypeKind::Int => Some(TypeKind::IntPtr),
         TypeKind::UnsignedInt => Some(TypeKind::UnsignedIntPtr),
         TypeKind::Char => Some(TypeKind::CharPtr),
+        TypeKind::Bool => Some(TypeKind::BoolPtr),
         TypeKind::Short => Some(TypeKind::ShortPtr),
         TypeKind::UnsignedShort => Some(TypeKind::UnsignedShortPtr),
         TypeKind::Long => Some(TypeKind::LongPtr),
@@ -126,6 +128,7 @@ pub fn pointer_to(base: TypeKind) -> Option<TypeKind> {
         TypeKind::Double => Some(TypeKind::DoublePtr),
         TypeKind::Struct => Some(TypeKind::StructPtr),
         TypeKind::CharPtr
+        | TypeKind::BoolPtr
         | TypeKind::IntPtr
         | TypeKind::UnsignedIntPtr
         | TypeKind::ShortPtr

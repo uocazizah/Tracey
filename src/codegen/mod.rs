@@ -122,6 +122,7 @@ fn is_unsigned_integer_value(t: TypeKind) -> bool {
 fn element_type(t: TypeKind) -> TypeKind {
     match t {
         TypeKind::CharPtr => TypeKind::Char,
+        TypeKind::BoolPtr => TypeKind::Bool,
         TypeKind::UnsignedIntPtr => TypeKind::UnsignedInt,
         TypeKind::ShortPtr => TypeKind::Short,
         TypeKind::UnsignedShortPtr => TypeKind::UnsignedShort,
@@ -143,6 +144,7 @@ fn decay_array_type(t: TypeKind) -> TypeKind {
         TypeKind::Int => TypeKind::IntPtr,
         TypeKind::UnsignedInt => TypeKind::UnsignedIntPtr,
         TypeKind::Char => TypeKind::CharPtr,
+        TypeKind::Bool => TypeKind::BoolPtr,
         TypeKind::Short => TypeKind::ShortPtr,
         TypeKind::UnsignedShort => TypeKind::UnsignedShortPtr,
         TypeKind::Long => TypeKind::LongPtr,
@@ -650,6 +652,7 @@ impl<'a> Ctx<'a> {
     fn emit_index_load(&mut self, bt: TypeKind) {
         match bt {
             TypeKind::CharPtr => self.emit_mem_load(TypeKind::Char),
+            TypeKind::BoolPtr => self.emit_mem_load(TypeKind::Bool),
             TypeKind::ShortPtr => self.emit_mem_load(TypeKind::Short),
             TypeKind::UnsignedShortPtr => self.emit_mem_load(TypeKind::UnsignedShort),
             TypeKind::IntPtr => self.emit_mem_load(TypeKind::Int),
@@ -662,7 +665,7 @@ impl<'a> Ctx<'a> {
     /// Stores x0 through a pointer/array base type at the address in x1.
     fn emit_index_store(&mut self, bt: TypeKind) {
         match bt {
-            TypeKind::CharPtr => self.emit("strb w0, [x1]"),
+            TypeKind::CharPtr | TypeKind::BoolPtr => self.emit("strb w0, [x1]"),
             TypeKind::ShortPtr | TypeKind::UnsignedShortPtr => self.emit("strh w0, [x1]"),
             TypeKind::IntPtr | TypeKind::UnsignedIntPtr | TypeKind::FloatPtr => {
                 self.emit("str w0, [x1]")

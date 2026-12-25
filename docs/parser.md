@@ -23,7 +23,7 @@ The parser and AST live in `src/parser/` and `src/ast/`. This document defines t
 - Function names decay to function pointers.
 - Struct parameters, return values, and pointers are supported. `->` parses as `(*base).field`.
 - A struct member may declare a fixed-size array such as `int vals[3];`, `char name[8];`, or `struct Pair pairs[2];`. Scalar array members use eight-byte element slots; struct array members use the nested struct size and alignment. Array members use `[]`.
-- `bool` array members are rejected with `bool array members are not supported`. Scalar `bool` members and local `bool` arrays remain allowed.
+- `bool` array members are rejected with `bool array members are not supported`. Scalar `bool` members and local `bool` arrays and `bool *` pointers remain allowed.
 - A single member may not exceed `MAX_MEMBER_BYTES` (1 MiB). A struct may not exceed `MAX_STRUCT_BYTES` (1 MiB) after alignment padding. Failures report `Struct member is too large` or `Struct is too large`.
 - Local and typedef array counts are bounded by `MAX_LOCAL_ARRAY_BYTES` (1 MiB) of storage. Larger arrays report `Array size is too large`. The code generator also checks frame size and returns `CodegenError::FrameTooLarge` instead of overflowing.
 - `typedef` supports arrays (`typedef int A[4];`), struct aliases, inline struct definitions (`typedef struct Point { int x; } Point;` and anonymous `typedef struct { int x; } Point;`), function pointers, and nested pointer aliases.

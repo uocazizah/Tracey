@@ -397,3 +397,15 @@ fn semantic_for_loop_variable_not_visible_after() {
         "int main() { for (int i = 0; i < 1; i++) {} return i; }"
     ));
 }
+
+#[test]
+fn semantic_bool_array_index_assignment() {
+    assert!(semantic_ok("int main() { bool a[2]; a[0] = true; return 0; }"));
+}
+
+#[test]
+fn semantic_bool_pointer_deref() {
+    assert!(semantic_ok(
+        "int main() { bool v = true; bool *p = &v; *p = false; return 0; }"
+    ));
+}
