@@ -990,11 +990,13 @@ impl<'d> Analyzer<'d> {
                     struct_id: *struct_id,
                     fn_sig: fn_sig.clone(),
                 };
+                let mut struct_init_ty = None;
                 if vt == TypeKind::Struct
                     && let Some(init_expr) = init
                     && !matches!(init_expr.kind, ExprKind::InitList { .. })
                 {
                     let t = self.check_expr(program, init_expr);
+                    struct_init_ty = Some(t);
                     if t != TypeKind::Struct && t != TypeKind::StructPtr {
                         self.error("Struct initialization is not supported yet", stmt.loc);
                         return;
@@ -1046,7 +1048,10 @@ impl<'d> Analyzer<'d> {
                 if let Some(init_expr) = init
                     && !matches!(init_expr.kind, ExprKind::InitList { .. })
                 {
-                    let t = self.check_expr(program, init_expr);
+                    let t = match struct_init_ty {
+                        Some(t) => t,
+                        None => self.check_expr(program, init_expr),
+                    };
                     if !types_assignable(vt, t) {
                         if is_narrowing_conversion(vt, t) {
                             self.error(

@@ -426,3 +426,11 @@ fn semantic_struct_init_error_reported_once() {
         "expected undefined identifier and struct init error once each"
     );
 }
+
+#[test]
+fn semantic_struct_init_accepted_expression_analyzed_once() {
+    let src = "struct S { int a; }; struct S f(int x) { struct S s; return s; } int main() { struct S t = f(1, 2); return 0; }";
+    let (ok, diag) = analyze_with(src, |_| {});
+    assert!(!ok);
+    assert_eq!(diag.error_count(), 1, "expected one wrong-arity diagnostic");
+}
