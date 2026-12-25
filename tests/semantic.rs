@@ -409,3 +409,14 @@ fn semantic_bool_pointer_deref() {
         "int main() { bool v = true; bool *p = &v; *p = false; return 0; }"
     ));
 }
+
+#[test]
+fn semantic_struct_init_error_reported_once() {
+    let src = "struct S { int a; }; int main() { struct S s; struct S t = s; return 0; }";
+    let (ok, _diag) = analyze_with(src, |_| {});
+    assert!(ok, "struct-to-struct initialization should be accepted");
+    let bad = "struct S { int a; }; int main() { struct S t = missing; return 0; }";
+    let (ok, diag) = analyze_with(bad, |_| {});
+    assert!(!ok);
+    assert_eq!(diag.error_count(), 2, "expected undefined identifier and struct init error once each");
+}

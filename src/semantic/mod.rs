@@ -994,18 +994,11 @@ impl<'d> Analyzer<'d> {
                     && let Some(init_expr) = init
                     && !matches!(init_expr.kind, ExprKind::InitList { .. })
                 {
-                    let t1 = self.check_expr(program, init_expr);
-                    let t2 = self.check_expr(program, init_expr);
-                    if t1 != TypeKind::Struct && t2 != TypeKind::StructPtr {
+                    let t = self.check_expr(program, init_expr);
+                    if t != TypeKind::Struct && t != TypeKind::StructPtr {
                         self.error("Struct initialization is not supported yet", stmt.loc);
                         return;
                     }
-                }
-                if vt == TypeKind::Struct
-                    && let Some(init_expr) = init
-                    && !matches!(init_expr.kind, ExprKind::InitList { .. })
-                {
-                    let _ = self.check_expr(program, init_expr);
                 }
                 if let Some(init_expr) = init
                     && matches!(init_expr.kind, ExprKind::InitList { .. })
