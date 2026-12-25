@@ -1,0 +1,9 @@
+// case_115.trc: later sibling declarations must not shadow outer locals
+// expect_exit: 0
+int main() {
+    int x = 1;
+    { if (x != 1) return 1; }
+    { int x = 2; if (x != 2) return 2; }
+    if (x != 1) return 3;
+    return 0;
+}
