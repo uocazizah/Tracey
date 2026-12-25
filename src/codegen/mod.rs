@@ -1038,6 +1038,7 @@ impl<'a> Ctx<'a> {
                             } else {
                                 self.emit("sub x0, x0, #1");
                             }
+                            self.emit_integer_cast(ty);
                             self.emit_scalar_store("x0", o, ty);
                             if is_post {
                                 self.emit("ldr x0, [sp]");
@@ -1077,6 +1078,7 @@ impl<'a> Ctx<'a> {
                             } else {
                                 self.emit("sub x0, x0, #1");
                             }
+                            self.emit_integer_cast(ty);
                             self.emit("ldr x1, [sp]");
                             self.emit_mem_store(ty);
                             if is_post {

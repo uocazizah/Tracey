@@ -1,0 +1,16 @@
+// case_113.trc: increment expressions expose truncated values
+// expect_exit: 0
+int main() {
+    char c = 127;
+    if (++c >= 0) return 1;
+    if (c != -128) return 2;
+    char d = -128;
+    if (--d != 127) return 3;
+    if (d != 127) return 4;
+    short s = 32767;
+    if (++s >= 0) return 5;
+    if (s != -32768) return 6;
+    unsigned short us = 65535;
+    if (++us != 0) return 7;
+    return 0;
+}
