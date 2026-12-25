@@ -357,7 +357,12 @@ fn type_size(program: &Program, ty: TypeKind, struct_id: i32) -> usize {
     }
 }
 
-fn member_array_size(program: &Program, locals: &[LocalVar], depth: i32, e: &Expr) -> Option<usize> {
+fn member_array_size(
+    program: &Program,
+    locals: &[LocalVar],
+    depth: i32,
+    e: &Expr,
+) -> Option<usize> {
     let ExprKind::Member { base, field } = &e.kind else {
         return None;
     };
@@ -641,9 +646,7 @@ impl<'a> Ctx<'a> {
         match ty {
             TypeKind::Char | TypeKind::Bool => self.emit("strb w0, [x1]"),
             TypeKind::Short | TypeKind::UnsignedShort => self.emit("strh w0, [x1]"),
-            TypeKind::Int | TypeKind::UnsignedInt | TypeKind::Float => {
-                self.emit("str w0, [x1]")
-            }
+            TypeKind::Int | TypeKind::UnsignedInt | TypeKind::Float => self.emit("str w0, [x1]"),
             _ => self.emit("str x0, [x1]"),
         }
     }
@@ -1056,7 +1059,8 @@ impl<'a> Ctx<'a> {
                                     self.gen_addr(operand);
                                 }
                                 ExprKind::Index { base, index } => {
-                                    let bt = infer_type(self.program, &self.locals, self.depth, base);
+                                    let bt =
+                                        infer_type(self.program, &self.locals, self.depth, base);
                                     let stride: i32 = if bt == TypeKind::CharPtr { 1 } else { 8 };
                                     self.gen_expr(base);
                                     self.emit("sub sp, sp, #16");
@@ -1151,7 +1155,8 @@ impl<'a> Ctx<'a> {
                 if *is_type {
                     sz = type_size(self.program, *ty, *struct_id);
                 } else if let Some(inner) = operand
-                    && let Some(s) = member_array_size(self.program, &self.locals, self.depth, inner)
+                    && let Some(s) =
+                        member_array_size(self.program, &self.locals, self.depth, inner)
                 {
                     sz = s;
                 } else if let Some(inner) = operand {
@@ -1363,7 +1368,8 @@ impl<'a> Ctx<'a> {
                 if let Some(a) = args.first() {
                     self.gen_expr(a);
                     if matches!(a.kind, ExprKind::String { .. })
-                        || infer_type(self.program, &self.locals, self.depth, a) == TypeKind::CharPtr
+                        || infer_type(self.program, &self.locals, self.depth, a)
+                            == TypeKind::CharPtr
                     {
                         is_string_arg = true;
                     }
@@ -2673,7 +2679,8 @@ pub fn generate(
         for (i, param) in fn_decl.params.iter().enumerate().take(8) {
             let off = ctx.resolved_offset(&param.name);
             if param.ty == TypeKind::Struct {
-                let sz = ctx.resolve_local(&param.name)
+                let sz = ctx
+                    .resolve_local(&param.name)
                     .and_then(|li| ctx.locals.get(li))
                     .map(|l| l.size)
                     .unwrap_or(8);
@@ -2688,7 +2695,8 @@ pub fn generate(
             let off = ctx.resolved_offset(&param.name);
             out_local_load_x(&mut out, "x9", 16 + ((i - 8) * 8) as i32);
             if param.ty == TypeKind::Struct {
-                let sz = ctx.resolve_local(&param.name)
+                let sz = ctx
+                    .resolve_local(&param.name)
                     .and_then(|li| ctx.locals.get(li))
                     .map(|l| l.size)
                     .unwrap_or(8);

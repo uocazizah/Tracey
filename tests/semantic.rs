@@ -400,7 +400,9 @@ fn semantic_for_loop_variable_not_visible_after() {
 
 #[test]
 fn semantic_bool_array_index_assignment() {
-    assert!(semantic_ok("int main() { bool a[2]; a[0] = true; return 0; }"));
+    assert!(semantic_ok(
+        "int main() { bool a[2]; a[0] = true; return 0; }"
+    ));
 }
 
 #[test]
@@ -418,5 +420,9 @@ fn semantic_struct_init_error_reported_once() {
     let bad = "struct S { int a; }; int main() { struct S t = missing; return 0; }";
     let (ok, diag) = analyze_with(bad, |_| {});
     assert!(!ok);
-    assert_eq!(diag.error_count(), 2, "expected undefined identifier and struct init error once each");
+    assert_eq!(
+        diag.error_count(),
+        2,
+        "expected undefined identifier and struct init error once each"
+    );
 }
