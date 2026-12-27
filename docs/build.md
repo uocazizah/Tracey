@@ -19,7 +19,7 @@ cargo clippy --all-targets  # lint check
 cargo fmt --check           # formatting check
 ```
 
-The package version is defined in `Cargo.toml`.
+The package version is defined in `Cargo.toml`. Repository-local Cargo configuration limits parallel compilation to four jobs (`.cargo/config.toml`).
 
 ## Host and target
 
