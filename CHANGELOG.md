@@ -12,6 +12,23 @@ Release channels and the release process are described in
 
 Nothing yet.
 
+## [0.1.2] - 2026-12-28
+
+Patch release for the stable channel.
+
+### Fixed
+
+- Local variable shadowing now resolves by active lexical scope; later sibling scopes no longer shadow earlier ones, and `for`-init declarations stay scoped to their loop.
+- Increment and decrement through pointers, array elements, and struct members use the declared width and normalize their expression result.
+- Floating-point `<` and `<=` use IEEE-correct condition codes so NaN comparisons are false.
+- Local `bool` arrays and `bool *` pointers are supported across parsing, semantic checks, and code generation.
+- Struct initializers are analyzed once, avoiding duplicate diagnostics.
+
+### Changed
+
+- Repository Cargo configuration limits compilation to four parallel jobs, and `dev`/`test` profiles omit debug info for faster rebuilds.
+- The `release` profile uses `panic = "abort"` and strips debug info for smaller binaries while keeping parallel codegen units.
+
 ## [0.1.1] - 2026-12-21
 
 Patch release for the stable channel.
@@ -145,6 +162,7 @@ is available with `git log`; notable milestones:
 - 2026-12-20: Rust rewrite merged (#39); community files, daily Dependabot,
   and `actions/cache` v6.
 
-[Unreleased]: https://github.com/uocazizah/Tracey/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/uocazizah/Tracey/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/uocazizah/Tracey/releases/tag/v0.1.2
 [0.1.1]: https://github.com/uocazizah/Tracey/releases/tag/v0.1.1
 [0.1.0]: https://github.com/uocazizah/Tracey/releases/tag/v0.1.0
