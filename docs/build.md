@@ -19,7 +19,7 @@ cargo clippy --all-targets  # lint check
 cargo fmt --check           # formatting check
 ```
 
-The package version is defined in `Cargo.toml`. Repository-local Cargo configuration limits parallel compilation to four jobs (`.cargo/config.toml`).
+The package version is defined in `Cargo.toml`. Repository-local Cargo configuration limits parallel compilation to four jobs (`.cargo/config.toml`). The `dev` and `test` profiles disable debug info for faster rebuilds; the `release` profile uses `opt-level = 3`, 16 codegen units without LTO for faster parallel builds, `panic = "abort"`, and strips debug info.
 
 ## Host and target
 

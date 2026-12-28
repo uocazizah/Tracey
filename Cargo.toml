@@ -10,3 +10,20 @@ edition = "2024"
 unwrap_used = "deny"
 expect_used = "deny"
 indexing_slicing = "deny"
+
+[profile.dev]
+# Fast incremental rebuilds for day-to-day development.
+debug = 0
+incremental = true
+
+[profile.test]
+# Test binaries do not need DWARF line tables.
+debug = 0
+
+[profile.release]
+# Smaller, faster release binaries with cross-module optimization.
+opt-level = 3
+lto = false
+codegen-units = 16
+panic = "abort"
+strip = "debuginfo"
