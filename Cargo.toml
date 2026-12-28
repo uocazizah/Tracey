@@ -21,7 +21,7 @@ incremental = true
 debug = 0
 
 [profile.release]
-# Smaller, faster release binaries with cross-module optimization.
+# Smaller release binaries; keep codegen units parallel for faster builds.
 opt-level = 3
 lto = false
 codegen-units = 16
