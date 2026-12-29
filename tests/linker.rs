@@ -173,7 +173,7 @@ helper:
 
     // Program header
     assert_eq!(u32_at(&bytes, 64), elf::PT_LOAD);
-    assert_eq!(u32_at(&bytes, 68), elf::PF_R | elf::PF_X);
+    assert_eq!(u32_at(&bytes, 68), elf::PF_R | elf::PF_X | elf::PF_W);
     assert_eq!(u64_at(&bytes, 72), 0);
     assert_eq!(u64_at(&bytes, 80), 0x400000);
     assert_eq!(u64_at(&bytes, 88), 0x400000);

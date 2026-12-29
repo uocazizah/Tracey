@@ -36,6 +36,6 @@ The executable contains the ELF header, one program header, the loaded image, an
 ## Limitations
 
 - Static linking only; no libc or dynamic loader.
-- Single text segment (`PT_LOAD`).
+- Single load segment (`PT_LOAD`) holding code, string literals, and global variable slots. The segment is writable (`PF_R | PF_X | PF_W`) because the assembler shares one flat output blob for `.text` and `.data`; separating read-only and writable segments is future work.
 - No common-symbol merging, GOT, PLT, or section garbage collection.
 - Only the three relocation types emitted by `traceyas` are rewritten.

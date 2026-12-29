@@ -754,7 +754,7 @@ fn write_output(
 
     let phdr = elf::Phdr {
         p_type: elf::PT_LOAD,
-        p_flags: elf::PF_R | elf::PF_X,
+        p_flags: elf::PF_R | elf::PF_X | elf::PF_W,
         p_offset: 0,
         p_vaddr: LINK_BASE_VA,
         p_paddr: LINK_BASE_VA,
@@ -796,7 +796,7 @@ fn write_output(
         &elf::Shdr {
             sh_name: offset_text,
             sh_type: elf::SHT_PROGBITS,
-            sh_flags: elf::SHF_ALLOC | elf::SHF_EXECINSTR,
+            sh_flags: elf::SHF_ALLOC | elf::SHF_EXECINSTR | elf::SHF_WRITE,
             sh_addr: LINK_CODE_BASE_VA,
             sh_offset: LINK_TEXT_FILE_OFFSET,
             sh_size: text.len() as u64,
