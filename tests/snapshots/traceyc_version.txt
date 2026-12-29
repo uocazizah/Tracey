@@ -1,4 +1,4 @@
-traceyc version 0.1.2
+traceyc version 0.2.0
 Target: native
 ABI: 64-bit
 Toolchain: rustc (edition 2024)

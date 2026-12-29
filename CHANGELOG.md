@@ -10,6 +10,10 @@ Release channels and the release process are described in
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.2.0] - 2026-12-29
+
 ### Added
 
 - File-scope (global) variables of scalar and pointer types with optional
@@ -170,7 +174,8 @@ is available with `git log`; notable milestones:
 - 2026-12-20: Rust rewrite merged (#39); community files, daily Dependabot,
   and `actions/cache` v6.
 
-[Unreleased]: https://github.com/uocazizah/Tracey/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/uocazizah/Tracey/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/uocazizah/Tracey/releases/tag/v0.2.0
 [0.1.2]: https://github.com/uocazizah/Tracey/releases/tag/v0.1.2
 [0.1.1]: https://github.com/uocazizah/Tracey/releases/tag/v0.1.1
 [0.1.0]: https://github.com/uocazizah/Tracey/releases/tag/v0.1.0
