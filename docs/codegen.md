@@ -47,6 +47,10 @@ The code generator accepts `-O0` through `-O3`.
 - `-O2` and above: dead-branch elimination for `if` statements whose condition folds to a constant. The untaken branch is not emitted.
 - `-O3` currently behaves like `-O2`.
 
+## Global variables
+
+Each file-scope variable gets one eight-byte `.quad` slot in the `.data` area of the flat output blob, labeled `L<module_id>glob_<name>`. The slot starts with the folded constant initializer (zero when none is given) sign- or zero-extended for the declared width. Reads and writes compute the address with `adr` into `x16` and then use the same width- and signedness-specific load and store instructions as locals. Global function pointers and global arrays are rejected during semantic analysis, so code generation only sees scalar, pointer, float, double, and boolean globals.
+
 ## Limitations
 
 - AArch64 is the only implemented target.

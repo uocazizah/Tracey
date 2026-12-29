@@ -23,6 +23,7 @@ The full walkthrough is in [docs/usage.md](docs/usage.md).
 - Built-in types: `int`, `bool`, `char`, `short`, `long`, `float`, `double`, signed and unsigned variants, `size_t`, and pointers.
 - Functions with parameters, `void`, forward references, and function pointers.
 - Local variables, fixed-size arrays, and file-scope `struct` definitions with member access and positional brace initializers.
+- File-scope (global) variables of scalar and pointer types with optional constant initializers and zero initialization.
 - Statements: `if`/`else`, `while`, `do`/`while`, `for`, `switch`/`case`/`default`, `break`, `continue`, `goto`, labels, `return`, blocks, and expression statements.
 - Expressions: arithmetic, comparisons, logical and bitwise operators, shifts, ternary `?:`, `++`/`--`, assignment and compound assignment, casts such as `(int)value`, indexing, address-of, dereference, and `sizeof` for scalars, pointers, arrays, and structs. Integer literals accept decimal, hexadecimal (`0x`), and binary (`0b`) forms.
 - Standard library declarations in `lib/stdio.htrc`: `print`, `printf`, `puts`, `putchar`, `getchar`, `fget`, `fgets`, `scanf`, `scanfs`, `input_int`, and `input_str`.
@@ -34,6 +35,7 @@ Known limits:
 - The target is AArch64 Linux only.
 - `switch` falls through and compiles to a comparison chain; there is no jump table.
 - Struct parameters are passed by value. Struct returns use the hidden `x8` result pointer.
+- Global variables must be scalars or pointers with constant initializers; global arrays, struct values, and function pointers are not supported yet.
 
 ## Repository layout
 

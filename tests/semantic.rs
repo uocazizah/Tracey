@@ -434,3 +434,55 @@ fn semantic_struct_init_accepted_expression_analyzed_once() {
     assert!(!ok);
     assert_eq!(diag.error_count(), 1, "expected one wrong-arity diagnostic");
 }
+
+#[test]
+fn semantic_global_variables() {
+    assert!(semantic_ok(
+        "int counter = 10; int read() { return counter; } int main() { counter = counter + 1; counter += 2; counter++; return read(); }"
+    ));
+    assert!(semantic_ok(
+        "char c = 'A'; bool b = true; double d = 1.5; int main() { c = (char)(c + 1); b = false; return 0; }"
+    ));
+    // A local shadows a global of the same name.
+    assert!(semantic_ok(
+        "int value = 1; int main() { int value = 2; return value; }"
+    ));
+}
+
+#[test]
+fn semantic_global_errors() {
+    let (ok, diag) = analyze_with("int x = 1; int x = 2; int main() { return 0; }", |_| {});
+    assert!(!ok);
+    assert!(
+        diag.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("Redeclaration"))
+    );
+
+    let (ok, diag) = analyze_with(
+        "int x = 1; int main() { int x = 2; return 0; } int g = x;",
+        |_| {},
+    );
+    assert!(!ok);
+    assert!(
+        diag.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("constant expression"))
+    );
+
+    let (ok, diag) = analyze_with("int arr[4]; int main() { return 0; }", |_| {});
+    assert!(!ok);
+    assert!(
+        diag.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("Global arrays are not supported yet"))
+    );
+
+    let (ok, diag) = analyze_with("void nothing; int main() { return 0; }", |_| {});
+    assert!(!ok);
+    assert!(
+        diag.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("Variable cannot have type void"))
+    );
+}

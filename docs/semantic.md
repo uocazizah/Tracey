@@ -38,6 +38,8 @@ The parser resolves `typedef` aliases before analysis. Array aliases keep their 
 
 ## Global scope and built-ins
 
+Global variables declared at file scope are visible to every function and may appear before or after the functions that use them. A local declaration in an inner scope shadows a global with the same name. Global variables must have a scalar or pointer type; global arrays, struct values, and function pointers are rejected with diagnostics in this bootstrap stage. An optional global initializer must pass the same assignment and narrowing rules as a local initializer and must be a constant expression (integer, boolean, character, or floating-point literal with constant unary/binary operators; identifiers and calls are rejected with `Global initializer must be a constant expression`).
+
 All top-level functions are declared before function bodies are checked, so forward references work.
 
 Built-in functions:

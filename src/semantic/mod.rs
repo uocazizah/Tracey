@@ -1,8 +1,9 @@
 //! Semantic analyzer mirroring `general/semantic/`.
 
 use crate::ast::{
-    BinaryOp, Expr, ExprKind, FuncSig, FunctionDecl, Program, Stmt, StmtKind, StructMember,
-    TypeKind, UnaryOp, common_integer_type, pointer_to, promote_int,
+    BinaryOp, Expr, ExprKind, FuncSig, FunctionDecl, GlobalDecl, Program, Stmt, StmtKind,
+    StructMember, TypeKind, UnaryOp, common_integer_type, eval_float_const, eval_int_const,
+    pointer_to, promote_int,
 };
 use crate::diagnostics::{DiagnosticEngine, Severity, Span};
 
@@ -331,6 +332,50 @@ impl<'d> Analyzer<'d> {
             }
         }
         None
+    }
+
+    fn check_global(&mut self, program: &Program, g: &GlobalDecl) {
+        if g.ty == TypeKind::Void {
+            self.error("Variable cannot have type void", g.loc);
+            return;
+        }
+        if g.ty == TypeKind::Struct {
+            self.error("Global struct variables are not supported yet", g.loc);
+            return;
+        }
+        if g.array_size > 0 {
+            self.error("Global arrays are not supported yet", g.loc);
+            return;
+        }
+        if g.ty == TypeKind::FuncPtr {
+            self.error(
+                "Global function pointer variables are not supported yet",
+                g.loc,
+            );
+            return;
+        }
+        let Some(init_expr) = &g.init else {
+            return;
+        };
+        let t = self.check_expr(program, init_expr);
+        if !types_assignable(g.ty, t) {
+            if is_narrowing_conversion(g.ty, t) {
+                self.error(
+                    "Narrowing conversion requires an explicit cast",
+                    init_expr.loc,
+                );
+                self.diag.tip("insert an explicit cast such as (int)value");
+            } else {
+                self.error("Type mismatch in global initializer", init_expr.loc);
+            }
+            return;
+        }
+        if eval_int_const(init_expr).is_none() && eval_float_const(init_expr).is_none() {
+            self.error(
+                "Global initializer must be a constant expression",
+                init_expr.loc,
+            );
+        }
     }
 
     fn check_expr(&mut self, program: &Program, expr: &Expr) -> TypeKind {
@@ -1244,6 +1289,22 @@ impl<'d> Analyzer<'d> {
 pub fn analyze(program: &mut Program, diag: &mut DiagnosticEngine) -> bool {
     let mut analyzer = Analyzer::new(diag);
     analyzer.push_scope();
+    for g in &program.globals {
+        let mut gt = g.ty;
+        if g.array_size > 0 {
+            gt = decay_array_type(gt);
+        }
+        let sym = Symbol {
+            ty: gt,
+            is_function: false,
+            arity: 0,
+            struct_id: g.struct_id,
+            fn_sig: g.fn_sig.clone(),
+        };
+        let name = g.name.clone();
+        let loc = g.loc;
+        analyzer.declare(&name, sym, loc);
+    }
     for f in &program.functions {
         let sym = Symbol {
             ty: f.return_type,
@@ -1256,12 +1317,19 @@ pub fn analyze(program: &mut Program, diag: &mut DiagnosticEngine) -> bool {
         let loc = f.loc;
         analyzer.declare(&name, sym, loc);
     }
-    for i in 0..program.functions.len() {
-        let fn_decl = match program.functions.get(i) {
-            Some(f) => f,
+    for i in 0..program.globals.len() {
+        let g = match program.globals.get(i) {
+            Some(g) => g.clone(),
             None => continue,
         };
-        analyzer.check_function(program, fn_decl);
+        analyzer.check_global(program, &g);
+    }
+    for i in 0..program.functions.len() {
+        let fn_decl = match program.functions.get(i) {
+            Some(f) => f.clone(),
+            None => continue,
+        };
+        analyzer.check_function(program, &fn_decl);
     }
     analyzer.pop_scope();
     !analyzer.had_error

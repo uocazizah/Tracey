@@ -343,3 +343,33 @@ fn parser_rejects_oversized_typedef_array_counts() {
         "typedef int Big[131072]; int main() { return 0; }"
     ));
 }
+
+#[test]
+fn parser_global_variables() {
+    let (program, diag) = parse_into_program(
+        "int counter = 10;\nchar mark = 'A';\ndouble ratio = 1.5;\nint main() { return counter; }\n",
+    );
+    assert!(!diag.had_error(), "diags: {:?}", diag.diagnostics());
+    assert_eq!(program.globals.len(), 3);
+    assert_eq!(program.globals[0].name, "counter");
+    assert_eq!(program.globals[0].ty, tracey::ast::TypeKind::Int);
+    assert!(program.globals[0].init.is_some());
+    assert_eq!(program.globals[1].name, "mark");
+    assert_eq!(program.globals[1].ty, tracey::ast::TypeKind::Char);
+    assert_eq!(program.globals[2].name, "ratio");
+    assert_eq!(program.globals[2].ty, tracey::ast::TypeKind::Double);
+    assert_eq!(program.functions.len(), 1);
+}
+
+#[test]
+fn parser_global_without_initializer() {
+    let (program, diag) = parse_into_program("int g; int main() { g = 1; return g; }");
+    assert!(!diag.had_error(), "diags: {:?}", diag.diagnostics());
+    assert_eq!(program.globals.len(), 1);
+    assert!(program.globals[0].init.is_none());
+}
+
+#[test]
+fn parser_global_and_function_pointer_variable() {
+    assert!(parse_source("int (*fp)(int); int main() { return 0; }"));
+}

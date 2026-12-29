@@ -1,8 +1,9 @@
 //! AArch64 code generator mirroring `general/codegen/`.
 
 use crate::ast::{
-    BinaryOp, Expr, ExprKind, Program, Stmt, StmtKind, StructMember, TypeKind, UnaryOp,
-    common_integer_type, is_unsigned_int_kind, pointer_to, promote_int,
+    BinaryOp, Expr, ExprKind, GlobalDecl, Program, Stmt, StmtKind, StructMember, TypeKind, UnaryOp,
+    common_integer_type, eval_float_const, eval_int_const, is_unsigned_int_kind, pointer_to,
+    promote_int,
 };
 
 /// Target architectures; only AArch64 is implemented.
@@ -250,7 +251,12 @@ fn infer_type(program: &Program, locals: &[LocalVar], scopes: &[i32], e: &Expr) 
         ExprKind::Char { .. } => TypeKind::Char,
         ExprKind::Ident { name } => match find_local(locals, name, scopes) {
             Some(idx) => locals.get(idx).map(|l| l.ty).unwrap_or(TypeKind::Int),
-            None => TypeKind::Int,
+            None => program
+                .globals
+                .iter()
+                .find(|g| g.name == *name)
+                .map(|g| g.ty)
+                .unwrap_or(TypeKind::Int),
         },
         ExprKind::Index { base, .. } => {
             let bt = infer_type(program, locals, scopes, base);
@@ -603,6 +609,51 @@ impl<'a> Ctx<'a> {
             .unwrap_or(TypeKind::Int)
     }
 
+    fn global_type(&self, name: &str) -> Option<TypeKind> {
+        self.program
+            .globals
+            .iter()
+            .find(|g| g.name == name)
+            .map(|g| g.ty)
+    }
+
+    fn global_label(&self, name: &str) -> String {
+        format!("L{}glob_{}", self.module_id, name)
+    }
+
+    fn emit_global_addr(&mut self, reg: &str, name: &str) {
+        let label = self.global_label(name);
+        self.emitf(format!("adr {reg}, {label}"));
+    }
+
+    /// Loads a scalar global using its declared width and signedness.
+    fn emit_global_load(&mut self, xreg: &str, name: &str, ty: TypeKind) {
+        let wreg = xreg.replacen('x', "w", 1);
+        self.emit_global_addr("x16", name);
+        match ty {
+            TypeKind::Char => self.emitf(format!("ldrsb {xreg}, [x16]")),
+            TypeKind::Short => self.emitf(format!("ldrsh {xreg}, [x16]")),
+            TypeKind::UnsignedShort => self.emitf(format!("ldrh {wreg}, [x16]")),
+            TypeKind::Int => self.emitf(format!("ldrsw {xreg}, [x16]")),
+            TypeKind::UnsignedInt | TypeKind::Float => self.emitf(format!("ldr {wreg}, [x16]")),
+            _ => self.emitf(format!("ldr {xreg}, [x16]")),
+        }
+    }
+
+    /// Stores `xreg` into a scalar global using its declared width.
+    fn emit_global_store(&mut self, xreg: &str, name: &str, ty: TypeKind) {
+        let wreg = xreg.replacen('x', "w", 1);
+        self.emit_global_addr("x16", name);
+        match ty {
+            TypeKind::Char | TypeKind::Bool => self.emitf(format!("strb {wreg}, [x16]")),
+            TypeKind::Short | TypeKind::UnsignedShort => self.emitf(format!("strh {wreg}, [x16]")),
+            TypeKind::Int | TypeKind::UnsignedInt | TypeKind::Float => {
+                self.emitf(format!("str {wreg}, [x16]"))
+            }
+            _ => self.emitf(format!("str {xreg}, [x16]")),
+        }
+    }
+
     /// Loads a scalar local using its declared width and signedness.
     fn emit_scalar_load(&mut self, xreg: &str, off: i32, ty: TypeKind) {
         let wreg = xreg.replacen('x', "w", 1);
@@ -860,6 +911,10 @@ impl<'a> Ctx<'a> {
             ExprKind::Ident { name } => {
                 let idx = self.resolve_local(name);
                 let o = self.resolved_offset(name);
+                if idx.is_none() && self.global_type(name).is_some() {
+                    self.emit_global_addr("x0", name);
+                    return;
+                }
                 if let Some(idx) = idx
                     && let Some(local) = self.locals.get(idx)
                     && local.ty == TypeKind::StructPtr
@@ -970,6 +1025,12 @@ impl<'a> Ctx<'a> {
                     self.emitf(format!("adr x0, {name}"));
                     return;
                 }
+                if li.is_none()
+                    && let Some(gt) = self.global_type(name)
+                {
+                    self.emit_global_load("x0", name, gt);
+                    return;
+                }
                 if is_array {
                     self.emit_local_addr("x0", o);
                 } else {
@@ -997,8 +1058,12 @@ impl<'a> Ctx<'a> {
             }
             ExprKind::Addr { operand } => match &operand.kind {
                 ExprKind::Ident { name } => {
-                    let o = self.resolved_offset(name);
-                    self.emit_local_addr("x0", o);
+                    if self.resolve_local(name).is_none() && self.global_type(name).is_some() {
+                        self.emit_global_addr("x0", name);
+                    } else {
+                        let o = self.resolved_offset(name);
+                        self.emit_local_addr("x0", o);
+                    }
                 }
                 ExprKind::Member { .. } | ExprKind::Index { .. } => {
                     self.gen_addr(operand);
@@ -1041,9 +1106,19 @@ impl<'a> Ctx<'a> {
                         let is_inc = matches!(op, UnaryOp::PreInc | UnaryOp::PostInc);
                         let is_post = matches!(op, UnaryOp::PostInc | UnaryOp::PostDec);
                         if let ExprKind::Ident { name } = &operand.kind {
+                            let global_modify = self.resolve_local(name).is_none()
+                                && self.global_type(name).is_some();
                             let o = self.resolved_offset(name);
-                            let ty = self.local_type(name);
-                            self.emit_scalar_load("x1", o, ty);
+                            let ty = if global_modify {
+                                self.global_type(name).unwrap_or(TypeKind::Int)
+                            } else {
+                                self.local_type(name)
+                            };
+                            if global_modify {
+                                self.emit_global_load("x1", name, ty);
+                            } else {
+                                self.emit_scalar_load("x1", o, ty);
+                            }
                             // Reserve a scratch slot: [sp] is the bottom of the
                             // frame and would otherwise clobber a local.
                             self.emit("sub sp, sp, #16");
@@ -1055,7 +1130,11 @@ impl<'a> Ctx<'a> {
                                 self.emit("sub x0, x0, #1");
                             }
                             self.emit_integer_cast(ty);
-                            self.emit_scalar_store("x0", o, ty);
+                            if global_modify {
+                                self.emit_global_store("x0", name, ty);
+                            } else {
+                                self.emit_scalar_store("x0", o, ty);
+                            }
                             if is_post {
                                 self.emit("ldr x0, [sp]");
                             }
@@ -1581,8 +1660,18 @@ impl<'a> Ctx<'a> {
         if op == BinaryOp::Assign {
             match &left.kind {
                 ExprKind::Ident { name } => {
-                    let o = self.resolved_offset(name);
                     let li = self.resolve_local(name);
+                    if li.is_none()
+                        && let Some(dst) = self.global_type(name)
+                    {
+                        let rhs_ty =
+                            infer_type(self.program, &self.locals, &self.scope_stack, right);
+                        self.gen_expr(right);
+                        self.emit_conversion(rhs_ty, dst);
+                        self.emit_global_store("x0", name, dst);
+                        return;
+                    }
+                    let o = self.resolved_offset(name);
                     let is_struct = li
                         .and_then(|idx| self.locals.get(idx))
                         .map(|l| l.ty == TypeKind::Struct)
@@ -1756,6 +1845,20 @@ impl<'a> Ctx<'a> {
                 return;
             }
             if let ExprKind::Ident { name } = &left.kind {
+                if self.resolve_local(name).is_none()
+                    && let Some(ty) = self.global_type(name)
+                {
+                    self.emit_global_load("x0", name, ty);
+                    self.emit("sub sp, sp, #16");
+                    self.emit("str x0, [sp]");
+                    self.gen_expr(right);
+                    self.emit("mov x1, x0");
+                    self.emit("ldr x0, [sp]");
+                    self.emit("add sp, sp, #16");
+                    self.emit_compound(op, right, ty);
+                    self.emit_global_store("x0", name, ty);
+                    return;
+                }
                 let o = self.resolved_offset(name);
                 let ty = self.local_type(name);
                 self.emit_scalar_load("x0", o, ty);
@@ -2576,6 +2679,44 @@ fn out_struct_param_copy(
     out.push_str(&format!(".Lpcopy_done_{fn_name}_{index}:\n"));
 }
 
+fn global_init_bits(g: &GlobalDecl) -> u64 {
+    let Some(init) = &g.init else {
+        return 0;
+    };
+    match g.ty {
+        TypeKind::Float => {
+            let v = eval_float_const(init)
+                .or_else(|| eval_int_const(init).map(|i| i as f64))
+                .unwrap_or(0.0);
+            (v as f32).to_bits() as u64
+        }
+        TypeKind::Double => {
+            let v = eval_float_const(init)
+                .or_else(|| eval_int_const(init).map(|i| i as f64))
+                .unwrap_or(0.0);
+            v.to_bits()
+        }
+        TypeKind::Bool => u64::from(eval_int_const(init).unwrap_or(0) != 0),
+        TypeKind::Char => i64::from(eval_int_const(init).unwrap_or(0) as i8) as u64,
+        TypeKind::Short => i64::from(eval_int_const(init).unwrap_or(0) as i16) as u64,
+        TypeKind::UnsignedShort => u64::from(eval_int_const(init).unwrap_or(0) as u16),
+        TypeKind::Int => i64::from(eval_int_const(init).unwrap_or(0) as i32) as u64,
+        TypeKind::UnsignedInt => u64::from(eval_int_const(init).unwrap_or(0) as u32),
+        _ => eval_int_const(init).unwrap_or(0) as u64,
+    }
+}
+
+fn emit_global_table(out: &mut String, module_id: i32, globals: &[GlobalDecl]) {
+    if globals.is_empty() {
+        return;
+    }
+    out.push_str("    .data\n");
+    for g in globals {
+        out.push_str(&format!("L{module_id}glob_{}:\n", g.name));
+        out.push_str(&format!("    .quad {}\n", global_init_bits(g)));
+    }
+}
+
 fn emit_string_table(out: &mut String, module_id: i32, strtab: &[StrEntry]) {
     if strtab.is_empty() {
         return;
@@ -2763,6 +2904,7 @@ pub fn generate(
         crate::runtime::emit_runtime_helpers(&mut out, arch);
     }
 
+    emit_global_table(&mut out, options.module_id, &program.globals);
     emit_string_table(&mut out, options.module_id, &ctx.strtab);
     Ok(out)
 }

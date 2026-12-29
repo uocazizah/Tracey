@@ -10,7 +10,15 @@ Release channels and the release process are described in
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- File-scope (global) variables of scalar and pointer types with optional
+  constant initializers. Globals are visible to every function, can be read
+  and written (including compound assignment and `++`/`--`), and are stored
+  in eight-byte data slots. Local declarations shadow globals. Global
+  arrays, struct values, and function pointers are rejected for now.
+- The internal assembler accepts a `.quad` data directive and the linker
+  maps the single load segment as writable so global slots can be modified.
 
 ## [0.1.2] - 2026-12-28
 

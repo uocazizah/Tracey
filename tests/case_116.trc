@@ -1,0 +1,27 @@
+// case_116.trc: global variables across functions and widths
+// expect_exit: 77
+// expect_stdout: 42
+int counter = 40;
+char mark = 'A';
+bool flag = true;
+double ratio = 1.5;
+
+int bump()
+{
+    counter += 1;
+    return counter;
+}
+
+int main()
+{
+    bump();
+    bump();
+    print(counter);
+    if (flag) {
+        mark = (char)(mark + 12);
+    }
+    if (ratio > 1.0) {
+        counter = counter;
+    }
+    return mark;
+}

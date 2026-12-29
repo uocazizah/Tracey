@@ -13,6 +13,7 @@ The parser and AST live in `src/parser/` and `src/ast/`. This document defines t
 - Translation unit: top-level functions, global variables, struct definitions, and typedefs.
 - Functions: return type, name, parameter list, and body block. `void` parameters and forward declarations are supported.
 - Declarations: type specifiers, declarators, and optional initializers.
+- Global variables: a top-level declaration terminated by `;`, such as `int counter = 10;`. A top-level item is parsed as a function when a name is followed by `(`; a `( *name )` declarator followed by `)` and `(` remains a global function-pointer variable.
 - Statements: `if`/`else`, `while`, `do`/`while`, `for`, `switch`/`case`/`default`, `break`, `continue`, `goto`, labels, `return`, blocks, and expression statements.
 - Expressions: assignment through primary precedence, including ternary `?:`, logical and bitwise operators, shifts, arithmetic, comparisons, unary and postfix forms, casts, calls, indexing, member access, `sizeof`, and parenthesized expressions.
 

@@ -125,6 +125,7 @@ fn function_decl_and_expr_stmt_construction() {
     let program = Program {
         functions: vec![func],
         structs: Vec::new(),
+        globals: Vec::new(),
     };
     assert_eq!(program.functions.len(), 1);
     match program.functions[0].body.as_deref().map(|s| &s.kind) {

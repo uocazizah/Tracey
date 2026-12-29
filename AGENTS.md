@@ -140,7 +140,8 @@ Key modules under `src/`:
 Core language: a C-like subset with `int`, `bool`, `char`, `short`, `long`,
 `float`, `double`, signed/unsigned variants, `size_t`, pointers, functions
 (including `void`, forward references, function pointers), local variables,
-fixed-size arrays, file-scope structs, and control flow (`if`/`else`,
+fixed-size arrays, file-scope structs, file-scope (global) scalar and pointer
+variables with constant initializers, and control flow (`if`/`else`,
 `while`, `do`/`while`, `for`, `switch` with fall-through, `break`,
 `continue`, `goto`, labels, `return`). `sizeof` returns correct scalar,
 pointer, array, and struct sizes.
@@ -154,7 +155,9 @@ Known limits (do not silently claim otherwise):
   hidden `x8` result pointer; struct pointers support `->`;
 - `switch` falls through, but cases are still compiled without a jump
   table;
-- the target is AArch64 Linux only.
+- the target is AArch64 Linux only;
+- global variables are limited to scalar and pointer types with constant
+  initializers (no global arrays, struct values, or function pointers yet).
 
 ## 6. Rust coding conventions (enforced)
 

@@ -1,8 +1,8 @@
 //! Recursive-descent parser mirroring `general/parser/`.
 
 use crate::ast::{
-    BinaryOp, Expr, ExprKind, FuncSig, FunctionDecl, Param, Program, Stmt, StmtKind, SwitchCase,
-    TypeKind, UnaryOp, pointer_to,
+    BinaryOp, Expr, ExprKind, FuncSig, FunctionDecl, GlobalDecl, Param, Program, Stmt, StmtKind,
+    SwitchCase, TypeKind, UnaryOp, pointer_to,
 };
 use crate::diagnostics::{DiagnosticEngine, Severity, Span};
 use crate::lexer::{Lexer, Token, TokenType, token_type_string};
@@ -1176,6 +1176,69 @@ impl<'a, 's> Parser<'a, 's> {
         true
     }
 
+    /// True when the current token can start a top-level declaration.
+    fn top_level_starts_declaration(&self) -> bool {
+        matches!(
+            self.current.kind,
+            TokenType::Identifier
+                | TokenType::KeywordInt
+                | TokenType::KeywordChar
+                | TokenType::KeywordFloat
+                | TokenType::KeywordDouble
+                | TokenType::KeywordBool
+                | TokenType::KeywordVoid
+                | TokenType::KeywordSizeT
+                | TokenType::KeywordStruct
+                | TokenType::KeywordUnsigned
+                | TokenType::KeywordSigned
+                | TokenType::KeywordLong
+                | TokenType::KeywordShort
+                | TokenType::LParen
+        )
+    }
+
+    /// Decide whether the top-level item starting at `current` is a function
+    /// definition/declaration rather than a global variable declaration.
+    fn top_level_is_function(&mut self) -> bool {
+        let mut probe = self.lexer.clone();
+        let mut toks: Vec<Token> = vec![self.current.clone()];
+        loop {
+            let tok = probe.next_token();
+            if tok.kind == TokenType::Eof || toks.len() >= 4096 {
+                break;
+            }
+            toks.push(tok);
+        }
+        for i in 0..toks.len() {
+            let kind = toks.get(i).map(|t| t.kind);
+            match kind {
+                Some(TokenType::Semicolon)
+                | Some(TokenType::Assign)
+                | Some(TokenType::LBracket)
+                | Some(TokenType::LBrace) => return false,
+                Some(TokenType::LParen) => {
+                    let next = toks.get(i + 1).map(|t| t.kind);
+                    if next == Some(TokenType::Star) {
+                        let after = toks.get(i + 2).map(|t| t.kind);
+                        let close = toks.get(i + 3).map(|t| t.kind);
+                        if after == Some(TokenType::Identifier) && close == Some(TokenType::RParen)
+                        {
+                            return false;
+                        }
+                    }
+                    return true;
+                }
+                Some(TokenType::Identifier)
+                    if toks.get(i + 1).map(|t| t.kind) == Some(TokenType::LParen) =>
+                {
+                    return true;
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+
     /// Parse the whole translation unit and return the resulting program.
     pub fn parse(mut self) -> Program {
         while self.has_current && self.current.kind != TokenType::Eof {
@@ -1216,6 +1279,44 @@ impl<'a, 's> Parser<'a, 's> {
                 let tok = self.current.clone();
                 self.error("Unexpected lexer error", &tok);
                 self.advance();
+                continue;
+            }
+            if self.top_level_starts_declaration() && !self.top_level_is_function() {
+                match self.parse_var_decl_as_stmt() {
+                    Some(stmt) => {
+                        if let StmtKind::VarDecl {
+                            ty,
+                            struct_id,
+                            fn_sig,
+                            name,
+                            array_size,
+                            init,
+                        } = stmt.kind
+                        {
+                            self.program.globals.push(GlobalDecl {
+                                ty,
+                                struct_id,
+                                fn_sig,
+                                name,
+                                array_size,
+                                init,
+                                loc: stmt.loc,
+                            });
+                        }
+                        if !self.expect(
+                            TokenType::Semicolon,
+                            "expected ';' after global declaration",
+                        ) {
+                            self.recover();
+                        }
+                    }
+                    None => {
+                        self.recover();
+                        if self.check(TokenType::Semicolon) {
+                            self.advance();
+                        }
+                    }
+                }
                 continue;
             }
             if !self.parse_function() {

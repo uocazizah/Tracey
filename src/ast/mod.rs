@@ -379,6 +379,18 @@ pub struct FunctionDecl {
     pub loc: Span,
 }
 
+/// Top-level (file-scope) variable declaration.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GlobalDecl {
+    pub ty: TypeKind,
+    pub struct_id: i32,
+    pub fn_sig: Option<Box<FuncSig>>,
+    pub name: String,
+    pub array_size: usize,
+    pub init: Option<Box<Expr>>,
+    pub loc: Span,
+}
+
 /// Struct member with computed layout.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StructMember {
@@ -470,6 +482,100 @@ impl StructDef {
 pub struct Program {
     pub functions: Vec<FunctionDecl>,
     pub structs: Vec<StructDef>,
+    pub globals: Vec<GlobalDecl>,
+}
+
+/// Evaluate an integer constant expression, returning `None` for anything
+/// that depends on runtime state (identifiers, calls, ...).
+pub fn eval_int_const(expr: &Expr) -> Option<i64> {
+    match &expr.kind {
+        ExprKind::Int { value, .. } => Some(*value),
+        ExprKind::Bool { value } => Some(i64::from(*value)),
+        ExprKind::Char { value } => Some(i64::from(*value)),
+        ExprKind::Unary { op, operand } => {
+            let v = eval_int_const(operand)?;
+            match op {
+                UnaryOp::Neg => Some(v.wrapping_neg()),
+                UnaryOp::LogNot => Some(i64::from(v == 0)),
+                UnaryOp::BitNot => Some(!v),
+                _ => None,
+            }
+        }
+        ExprKind::Binary { op, left, right } => {
+            let a = eval_int_const(left)?;
+            let b = eval_int_const(right)?;
+            match op {
+                BinaryOp::Add => Some(a.wrapping_add(b)),
+                BinaryOp::Sub => Some(a.wrapping_sub(b)),
+                BinaryOp::Mul => Some(a.wrapping_mul(b)),
+                BinaryOp::Div => {
+                    if b == 0 {
+                        return None;
+                    }
+                    a.checked_div(b)
+                }
+                BinaryOp::Mod => {
+                    if b == 0 {
+                        return None;
+                    }
+                    a.checked_rem(b)
+                }
+                BinaryOp::Eq => Some(i64::from(a == b)),
+                BinaryOp::Ne => Some(i64::from(a != b)),
+                BinaryOp::Lt => Some(i64::from(a < b)),
+                BinaryOp::Gt => Some(i64::from(a > b)),
+                BinaryOp::Le => Some(i64::from(a <= b)),
+                BinaryOp::Ge => Some(i64::from(a >= b)),
+                BinaryOp::LogAnd => Some(i64::from(a != 0 && b != 0)),
+                BinaryOp::LogOr => Some(i64::from(a != 0 || b != 0)),
+                BinaryOp::BitAnd => Some(a & b),
+                BinaryOp::BitOr => Some(a | b),
+                BinaryOp::BitXor => Some(a ^ b),
+                BinaryOp::ShiftLeft => {
+                    if !(0..64).contains(&b) {
+                        return None;
+                    }
+                    Some(((a as u64) << (b as u32)) as i64)
+                }
+                BinaryOp::ShiftRight => {
+                    if !(0..64).contains(&b) {
+                        return None;
+                    }
+                    Some(a >> (b as u32))
+                }
+                _ => None,
+            }
+        }
+        ExprKind::Cast { ty, operand, .. } => {
+            let v = eval_int_const(operand)?;
+            Some(match ty {
+                TypeKind::Bool => i64::from(v != 0),
+                TypeKind::Char => i64::from(v as i8),
+                TypeKind::Short => i64::from(v as i16),
+                TypeKind::UnsignedShort => i64::from(v as u16),
+                TypeKind::Int => i64::from(v as i32),
+                TypeKind::UnsignedInt => i64::from(v as u32),
+                _ => v,
+            })
+        }
+        _ => None,
+    }
+}
+
+/// Evaluate a floating-point constant expression.
+pub fn eval_float_const(expr: &Expr) -> Option<f64> {
+    match &expr.kind {
+        ExprKind::Real { value, .. } => Some(*value),
+        ExprKind::Int { value, .. } => Some(*value as f64),
+        ExprKind::Bool { value } => Some(if *value { 1.0 } else { 0.0 }),
+        ExprKind::Char { value } => Some(f64::from(*value)),
+        ExprKind::Unary {
+            op: UnaryOp::Neg,
+            operand,
+        } => Some(-eval_float_const(operand)?),
+        ExprKind::Cast { operand, .. } => eval_float_const(operand),
+        _ => None,
+    }
 }
 
 impl Program {

@@ -161,6 +161,7 @@ fn generate_rejects_oversized_local_arrays_without_panicking() {
                     loc,
                 }],
                 structs,
+                globals: Vec::new(),
             }
         };
     let options = CodegenOptions {
@@ -183,4 +184,32 @@ fn generate_rejects_oversized_local_arrays_without_panicking() {
     let struct_arr = make_program(TypeKind::Struct, 0, usize::MAX / 16 + 1, vec![big_struct]);
     let err = generate(&struct_arr, TargetArch::AArch64, &options).expect_err("struct overflow");
     assert_eq!(err, CodegenError::FrameTooLarge);
+}
+
+#[test]
+fn generate_global_variables() {
+    let out = generate_asm(
+        "int counter = 10; int main() { counter = counter + 1; counter++; counter += 2; return counter; }\n",
+        0,
+    );
+    assert!(out.contains("adr x16, L0glob_counter"));
+    assert!(out.contains("L0glob_counter:"));
+    assert!(out.contains(".quad 10"));
+    assert!(out.contains("ldrsw x0, [x16]"));
+    assert!(out.contains("str w0, [x16]"));
+}
+
+#[test]
+fn generate_global_uses_module_label_prefix() {
+    let program = parse("int value; int main() { return value; }\n");
+    let options = CodegenOptions {
+        source_name: "g.trc",
+        module_id: 3,
+        emit_runtime_helpers: false,
+        optimization_level: 0,
+    };
+    let out = generate(&program, TargetArch::AArch64, &options).expect("codegen");
+    assert!(out.contains("adr x16, L3glob_value"));
+    assert!(out.contains("L3glob_value:"));
+    assert!(out.contains(".quad 0"));
 }
