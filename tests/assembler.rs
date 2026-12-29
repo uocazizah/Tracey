@@ -294,3 +294,44 @@ fn assemble_scvtf_and_ucvtf_forms() {
     let bad = assemble_aarch64("scvtf x0, w1\n");
     assert!(!bad.ok);
 }
+
+#[test]
+fn assemble_data_quad_directive() {
+    let source = "\
+    .file \"data.trc\"
+    .data
+L0glob_x:
+    .quad 10
+L0glob_y:
+    .quad 18446744073709551615
+    .text
+f:
+    ret
+";
+    let result = assemble_aarch64(source);
+    assert!(result.ok, "assembly failed: {}", result.error);
+    let mut expected = Vec::new();
+    expected.extend_from_slice(&10u64.to_le_bytes());
+    expected.extend_from_slice(&u64::MAX.to_le_bytes());
+    expected.extend_from_slice(&0xD65F_03C0u32.to_le_bytes());
+    assert_eq!(result.text, expected);
+    let x = result
+        .symbols
+        .iter()
+        .find(|s| s.name == "L0glob_x")
+        .expect("x");
+    assert_eq!(x.offset, 0);
+    let y = result
+        .symbols
+        .iter()
+        .find(|s| s.name == "L0glob_y")
+        .expect("y");
+    assert_eq!(y.offset, 8);
+}
+
+#[test]
+fn assemble_invalid_quad_is_error() {
+    let result = assemble_aarch64(".data\n    .quad notanumber\n");
+    assert!(!result.ok);
+    assert!(result.error.contains(".quad"));
+}

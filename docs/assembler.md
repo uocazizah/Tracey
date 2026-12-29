@@ -23,7 +23,8 @@ Both positional and `-o` forms are accepted. Output paths that are empty or cont
 
 ## Directives and labels
 
-- `.text`, `.data`, `.globl name`, `.file`, `.loc`, `.asciz`.
+- `.text`, `.data`, `.globl name`, `.file`, `.loc`, `.asciz`, `.quad value`.
+- `.quad` writes one little-endian 64-bit value (decimal, optional leading `+`/`-`). Invalid values are assembler errors. It is used for global variable slots.
 - A line whose last non-blank character is `:` defines a label.
 - Other directives are ignored.
 

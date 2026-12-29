@@ -203,6 +203,35 @@ fn bracket_inside(s: &[u8], lb: Option<usize>, rb: Option<usize>) -> &[u8] {
     sub(s, start, Some(end.saturating_sub(start)))
 }
 
+fn parse_u64(s: &[u8]) -> Option<u64> {
+    let s = trim(s);
+    let mut i = 0usize;
+    let mut negative = false;
+    if let Some(&c) = s.first()
+        && (c == b'-' || c == b'+')
+    {
+        negative = c == b'-';
+        i = 1;
+    }
+    if !matches!(s.get(i), Some(&c) if c.is_ascii_digit()) {
+        return None;
+    }
+    let mut value: u64 = 0;
+    while let Some(&c) = s.get(i) {
+        if !c.is_ascii_digit() {
+            return None;
+        }
+        value = value.checked_mul(10)?;
+        value = value.checked_add(u64::from(c - b'0'))?;
+        i += 1;
+    }
+    Some(if negative {
+        value.wrapping_neg()
+    } else {
+        value
+    })
+}
+
 fn parse_int(s: &[u8]) -> Option<i32> {
     let mut i = 0usize;
     let mut negative = false;
@@ -524,6 +553,10 @@ pub fn assemble_aarch64(source: &str) -> AsmResult {
                 off = off.saturating_add(escaped_length(payload) + 1);
                 continue;
             }
+            if slice_starts(l, ".quad") {
+                off = off.saturating_add(8);
+                continue;
+            }
             /* Unknown directives contribute no bytes. */
             continue;
         }
@@ -567,6 +600,15 @@ pub fn assemble_aarch64(source: &str) -> AsmResult {
                 globals.push(global);
             } else if slice_eq(l, ".text") || slice_eq(l, ".data") {
                 /* Sections share one flat output blob. */
+            } else if slice_starts(l, ".quad") {
+                let payload = trim(sub(l, 5, None));
+                let Some(value) = parse_u64(payload) else {
+                    return AsmResult::failed(format!(
+                        "Invalid .quad value: {}",
+                        bytes_to_string(payload)
+                    ));
+                };
+                text.extend_from_slice(&value.to_le_bytes());
             } else if slice_starts(l, ".asciz") {
                 let payload = quoted_payload(l, b"");
                 let mut k = 0usize;
